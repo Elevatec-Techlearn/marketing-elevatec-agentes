@@ -1,0 +1,403 @@
+import { DatabaseSync } from "node:sqlite";
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
+import { randomUUID } from "node:crypto";
+
+/**
+ * Almacén de los agentes. En local es SQLite (incluido en Node, sin dependencias) con las
+ * mismas tablas que la migración del panel (agent_threads, agent_messages, agent_runs, ig_*):
+ * para llevar los agentes al panel basta con otra implementación de `Store` sobre Supabase.
+ * Los métodos son async por eso mismo, aunque SQLite responda al momento.
+ */
+
+export type Thread = { id: string; brand: string; title: string; created_at: string; updated_at: string };
+
+export type MessageRole = "user" | "assistant" | "handoff";
+export type Message = {
+  id: string;
+  thread_id: string;
+  run_id: string | null;
+  role: MessageRole;
+  agent: string;
+  content: string;
+  meta: Record<string, unknown>;
+  created_at: string;
+};
+export type NewMessage = Omit<Message, "id" | "created_at" | "meta" | "run_id"> & {
+  run_id?: string | null;
+  meta?: Record<string, unknown>;
+};
+
+export type RunStatus = "running" | "done" | "failed";
+export type Run = {
+  id: string;
+  thread_id: string;
+  status: RunStatus;
+  state: unknown;
+  activity: string | null;
+  steps: number;
+  input_tokens: number;
+  output_tokens: number;
+  cost_usd: number;
+  model: string | null;
+  error: string | null;
+  created_at: string;
+  completed_at: string | null;
+};
+export type RunPatch = Partial<Omit<Run, "id" | "thread_id" | "created_at">>;
+
+export type IgProfile = {
+  username: string;
+  ig_id: string | null;
+  name: string | null;
+  biography: string | null;
+  website: string | null;
+  profile_picture_url: string | null;
+  followers_count: number | null;
+  follows_count: number | null;
+  media_count: number | null;
+  stats: unknown;
+  tracked: boolean;
+  last_error: string | null;
+  fetched_at: string | null;
+  created_at: string;
+};
+export type IgProfileInput = Omit<IgProfile, "tracked" | "last_error" | "created_at">;
+
+export type IgPost = {
+  id: string;
+  username: string | null;
+  hashtag: string | null;
+  caption: string | null;
+  media_type: string | null;
+  media_product_type: string | null;
+  permalink: string | null;
+  posted_at: string | null;
+  like_count: number | null;
+  comments_count: number | null;
+  view_count: number | null;
+  engagement: number | null;
+  fetched_at: string;
+};
+
+export type Snapshot = {
+  username: string;
+  taken_on: string;
+  followers_count: number | null;
+  media_count: number | null;
+  avg_engagement: number | null;
+};
+
+export type NewsRow = {
+  link: string;
+  title: string;
+  source: string;
+  published_at: string | null;
+  summary: string;
+};
+
+export type Spend = { runs: number; cost_usd: number; input_tokens: number; output_tokens: number };
+
+export interface Store {
+  createThread(t: { title: string; brand: string }): Promise<Thread>;
+  getThread(id: string): Promise<Thread | null>;
+  listThreads(limit?: number): Promise<Thread[]>;
+  deleteThread(id: string): Promise<void>;
+  touchThread(id: string): Promise<void>;
+  addMessages(messages: NewMessage[]): Promise<void>;
+  listMessages(threadId: string): Promise<Message[]>;
+  /** Últimos mensajes de usuario y de Atlas, del más antiguo al más reciente. */
+  history(threadId: string, limit: number): Promise<{ role: "user" | "assistant"; content: string }[]>;
+  createRun(threadId: string, state: unknown, activity: string): Promise<Run>;
+  getRun(id: string): Promise<Run | null>;
+  updateRun(id: string, patch: RunPatch): Promise<void>;
+  runningRuns(threadId?: string): Promise<Run[]>;
+  spend(sinceIso: string): Promise<Spend>;
+
+  getProfile(username: string): Promise<IgProfile | null>;
+  /** Inserta o actualiza el perfil sin tocar el seguimiento ni la fecha de alta. */
+  saveProfile(p: IgProfileInput): Promise<IgProfile>;
+  setProfileError(username: string, message: string): Promise<void>;
+  /** false si el perfil no existe. */
+  setTracked(username: string, tracked: boolean): Promise<boolean>;
+  listProfiles(opts?: { trackedOnly?: boolean }): Promise<IgProfile[]>;
+  /** keepExisting: no pisa publicaciones ya guardadas (p. ej. las de hashtag, que no traen autor). */
+  savePosts(posts: IgPost[], opts?: { keepExisting?: boolean }): Promise<void>;
+  saveSnapshot(s: Snapshot): Promise<void>;
+  /** Del más reciente al más antiguo. */
+  snapshots(username: string, limit: number): Promise<Snapshot[]>;
+  getHashtag(tag: string): Promise<{ hashtag: string; hashtag_id: string } | null>;
+  countHashtagsSince(sinceIso: string): Promise<number>;
+  /** Alta del hashtag o, si ya existe, actualiza la fecha de la última consulta. */
+  saveHashtag(tag: string, hashtagId: string): Promise<void>;
+  saveNews(items: NewsRow[]): Promise<void>;
+}
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS agent_threads (
+  id TEXT PRIMARY KEY, brand TEXT NOT NULL, title TEXT NOT NULL,
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS agent_messages (
+  id TEXT PRIMARY KEY, thread_id TEXT NOT NULL REFERENCES agent_threads(id) ON DELETE CASCADE,
+  run_id TEXT, role TEXT NOT NULL, agent TEXT NOT NULL, content TEXT NOT NULL,
+  meta TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS agent_messages_thread_idx ON agent_messages(thread_id);
+CREATE TABLE IF NOT EXISTS agent_runs (
+  id TEXT PRIMARY KEY, thread_id TEXT NOT NULL REFERENCES agent_threads(id) ON DELETE CASCADE,
+  status TEXT NOT NULL, state TEXT NOT NULL, activity TEXT, steps INTEGER NOT NULL DEFAULT 0,
+  input_tokens INTEGER NOT NULL DEFAULT 0, output_tokens INTEGER NOT NULL DEFAULT 0,
+  cost_usd REAL NOT NULL DEFAULT 0, model TEXT, error TEXT,
+  created_at TEXT NOT NULL, completed_at TEXT
+);
+CREATE TABLE IF NOT EXISTS ig_profiles (
+  username TEXT PRIMARY KEY, ig_id TEXT, name TEXT, biography TEXT, website TEXT,
+  profile_picture_url TEXT, followers_count INTEGER, follows_count INTEGER, media_count INTEGER,
+  stats TEXT NOT NULL DEFAULT '{}', tracked INTEGER NOT NULL DEFAULT 0, last_error TEXT,
+  fetched_at TEXT, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS ig_posts (
+  id TEXT PRIMARY KEY, username TEXT, hashtag TEXT, caption TEXT, media_type TEXT,
+  media_product_type TEXT, permalink TEXT, posted_at TEXT, like_count INTEGER,
+  comments_count INTEGER, view_count INTEGER, engagement REAL, fetched_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ig_posts_username_idx ON ig_posts(username, posted_at);
+CREATE TABLE IF NOT EXISTS ig_profile_snapshots (
+  username TEXT NOT NULL REFERENCES ig_profiles(username) ON DELETE CASCADE,
+  taken_on TEXT NOT NULL, followers_count INTEGER, media_count INTEGER, avg_engagement REAL,
+  PRIMARY KEY (username, taken_on)
+);
+CREATE TABLE IF NOT EXISTS ig_hashtag_searches (
+  hashtag TEXT PRIMARY KEY, hashtag_id TEXT NOT NULL,
+  first_searched_at TEXT NOT NULL, last_searched_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS radar_news (
+  link TEXT PRIMARY KEY, title TEXT NOT NULL, source TEXT NOT NULL, published_at TEXT,
+  summary TEXT NOT NULL, fetched_at TEXT NOT NULL
+);
+`;
+
+type Row = Record<string, unknown>;
+type Value = string | number | null;
+const now = () => new Date().toISOString();
+const v = (x: unknown): Value => (x === undefined || x === null ? null : typeof x === "boolean" ? (x ? 1 : 0) : (x as Value));
+const json = (s: unknown, fallback: unknown) => {
+  try {
+    return typeof s === "string" ? JSON.parse(s) : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+function toMessage(r: Row): Message {
+  return { ...(r as Omit<Message, "meta">), meta: json(r.meta, {}) as Record<string, unknown> };
+}
+function toRun(r: Row): Run {
+  return { ...(r as Omit<Run, "state">), state: json(r.state, {}) };
+}
+function toProfile(r: Row): IgProfile {
+  return { ...(r as Omit<IgProfile, "stats" | "tracked">), stats: json(r.stats, {}), tracked: r.tracked === 1 };
+}
+
+export class SqliteStore implements Store {
+  db: DatabaseSync;
+
+  /** `path` = fichero de la base, o ":memory:" para pruebas. */
+  constructor(path: string) {
+    if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
+    this.db = new DatabaseSync(path);
+    this.db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
+    this.db.exec(SCHEMA);
+  }
+
+  private all(sql: string, ...params: Value[]): Row[] {
+    return this.db.prepare(sql).all(...params) as Row[];
+  }
+  private get(sql: string, ...params: Value[]): Row | undefined {
+    return this.db.prepare(sql).get(...params) as Row | undefined;
+  }
+  private run(sql: string, ...params: Value[]): number {
+    return Number(this.db.prepare(sql).run(...params).changes);
+  }
+
+  async createThread(t: { title: string; brand: string }): Promise<Thread> {
+    const row: Thread = { id: randomUUID(), brand: t.brand, title: t.title, created_at: now(), updated_at: now() };
+    this.run("INSERT INTO agent_threads VALUES (?,?,?,?,?)", row.id, row.brand, row.title, row.created_at, row.updated_at);
+    return row;
+  }
+  async getThread(id: string) {
+    return (this.get("SELECT * FROM agent_threads WHERE id = ?", id) as Thread | undefined) ?? null;
+  }
+  async listThreads(limit = 40) {
+    return this.all("SELECT * FROM agent_threads ORDER BY updated_at DESC LIMIT ?", limit) as Thread[];
+  }
+  async deleteThread(id: string) {
+    this.run("DELETE FROM agent_threads WHERE id = ?", id);
+  }
+  async touchThread(id: string) {
+    this.run("UPDATE agent_threads SET updated_at = ? WHERE id = ?", now(), id);
+  }
+
+  async addMessages(messages: NewMessage[]) {
+    const stmt = this.db.prepare("INSERT INTO agent_messages VALUES (?,?,?,?,?,?,?,?)");
+    for (const m of messages)
+      stmt.run(randomUUID(), m.thread_id, v(m.run_id), m.role, m.agent, m.content, JSON.stringify(m.meta ?? {}), now());
+  }
+  async listMessages(threadId: string) {
+    return this.all("SELECT * FROM agent_messages WHERE thread_id = ? ORDER BY rowid", threadId).map(toMessage);
+  }
+  async history(threadId: string, limit: number) {
+    const rows = this.all(
+      "SELECT role, content FROM agent_messages WHERE thread_id = ? AND role IN ('user','assistant') ORDER BY rowid DESC LIMIT ?",
+      threadId,
+      limit,
+    ) as { role: "user" | "assistant"; content: string }[];
+    return rows.reverse();
+  }
+
+  async createRun(threadId: string, state: unknown, activity: string): Promise<Run> {
+    const id = randomUUID();
+    this.run(
+      "INSERT INTO agent_runs (id, thread_id, status, state, activity, created_at) VALUES (?,?,?,?,?,?)",
+      id,
+      threadId,
+      "running",
+      JSON.stringify(state),
+      activity,
+      now(),
+    );
+    return (await this.getRun(id))!;
+  }
+  async getRun(id: string) {
+    const r = this.get("SELECT * FROM agent_runs WHERE id = ?", id);
+    return r ? toRun(r) : null;
+  }
+  async updateRun(id: string, patch: RunPatch) {
+    const entries = Object.entries(patch).filter(([, x]) => x !== undefined);
+    if (!entries.length) return;
+    const sets = entries.map(([k]) => `${k} = ?`).join(", ");
+    const values = entries.map(([k, x]) => (k === "state" ? JSON.stringify(x) : v(x)));
+    this.run(`UPDATE agent_runs SET ${sets} WHERE id = ?`, ...values, id);
+  }
+  async runningRuns(threadId?: string) {
+    const rows = threadId
+      ? this.all("SELECT * FROM agent_runs WHERE status = 'running' AND thread_id = ? ORDER BY created_at", threadId)
+      : this.all("SELECT * FROM agent_runs WHERE status = 'running' ORDER BY created_at");
+    return rows.map(toRun);
+  }
+  async spend(sinceIso: string): Promise<Spend> {
+    const r = this.get(
+      "SELECT COUNT(*) runs, COALESCE(SUM(cost_usd),0) cost_usd, COALESCE(SUM(input_tokens),0) input_tokens, COALESCE(SUM(output_tokens),0) output_tokens FROM agent_runs WHERE created_at >= ?",
+      sinceIso,
+    )!;
+    return { runs: Number(r.runs), cost_usd: Number(r.cost_usd), input_tokens: Number(r.input_tokens), output_tokens: Number(r.output_tokens) };
+  }
+
+  async getProfile(username: string) {
+    const r = this.get("SELECT * FROM ig_profiles WHERE username = ?", username);
+    return r ? toProfile(r) : null;
+  }
+  async saveProfile(p: IgProfileInput): Promise<IgProfile> {
+    this.run(
+      `INSERT INTO ig_profiles (username, ig_id, name, biography, website, profile_picture_url, followers_count,
+         follows_count, media_count, stats, last_error, fetched_at, created_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,NULL,?,?)
+       ON CONFLICT(username) DO UPDATE SET ig_id = excluded.ig_id, name = excluded.name,
+         biography = excluded.biography, website = excluded.website, profile_picture_url = excluded.profile_picture_url,
+         followers_count = excluded.followers_count, follows_count = excluded.follows_count,
+         media_count = excluded.media_count, stats = excluded.stats, last_error = NULL, fetched_at = excluded.fetched_at`,
+      p.username,
+      v(p.ig_id),
+      v(p.name),
+      v(p.biography),
+      v(p.website),
+      v(p.profile_picture_url),
+      v(p.followers_count),
+      v(p.follows_count),
+      v(p.media_count),
+      JSON.stringify(p.stats ?? {}),
+      v(p.fetched_at),
+      now(),
+    );
+    return (await this.getProfile(p.username))!;
+  }
+  async setProfileError(username: string, message: string) {
+    this.run("UPDATE ig_profiles SET last_error = ? WHERE username = ?", message, username);
+  }
+  async setTracked(username: string, tracked: boolean) {
+    return this.run("UPDATE ig_profiles SET tracked = ? WHERE username = ?", tracked ? 1 : 0, username) > 0;
+  }
+  async listProfiles(opts?: { trackedOnly?: boolean }) {
+    const where = opts?.trackedOnly ? "WHERE tracked = 1" : "";
+    return this.all(
+      `SELECT * FROM ig_profiles ${where} ORDER BY tracked DESC, followers_count IS NULL, followers_count DESC LIMIT 300`,
+    ).map(toProfile);
+  }
+  async savePosts(posts: IgPost[], opts?: { keepExisting?: boolean }) {
+    const conflict = opts?.keepExisting
+      ? "DO NOTHING"
+      : `DO UPDATE SET username = excluded.username, caption = excluded.caption, media_type = excluded.media_type,
+           media_product_type = excluded.media_product_type, permalink = excluded.permalink, posted_at = excluded.posted_at,
+           like_count = excluded.like_count, comments_count = excluded.comments_count, view_count = excluded.view_count,
+           engagement = excluded.engagement, fetched_at = excluded.fetched_at`;
+    const stmt = this.db.prepare(`INSERT INTO ig_posts VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) ${conflict}`);
+    for (const p of posts)
+      stmt.run(
+        p.id,
+        v(p.username),
+        v(p.hashtag),
+        v(p.caption),
+        v(p.media_type),
+        v(p.media_product_type),
+        v(p.permalink),
+        v(p.posted_at),
+        v(p.like_count),
+        v(p.comments_count),
+        v(p.view_count),
+        v(p.engagement),
+        p.fetched_at,
+      );
+  }
+  async saveSnapshot(s: Snapshot) {
+    this.run(
+      `INSERT INTO ig_profile_snapshots VALUES (?,?,?,?,?)
+       ON CONFLICT(username, taken_on) DO UPDATE SET followers_count = excluded.followers_count,
+         media_count = excluded.media_count, avg_engagement = excluded.avg_engagement`,
+      s.username,
+      s.taken_on,
+      v(s.followers_count),
+      v(s.media_count),
+      v(s.avg_engagement),
+    );
+  }
+  async snapshots(username: string, limit: number) {
+    return this.all(
+      "SELECT * FROM ig_profile_snapshots WHERE username = ? ORDER BY taken_on DESC LIMIT ?",
+      username,
+      limit,
+    ) as Snapshot[];
+  }
+  async getHashtag(tag: string) {
+    return (this.get("SELECT hashtag, hashtag_id FROM ig_hashtag_searches WHERE hashtag = ?", tag) as
+      | { hashtag: string; hashtag_id: string }
+      | undefined) ?? null;
+  }
+  async countHashtagsSince(sinceIso: string) {
+    return Number(this.get("SELECT COUNT(*) n FROM ig_hashtag_searches WHERE last_searched_at >= ?", sinceIso)!.n);
+  }
+  async saveHashtag(tag: string, hashtagId: string) {
+    this.run(
+      `INSERT INTO ig_hashtag_searches VALUES (?,?,?,?)
+       ON CONFLICT(hashtag) DO UPDATE SET last_searched_at = excluded.last_searched_at`,
+      tag,
+      hashtagId,
+      now(),
+      now(),
+    );
+  }
+  async saveNews(items: NewsRow[]) {
+    const stmt = this.db.prepare("INSERT INTO radar_news VALUES (?,?,?,?,?,?) ON CONFLICT(link) DO NOTHING");
+    for (const n of items) stmt.run(n.link, n.title, n.source, v(n.published_at), n.summary, now());
+  }
+}

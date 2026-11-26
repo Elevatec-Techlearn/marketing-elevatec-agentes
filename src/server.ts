@@ -1,0 +1,157 @@
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { AGENT_ROSTER } from "./agents.ts";
+import { loadBrands, ROOT } from "./config.ts";
+import { availableEngines } from "./geo.ts";
+import { normalizeUsername } from "./instagram-analysis.ts";
+import { refreshProfile } from "./instagram.ts";
+import { runToEnd, startTurn } from "./runner.ts";
+import { SqliteStore } from "./store.ts";
+
+/**
+ * Web local de los agentes: http://localhost:4321 (solo accesible desde este PC).
+ * Los encargos corren en segundo plano en este proceso y la página sondea su estado.
+ */
+
+const PORT = Number(process.env.PORT) || 4321;
+const store = new SqliteStore(join(ROOT, "datos", "agentes.db"));
+const active = new Map<string, Promise<unknown>>();
+
+/** Lanza la ejecución en segundo plano (una sola vez por ejecución). */
+function launch(runId: string) {
+  if (active.has(runId)) return;
+  const p = runToEnd(store, runId)
+    .catch((e) => console.error(`[agentes] ejecución ${runId}:`, e instanceof Error ? e.message : e))
+    .finally(() => active.delete(runId));
+  active.set(runId, p);
+}
+
+/** Perfiles en seguimiento: se actualizan si sus datos tienen más de 7 días (se mira cada hora). */
+let refreshing = false;
+async function refreshTracked() {
+  if (refreshing || !process.env.META_IG_ACCESS_TOKEN) return;
+  refreshing = true;
+  try {
+    const week = Date.now() - 7 * 86_400_000;
+    for (const p of await store.listProfiles({ trackedOnly: true })) {
+      if (p.fetched_at && Date.parse(p.fetched_at) > week) continue;
+      try {
+        await refreshProfile(store, p.username);
+        console.log(`[lince] @${p.username} actualizado`);
+      } catch (e) {
+        console.error(`[lince] @${p.username}:`, e instanceof Error ? e.message : e);
+      }
+    }
+  } finally {
+    refreshing = false;
+  }
+}
+
+async function body(req: IncomingMessage): Promise<Record<string, unknown>> {
+  let raw = "";
+  for await (const chunk of req) {
+    raw += chunk;
+    if (raw.length > 100_000) throw new Error("Petición demasiado grande");
+  }
+  return raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+}
+
+function send(res: ServerResponse, status: number, data: unknown) {
+  res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+  res.end(JSON.stringify(data));
+}
+
+function parseUser(raw: unknown): string {
+  const u = normalizeUsername(String(raw ?? ""));
+  if (!u) throw new Error(`"${raw}" no es un usuario de Instagram válido`);
+  return u;
+}
+
+async function route(req: IncomingMessage, res: ServerResponse) {
+  const url = new URL(req.url ?? "/", "http://localhost");
+  const path = url.pathname;
+  const method = req.method ?? "GET";
+  let m: RegExpMatchArray | null;
+
+  if (method === "GET" && (path === "/" || path === "/index.html")) {
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+    return res.end(readFileSync(join(ROOT, "public", "index.html")));
+  }
+  if (!path.startsWith("/api/")) return send(res, 404, { error: "No encontrado" });
+
+  // Solo peticiones de la propia página: otra web abierta en el navegador no puede usar la API.
+  if (method !== "GET") {
+    const origin = req.headers.origin;
+    if (origin && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return send(res, 403, { error: "Origen no permitido" });
+  }
+
+  if (method === "GET" && path === "/api/estado") {
+    const month = new Date();
+    month.setUTCDate(1);
+    month.setUTCHours(0, 0, 0, 0);
+    return send(res, 200, {
+      claves: {
+        deepseek: !!process.env.DEEPSEEK_API_KEY,
+        meta: !!(process.env.META_IG_ACCESS_TOKEN && process.env.META_IG_USER_ID),
+      },
+      motores_geo: availableEngines(),
+      agentes: AGENT_ROSTER,
+      marcas: loadBrands().map((b) => ({ slug: b.slug, name: b.name, interna: b.interna })),
+      gasto_mes: await store.spend(month.toISOString()),
+    });
+  }
+  if (method === "GET" && path === "/api/threads") return send(res, 200, await store.listThreads());
+  if ((m = path.match(/^\/api\/threads\/([\w-]+)$/))) {
+    if (method === "DELETE") {
+      await store.deleteThread(m[1]);
+      return send(res, 200, { ok: true });
+    }
+    const thread = await store.getThread(m[1]);
+    if (!thread) return send(res, 404, { error: "Conversación no encontrada" });
+    const running = await store.runningRuns(thread.id);
+    return send(res, 200, { thread, messages: await store.listMessages(thread.id), runningRunId: running.at(-1)?.id ?? null });
+  }
+  if (method === "POST" && path === "/api/turn") {
+    const b = await body(req);
+    const r = await startTurn(store, { threadId: (b.threadId as string) || null, brand: (b.brand as string) || null, text: String(b.text ?? "") });
+    launch(r.runId);
+    return send(res, 200, r);
+  }
+  if (method === "GET" && (m = path.match(/^\/api\/runs\/([\w-]+)$/))) {
+    const run = await store.getRun(m[1]);
+    if (!run) return send(res, 404, { error: "Ejecución no encontrada" });
+    if (run.status === "running") launch(run.id);
+    return send(res, 200, { status: run.status, activity: run.activity, error: run.error, cost_usd: run.cost_usd, steps: run.steps });
+  }
+  if (method === "GET" && path === "/api/profiles") return send(res, 200, await store.listProfiles());
+  if (method === "POST" && path === "/api/profiles") {
+    const b = await body(req);
+    const u = parseUser(b.username);
+    await refreshProfile(store, u);
+    if (b.track) await store.setTracked(u, true);
+    return send(res, 200, { ok: true });
+  }
+  if (method === "POST" && (m = path.match(/^\/api\/profiles\/([\w.]+)\/(refresh|track)$/))) {
+    const u = parseUser(m[1]);
+    if (m[2] === "refresh") await refreshProfile(store, u);
+    else await store.setTracked(u, (await body(req)).tracked === true);
+    return send(res, 200, { ok: true });
+  }
+  return send(res, 404, { error: "No encontrado" });
+}
+
+const server = createServer((req, res) => {
+  route(req, res).catch((e) => send(res, 400, { error: e instanceof Error ? e.message : "Error" }));
+});
+
+server.listen(PORT, "127.0.0.1", async () => {
+  console.log(`Agentes de Elevatec en http://localhost:${PORT}`);
+  if (!process.env.DEEPSEEK_API_KEY) console.log("Aviso: falta DEEPSEEK_API_KEY; los agentes no podrán responder.");
+  if (!process.env.META_IG_ACCESS_TOKEN || !process.env.META_IG_USER_ID)
+    console.log("Aviso: faltan META_IG_ACCESS_TOKEN y META_IG_USER_ID; Lince y Cifra no podrán leer Instagram.");
+  // Retoma los encargos que quedaron a medias si se cerró el programa.
+  for (const run of await store.runningRuns()) launch(run.id);
+  void refreshTracked();
+  setInterval(() => void refreshTracked(), 3_600_000);
+});

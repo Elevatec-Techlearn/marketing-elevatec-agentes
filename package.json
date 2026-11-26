@@ -1,0 +1,19 @@
+{
+  "name": "elevatec-agentes",
+  "private": true,
+  "type": "module",
+  "description": "Agentes de marketing de Elevatec (Atlas y su equipo) en local, con DeepSeek y la API oficial de Instagram.",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/server.ts",
+    "cli": "node src/cli.ts",
+    "test": "node --test \"test/*.test.ts\"",
+    "check": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}

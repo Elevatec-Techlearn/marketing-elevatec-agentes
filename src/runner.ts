@@ -1,0 +1,121 @@
+import { brandBySlug, loadSources } from "./config.ts";
+import { deepseekChat, type ChatFn } from "./deepseek.ts";
+import { initialState, MAX_STEPS, stepRun, type Handoff, type RunContext, type RunState } from "./engine.ts";
+import type { RunStatus, Store } from "./store.ts";
+
+/**
+ * Ejecución de encargos: guarda el mensaje, crea la ejecución de Atlas y la avanza paso a paso.
+ * Lo usan la web local y la línea de comandos (y, en el panel, cada petición hará un stepOnce).
+ */
+
+const HISTORY = 12;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const isTransient = (msg: string) => /no responde|Límite|timeout|aborted|fetch failed|network|ECONNRESET/i.test(msg);
+
+export async function startTurn(
+  store: Store,
+  input: { threadId?: string | null; brand?: string | null; text: string },
+): Promise<{ threadId: string; runId: string }> {
+  const text = input.text.trim();
+  if (!text) throw new Error("El encargo está vacío");
+  if (text.length > 6000) throw new Error("El encargo es demasiado largo (máximo 6.000 caracteres)");
+
+  let threadId = input.threadId ?? null;
+  if (threadId) {
+    if (!(await store.getThread(threadId))) throw new Error("Conversación no encontrada");
+    if ((await store.runningRuns(threadId)).length) throw new Error("Atlas sigue trabajando en el encargo anterior de esta conversación");
+  } else {
+    threadId = (await store.createThread({ title: text.slice(0, 80), brand: brandBySlug(input.brand).slug })).id;
+  }
+  await store.addMessages([{ thread_id: threadId, role: "user", agent: "atlas", content: text }]);
+  const run = await store.createRun(threadId, initialState(await store.history(threadId, HISTORY)), "Atlas lee tu encargo");
+  await store.touchThread(threadId);
+  return { threadId, runId: run.id };
+}
+
+export type StepReport = {
+  status: RunStatus;
+  activity: string | null;
+  error?: string;
+  handoffs: Handoff[];
+  reply?: string;
+};
+
+/** Avanza la ejecución una llamada al modelo y guarda lo que haya salido. */
+export async function stepOnce(store: Store, runId: string, chat: ChatFn = deepseekChat): Promise<StepReport> {
+  const run = await store.getRun(runId);
+  if (!run) throw new Error("Ejecución no encontrada");
+  if (run.status !== "running") return { status: run.status, activity: null, error: run.error ?? undefined, handoffs: [] };
+
+  const fail = async (message: string): Promise<StepReport> => {
+    await store.updateRun(run.id, { status: "failed", error: message, completed_at: new Date().toISOString() });
+    await store.addMessages([
+      { thread_id: run.thread_id, run_id: run.id, role: "assistant", agent: "atlas", content: `No he podido terminar el encargo: ${message}`, meta: { error: true } },
+    ]);
+    return { status: "failed", activity: null, error: message, handoffs: [] };
+  };
+  if (run.steps >= MAX_STEPS) return fail("se ha alargado demasiado; prueba a dividirlo en encargos más pequeños");
+
+  const thread = await store.getThread(run.thread_id);
+  const ctx: RunContext = {
+    store,
+    brand: brandBySlug(thread?.brand),
+    today: new Date().toISOString().slice(0, 10),
+    chat,
+    sources: loadSources(),
+    extraCost: 0,
+  };
+  const state = run.state as RunState;
+
+  let out: Awaited<ReturnType<typeof stepRun>>;
+  try {
+    out = await stepRun(state, ctx, chat);
+  } catch (e) {
+    const message = e instanceof Error ? e.message : "error";
+    const errors = (state.errors ?? 0) + 1;
+    if (isTransient(message) && errors < 3) {
+      await store.updateRun(run.id, { state: { ...state, errors }, activity: "Reintentando…" });
+      return { status: "running", activity: "Reintentando…", handoffs: [] };
+    }
+    return fail(message);
+  }
+
+  await store.addMessages([
+    ...out.handoffs.map((h) => ({
+      thread_id: run.thread_id,
+      run_id: run.id,
+      role: "handoff" as const,
+      agent: h.agent,
+      content: h.content,
+      meta: { task: h.task, tools: h.tools },
+    })),
+    ...(out.done ? [{ thread_id: run.thread_id, run_id: run.id, role: "assistant" as const, agent: "atlas", content: out.reply ?? "" }] : []),
+  ]);
+  const finished = new Date().toISOString();
+  await store.updateRun(run.id, {
+    state: out.state,
+    activity: out.activity,
+    steps: run.steps + 1,
+    input_tokens: run.input_tokens + (out.usage.prompt_tokens ?? 0),
+    output_tokens: run.output_tokens + (out.usage.completion_tokens ?? 0),
+    cost_usd: run.cost_usd + out.cost,
+    model: out.model,
+    ...(out.done ? { status: "done" as const, completed_at: finished } : {}),
+  });
+  if (out.done) await store.touchThread(run.thread_id);
+  return { status: out.done ? "done" : "running", activity: out.activity, handoffs: out.handoffs, reply: out.reply };
+}
+
+/** Encadena pasos hasta que la ejecución termina. */
+export async function runToEnd(
+  store: Store,
+  runId: string,
+  opts: { chat?: ChatFn; onStep?: (r: StepReport) => void } = {},
+): Promise<StepReport> {
+  for (;;) {
+    const r = await stepOnce(store, runId, opts.chat);
+    opts.onStep?.(r);
+    if (r.status !== "running") return r;
+    if (r.activity === "Reintentando…") await sleep(3000);
+  }
+}

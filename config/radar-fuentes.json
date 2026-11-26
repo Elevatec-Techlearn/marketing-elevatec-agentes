@@ -1,0 +1,11 @@
+[
+  { "nombre": "Xataka", "url": "https://www.xataka.com/feedburner.xml", "idioma": "es", "tema": "tecnología" },
+  { "nombre": "Genbeta", "url": "https://www.genbeta.com/feedburner.xml", "idioma": "es", "tema": "tecnología" },
+  { "nombre": "El País Tecnología", "url": "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/tecnologia/portada", "idioma": "es", "tema": "tecnología" },
+  { "nombre": "Marketing Directo", "url": "https://www.marketingdirecto.com/feed", "idioma": "es", "tema": "marketing" },
+  { "nombre": "TechCrunch IA", "url": "https://techcrunch.com/category/artificial-intelligence/feed/", "idioma": "en", "tema": "ia" },
+  { "nombre": "The Verge IA", "url": "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml", "idioma": "en", "tema": "ia" },
+  { "nombre": "OpenAI", "url": "https://openai.com/news/rss.xml", "idioma": "en", "tema": "ia" },
+  { "nombre": "Google IA", "url": "https://blog.google/technology/ai/rss/", "idioma": "en", "tema": "ia" },
+  { "nombre": "Hugging Face", "url": "https://huggingface.co/blog/feed.xml", "idioma": "en", "tema": "ia" }
+]

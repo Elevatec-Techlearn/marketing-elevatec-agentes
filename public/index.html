@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Agentes · Elevatec</title>
+<style>
+  :root {
+    --ink: #0A0A0C; --blue: #0A5BD6; --bright: #1E90FF; --grey: #6B6B76; --slate: #5B6677;
+    --bg: #F6F7F9; --tint: #E8F2FF; --border: #DCDCE1; --card: #FFFFFF; --red: #C62828;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 Inter, "Segoe UI", system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  a { color: var(--blue); }
+  header { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 14px 24px; background: var(--card); border-bottom: 1px solid var(--border); }
+  .logo { font-weight: 800; font-size: 20px; letter-spacing: -0.03em; }
+  .logo i { color: var(--blue); font-style: normal; }
+  .logo span { font-weight: 500; color: var(--grey); font-size: 14px; letter-spacing: 0; margin-left: 6px; }
+  .chips { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+  .chip { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: var(--bg); border: 1px solid var(--border); color: var(--slate); }
+  .chip.ok { background: #E9F7EF; border-color: #BFE5CD; color: #1E7A43; }
+  .chip.bad { background: #FDECEC; border-color: #F5C2C2; color: var(--red); }
+  nav { display: flex; gap: 4px; padding: 0 24px; background: var(--card); border-bottom: 1px solid var(--border); }
+  nav button { border: 0; background: none; padding: 10px 12px; cursor: pointer; color: var(--grey); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  nav button.on { color: var(--ink); font-weight: 600; border-color: var(--blue); }
+  main { padding: 20px 24px; max-width: 1280px; margin: 0 auto; }
+  .hidden { display: none !important; }
+  .chat { display: grid; grid-template-columns: 240px 1fr; gap: 16px; }
+  @media (max-width: 800px) { .chat { grid-template-columns: 1fr; } }
+  aside .new { width: 100%; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); cursor: pointer; text-align: left; }
+  aside .new:hover, .thread:hover { background: var(--tint); }
+  .threads { margin-top: 8px; max-height: 70vh; overflow: auto; }
+  .thread { display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+  .thread.on { background: var(--tint); }
+  .thread .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .thread .x { border: 0; background: none; color: var(--grey); cursor: pointer; visibility: hidden; padding: 0 4px; }
+  .thread:hover .x { visibility: visible; }
+  .panel { display: flex; flex-direction: column; height: 74vh; min-height: 460px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; }
+  .panel-head { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+  .panel-head label { margin-left: auto; font-size: 12px; color: var(--grey); display: flex; gap: 6px; align-items: center; }
+  select, input[type=text] { border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; background: var(--card); }
+  .msgs { flex: 1; overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .bubble { max-width: 88%; padding: 8px 12px; border-radius: 12px; white-space: pre-wrap; word-break: break-word; }
+  .user { align-self: flex-end; background: var(--blue); color: #fff; }
+  .user a { color: #fff; }
+  .atlas { align-self: flex-start; background: var(--bg); }
+  .error { align-self: flex-start; background: #FDECEC; color: var(--red); }
+  details.handoff { border: 1px solid var(--border); border-radius: 10px; background: var(--card); }
+  details.handoff summary { cursor: pointer; padding: 8px 12px; display: flex; gap: 8px; align-items: center; list-style: none; }
+  details.handoff summary .task { color: var(--grey); font-size: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  details.handoff .body { padding: 8px 12px; border-top: 1px solid var(--border); white-space: pre-wrap; word-break: break-word; }
+  .activity { align-self: flex-start; color: var(--grey); background: var(--bg); padding: 8px 12px; border-radius: 12px; display: flex; gap: 8px; align-items: center; }
+  .spin { width: 14px; height: 14px; border: 2px solid var(--border); border-top-color: var(--blue); border-radius: 50%; animation: s 0.8s linear infinite; }
+  @keyframes s { to { transform: rotate(360deg); } }
+  .empty { color: var(--grey); }
+  .starters { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .starters button { border: 1px solid var(--border); background: var(--card); border-radius: 999px; padding: 5px 12px; font-size: 12px; cursor: pointer; text-align: left; }
+  .starters button:hover { background: var(--tint); }
+  form.send { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--border); }
+  form.send textarea { flex: 1; resize: none; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; min-height: 46px; }
+  .btn { border: 0; background: var(--blue); color: #fff; border-radius: 8px; padding: 8px 14px; cursor: pointer; font-weight: 600; }
+  .btn:disabled { opacity: 0.5; cursor: default; }
+  .btn.light { background: var(--card); color: var(--ink); border: 1px solid var(--border); font-weight: 500; }
+  .add { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+  .note { font-size: 12px; color: var(--grey); margin: 0 0 14px; }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  th { text-align: left; font-size: 12px; font-weight: 600; color: var(--grey); background: var(--bg); padding: 8px 10px; }
+  td { padding: 8px 10px; border-top: 1px solid var(--border); vertical-align: top; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .sub { display: block; font-size: 12px; color: var(--grey); }
+  .err { display: block; font-size: 12px; color: var(--red); }
+  .top { font-size: 12px; display: grid; grid-template-columns: 70px 80px 1fr 20px; gap: 4px 10px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+  .card h3 { margin: 0 0 4px; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  .card .role { color: var(--grey); font-weight: 400; font-size: 13px; }
+  .card p { margin: 0; color: var(--slate); font-size: 13px; }
+  #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 8px; max-width: 90vw; }
+  #toast.bad { background: var(--red); }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Elevatec<i>.</i><span>Agentes</span></div>
+  <div class="chips" id="chips"></div>
+</header>
+<nav>
+  <button data-view="chat" class="on">Atlas y equipo</button>
+  <button data-view="instagram">Perfiles de Instagram</button>
+  <button data-view="team">Equipo</button>
+</nav>
+<main>
+  <section id="view-chat" class="chat">
+    <aside>
+      <button class="new" id="newThread">＋ Nueva conversación</button>
+      <div class="threads" id="threads"></div>
+    </aside>
+    <div class="panel">
+      <div class="panel-head">
+        <span class="dot" style="background:#0A5BD6"></span><b>Atlas</b><span class="sub" style="display:inline">· tu mano derecha</span>
+        <label>Marca <select id="brand"></select></label>
+      </div>
+      <div class="msgs" id="msgs"></div>
+      <form class="send" id="sendForm">
+        <textarea id="draft" rows="2" placeholder="Escribe tu encargo para Atlas… (Enter envía, Mayús+Enter salto de línea)"></textarea>
+        <button class="btn" id="sendBtn" type="submit">Enviar</button>
+      </form>
+    </div>
+  </section>
+
+  <section id="view-instagram" class="hidden">
+    <form class="add" id="addProfile">
+      <input type="text" id="handle" placeholder="@perfil o URL de Instagram" style="width:260px" />
+      <label class="sub" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="follow" checked /> Seguir cada semana</label>
+      <button class="btn" type="submit" id="addBtn">Analizar</button>
+    </form>
+    <p class="note">Solo cuentas business o creator públicas (API oficial de Meta). Los perfiles en seguimiento se actualizan solos cuando sus datos tienen más de 7 días y la web está abierta.</p>
+    <div id="profiles"></div>
+  </section>
+
+  <section id="view-team" class="hidden">
+    <div class="cards" id="team"></div>
+  </section>
+</main>
+<div id="toast" class="hidden"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const state = { estado: null, threads: [], threadId: null, polling: null, brand: "" };
+
+function h(tag, props, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (k === "class") el.className = v;
+    else if (k === "style") el.setAttribute("style", v);
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (v !== undefined && v !== null && v !== false) el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of children.flat()) if (c !== null && c !== undefined && c !== false) el.append(c instanceof Node ? c : String(c));
+  return el;
+}
+
+/** Texto con los enlaces clicables, sin interpretar HTML (el contenido viene de la IA y de Instagram). */
+function linkify(text) {
+  const frag = document.createDocumentFragment();
+  String(text).split(/(https?:\/\/[^\s)]+)/g).forEach((part, i) => {
+    frag.append(i % 2 ? h("a", { href: part, target: "_blank", rel: "noreferrer" }, part.replace(/^https?:\/\/(www\.)?/, "")) : part);
+  });
+  return frag;
+}
+
+let toastTimer;
+function toast(msg, bad) {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.className = bad ? "bad" : "";
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.add("hidden"), 5000);
+}
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "Error " + res.status);
+  return data;
+}
+
+const agentOf = (slug) => (state.estado?.agentes || []).find((a) => a.slug === slug) || { name: slug, color: "#64748B", role: "" };
+const num = (n) => (n == null ? "—" : Number(n).toLocaleString("es-ES"));
+const pct = (n) => (n == null ? "—" : (n * 100).toLocaleString("es-ES", { maximumFractionDigits: 2 }) + " %");
+const day = (iso) => (iso ? new Date(iso).toLocaleDateString("es-ES") : "—");
+
+// ── Estado general ──
+async function loadEstado() {
+  state.estado = await api("/api/estado");
+  const e = state.estado;
+  $("#chips").replaceChildren(
+    h("span", { class: "chip " + (e.claves.deepseek ? "ok" : "bad") }, e.claves.deepseek ? "DeepSeek conectado" : "Falta la clave de DeepSeek"),
+    h("span", { class: "chip " + (e.claves.meta ? "ok" : "bad") }, e.claves.meta ? "Instagram conectado" : "Falta el token de Meta"),
+    h("span", { class: "chip" }, "Motores GEO: " + e.motores_geo.join(", ")),
+    h("span", { class: "chip" }, `Gasto IA este mes: ${e.gasto_mes.cost_usd.toFixed(3)} $ (${e.gasto_mes.runs} encargos)`),
+  );
+  const sel = $("#brand");
+  sel.replaceChildren(...e.marcas.map((b) => h("option", { value: b.slug }, b.name)));
+  if (!state.brand) state.brand = (e.marcas.find((b) => b.interna) || e.marcas[0] || {}).slug || "";
+  sel.value = state.brand;
+  $("#team").replaceChildren(
+    ...e.agentes.map((a) =>
+      h("div", { class: "card" }, h("h3", {}, h("span", { class: "dot", style: `background:${a.color}` }), a.name, h("span", { class: "role" }, "· " + a.role)), h("p", {}, a.description)),
+    ),
+  );
+}
+
+// ── Conversaciones ──
+async function loadThreads() {
+  state.threads = await api("/api/threads");
+  $("#threads").replaceChildren(
+    ...state.threads.map((t) =>
+      h(
+        "div",
+        { class: "thread" + (t.id === state.threadId ? " on" : ""), title: t.title, onclick: () => openThread(t.id) },
+        h("span", { class: "t" }, t.title),
+        h("button", { class: "x", title: "Borrar conversación", onclick: (ev) => { ev.stopPropagation(); removeThread(t.id); } }, "✕"),
+      ),
+    ),
+  );
+}
+
+const STARTERS = [
+  "Analiza @hubspot y @semrush: qué publican, qué formato les funciona y qué podemos aprender",
+  "Busca 5 perfiles de agencias de IA en español que funcionen bien en Instagram y dame ideas para nosotros",
+  "Novedades de IA de esta semana que nos sirvan para contenido, con 3 ideas de reels",
+  "Audita elevatectechlearn.com y mira si ChatGPT o DeepSeek nos recomiendan",
+  "Cómo va nuestra cuenta de Instagram y cuánto llevamos gastado en IA este mes",
+];
+
+function renderMessages(messages, activity) {
+  const box = $("#msgs");
+  const nodes = [];
+  if (!messages.length && !activity) {
+    const brand = (state.estado?.marcas || []).find((b) => b.slug === state.brand);
+    nodes.push(
+      h("div", { class: "empty" },
+        h("p", {}, `Pídele a Atlas lo que necesites para ${brand ? brand.name : "la marca"}. Él reparte el trabajo: Lince analiza Instagram, Musa propone ideas, Pluma escribe, Radar sigue las noticias y la competencia, Brújula mira el SEO y la visibilidad en IA, y Cifra las métricas.`),
+        h("div", { class: "starters" }, STARTERS.map((s) => h("button", { type: "button", onclick: () => { $("#draft").value = s; $("#draft").focus(); } }, s))),
+      ),
+    );
+  }
+  for (const m of messages) {
+    if (m.role === "handoff") {
+      const a = agentOf(m.agent);
+      nodes.push(
+        h("details", { class: "handoff" },
+          h("summary", {}, h("span", { class: "dot", style: `background:${a.color}` }), h("b", {}, "Informe de " + a.name), h("span", { class: "task" }, "· " + (m.meta?.task || ""))),
+          h("div", { class: "body" }, m.meta?.task ? h("div", { class: "sub" }, "Encargo de Atlas: " + m.meta.task) : null, linkify(m.content)),
+        ),
+      );
+    } else {
+      const cls = m.role === "user" ? "user" : m.meta?.error ? "error" : "atlas";
+      nodes.push(h("div", { class: "bubble " + cls }, linkify(m.content)));
+    }
+  }
+  if (activity) nodes.push(h("div", { class: "activity" }, h("span", { class: "spin" }), activity));
+  box.replaceChildren(...nodes);
+  box.scrollTop = box.scrollHeight;
+}
+
+function setBusy(busy) {
+  $("#sendBtn").disabled = busy;
+  $("#brand").disabled = busy || !!state.threadId;
+}
+
+async function openThread(id) {
+  if (state.polling) return toast("Espera a que Atlas termine el encargo en curso");
+  state.threadId = id;
+  const data = await api("/api/threads/" + id);
+  state.brand = data.thread.brand;
+  $("#brand").value = state.brand;
+  renderMessages(data.messages, null);
+  setBusy(false);
+  loadThreads();
+  if (data.runningRunId) follow(id, data.runningRunId);
+}
+
+async function removeThread(id) {
+  if (!confirm("¿Borrar esta conversación?")) return;
+  await api("/api/threads/" + id, { method: "DELETE" });
+  if (id === state.threadId) { state.threadId = null; renderMessages([], null); setBusy(false); }
+  loadThreads();
+}
+
+async function follow(threadId, runId) {
+  state.polling = runId;
+  setBusy(true);
+  let activity = "Atlas lee tu encargo";
+  try {
+    for (;;) {
+      const run = await api("/api/runs/" + runId);
+      const data = await api("/api/threads/" + threadId);
+      activity = run.status === "running" ? run.activity || "Trabajando…" : null;
+      if (state.threadId === threadId) renderMessages(data.messages, activity);
+      if (run.status !== "running") {
+        if (run.status === "failed" && run.error) toast(run.error, true);
+        break;
+      }
+      await new Promise((r) => setTimeout(r, 1200));
+    }
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    state.polling = null;
+    setBusy(false);
+    loadThreads();
+    loadEstado();
+  }
+}
+
+async function send() {
+  const text = $("#draft").value.trim();
+  if (!text || state.polling) return;
+  $("#draft").value = "";
+  try {
+    const r = await api("/api/turn", { method: "POST", body: JSON.stringify({ threadId: state.threadId, brand: state.brand, text }) });
+    state.threadId = r.threadId;
+    follow(r.threadId, r.runId);
+  } catch (e) {
+    $("#draft").value = text;
+    toast(e.message, true);
+  }
+}
+
+// ── Perfiles de Instagram ──
+async function loadProfiles() {
+  const rows = await api("/api/profiles");
+  if (!rows.length) {
+    return $("#profiles").replaceChildren(h("p", { class: "empty" }, "Todavía no hay perfiles. Añade uno arriba o pídele a Atlas que analice perfiles: Lince los guarda aquí."));
+  }
+  const body = [];
+  for (const p of rows) {
+    const s = p.stats || {};
+    const best = [...(s.formats || [])].filter((f) => f.avg_engagement != null).sort((a, b) => b.avg_engagement - a.avg_engagement)[0];
+    const detail = h("tr", { class: "hidden" },
+      h("td", { colspan: "8" },
+        h("div", { class: "top" },
+          (s.top_posts || []).flatMap((t) => [
+            h("span", {}, t.format), h("span", {}, pct(t.engagement)), h("span", {}, t.hook || "(sin texto)"),
+            t.permalink ? h("a", { href: t.permalink, target: "_blank", rel: "noreferrer", title: "Abrir en Instagram" }, "↗") : h("span", {}),
+          ]),
+        ),
+        (s.best_weekdays || []).length ? h("p", { class: "sub" }, `Mejores días: ${s.best_weekdays.join(", ")} · franjas: ${(s.best_hours || []).join(", ") || "—"}`) : null,
+      ),
+    );
+    const track = h("input", { type: "checkbox", title: "Actualizar cada semana", onchange: async (ev) => {
+      try { await api(`/api/profiles/${p.username}/track`, { method: "POST", body: JSON.stringify({ tracked: ev.target.checked }) }); }
+      catch (e) { toast(e.message, true); ev.target.checked = !ev.target.checked; }
+    } });
+    track.checked = p.tracked;
+    const refresh = h("button", { class: "btn light", title: "Actualizar ahora", onclick: async (ev) => {
+      ev.target.disabled = true;
+      try { await api(`/api/profiles/${p.username}/refresh`, { method: "POST" }); toast("@" + p.username + " actualizado"); loadProfiles(); }
+      catch (e) { toast(e.message, true); ev.target.disabled = false; }
+    } }, "↻");
+    body.push(
+      h("tr", {},
+        h("td", {}, h("a", { href: `https://www.instagram.com/${p.username}/`, target: "_blank", rel: "noreferrer" }, "@" + p.username),
+          p.name ? h("span", { class: "sub" }, p.name) : null, p.last_error ? h("span", { class: "err" }, p.last_error) : null),
+        h("td", { class: "n" }, num(p.followers_count)),
+        h("td", { class: "n" }, pct(s.avg_engagement)),
+        h("td", { class: "n" }, s.posts_per_week ?? "—"),
+        h("td", {}, best ? best.format : "—"),
+        h("td", {}, day(p.fetched_at)),
+        h("td", {}, track),
+        h("td", { style: "white-space:nowrap" }, h("button", { class: "btn light", title: "Mejores publicaciones", onclick: () => detail.classList.toggle("hidden") }, "Top"), " ", refresh),
+      ),
+      detail,
+    );
+  }
+  $("#profiles").replaceChildren(
+    h("table", {},
+      h("thead", {}, h("tr", {}, h("th", {}, "Perfil"), h("th", { class: "n" }, "Seguidores"), h("th", { class: "n" }, "Engagement medio"), h("th", { class: "n" }, "Posts/semana"), h("th", {}, "Mejor formato"), h("th", {}, "Actualizado"), h("th", {}, "Semanal"), h("th", {}))),
+      h("tbody", {}, body),
+    ),
+  );
+}
+
+// ── Eventos ──
+document.querySelectorAll("nav button").forEach((b) =>
+  b.addEventListener("click", () => {
+    document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("on", x === b));
+    for (const v of ["chat", "instagram", "team"]) $("#view-" + v).classList.toggle("hidden", v !== b.dataset.view);
+    if (b.dataset.view === "instagram") loadProfiles().catch((e) => toast(e.message, true));
+  }),
+);
+$("#newThread").addEventListener("click", () => {
+  if (state.polling) return toast("Espera a que Atlas termine el encargo en curso");
+  state.threadId = null;
+  renderMessages([], null);
+  setBusy(false);
+  loadThreads();
+});
+$("#brand").addEventListener("change", (e) => { state.brand = e.target.value; if (!state.threadId) renderMessages([], null); });
+$("#sendForm").addEventListener("submit", (e) => { e.preventDefault(); send(); });
+$("#draft").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
+$("#addProfile").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const username = $("#handle").value.trim();
+  if (!username) return;
+  $("#addBtn").disabled = true;
+  try {
+    await api("/api/profiles", { method: "POST", body: JSON.stringify({ username, track: $("#follow").checked }) });
+    $("#handle").value = "";
+    toast("Perfil analizado");
+    loadProfiles();
+  } catch (err) {
+    toast(err.message, true);
+  } finally {
+    $("#addBtn").disabled = false;
+  }
+});
+
+loadEstado().then(() => { renderMessages([], null); return loadThreads(); }).catch((e) => toast(e.message, true));
+</script>
+</body>
+</html>

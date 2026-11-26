@@ -1,0 +1,88 @@
+# Agentes de Elevatec (versión local)
+
+Equipo de agentes de marketing que funciona en este PC mientras el panel se pasa a Vercel. Cuando el panel esté listo, el motor se lleva tal cual y solo cambia el almacén (`src/store.ts`: SQLite aquí, Supabase allí).
+
+| Agente | Qué hace | Datos que usa |
+|---|---|---|
+| **Atlas** | Mano derecha: recibe el encargo, lo reparte y te responde | Los informes del resto |
+| **Lince** | Analiza perfiles de Instagram y el top de un hashtag | API oficial de Meta (cuentas business/creator; 30 hashtags cada 7 días) |
+| **Musa** | Ideas de reels, carruseles y posts | Kit de marca y análisis de Lince |
+| **Pluma** | Captions, LinkedIn y newsletters | Kit de marca |
+| **Radar** | Noticias de IA, tecnología y marketing, y webs de la competencia | RSS de `config/radar-fuentes.json` |
+| **Brújula** | Auditoría SEO/GEO de páginas y si los motores de IA citan a la marca | La web y DeepSeek (ChatGPT, opcional) |
+| **Cifra** | Evolución de la cuenta de Instagram de la marca y gasto de IA | API de Meta y la base local |
+
+El modelo es DeepSeek (`deepseek-flash`). DeepSeek procesa los datos en China: no se le pasan datos personales de clientes, leads ni menores.
+
+## Requisitos
+
+Node 24 o superior (ya instalado). No hace falta `npm install` para usarlo; solo para `npm run check`.
+
+## Claves
+
+Se guardan como variables de usuario de Windows, nunca en ficheros. En una terminal:
+
+```bash
+setx DEEPSEEK_API_KEY "tu-clave"
+setx META_IG_ACCESS_TOKEN "tu-token"
+setx META_IG_USER_ID "id-de-la-cuenta-de-instagram"
+```
+
+Después, cierra y vuelve a abrir la terminal.
+
+| Variable | Para qué | Obligatoria |
+|---|---|---|
+| `DEEPSEEK_API_KEY` | Que respondan los agentes | Sí |
+| `META_IG_ACCESS_TOKEN`, `META_IG_USER_ID` | Lince y Cifra (Instagram) | Para Instagram |
+| `META_GRAPH_VERSION` | Versión de la Graph API (por defecto `v26.0`) | No |
+| `BRUJULA_OPENAI=1` | Que Brújula también pregunte a ChatGPT (gasta de la cuenta de OpenAI) | No |
+| `PORT` | Puerto de la web (por defecto 4321) | No |
+
+El token de Meta sale de una app de Meta con Facebook Login, vinculada a la cuenta profesional de Instagram de Elevatec y a su página de Facebook, con los permisos `instagram_basic`, `instagram_manage_insights` y `pages_read_engagement`. Para los hashtags hace falta además la función "Instagram Public Content Access". Lo más cómodo es un token de usuario del sistema de Business Manager, que no caduca.
+
+## Uso
+
+```bash
+npm start
+```
+
+Abre http://localhost:4321. La web solo es accesible desde este PC. Tiene tres pestañas: el chat con Atlas, los perfiles de Instagram analizados y las fichas del equipo.
+
+Para hacer un encargo desde la terminal:
+
+```bash
+npm run cli -- --informes "Novedades de IA de esta semana y 3 ideas de reels"
+```
+
+Las conversaciones y los datos de Instagram se guardan en `datos/agentes.db`, que no se sube a git. Los perfiles marcados como "Seguir cada semana" se actualizan solos mientras la web está abierta, cuando sus datos tienen más de 7 días.
+
+## Configuración
+
+- `config/marcas.json`: marcas con su kit (tono, idioma, hashtags, reglas, web, Instagram y cómo puede aparecer su nombre en una respuesta de IA).
+- `config/radar-fuentes.json`: medios que lee Radar. Solo RSS de los propios medios: el de Google News no permite uso comercial.
+
+## Comprobar
+
+```bash
+npm test
+```
+
+Los tests usan el runner de Node y no necesitan claves.
+
+```bash
+npm run check
+```
+
+Revisa los tipos con TypeScript; necesita haber hecho `npm install` antes.
+
+## Estructura
+
+- `src/engine.ts`: prompts, herramientas y el motor por pasos (Atlas delega con `pedir_a_agente`).
+- `src/runner.ts`: guardar el encargo y avanzar la ejecución.
+- `src/server.ts`: la web local.
+- `src/cli.ts`: la línea de comandos.
+- `src/store.ts`: el almacén (SQLite).
+- `src/deepseek.ts`, `src/instagram-*.ts`, `src/radar.ts`, `src/web.ts` y `src/geo.ts`: los conectores.
+- `public/index.html`: la página.
+
+La misma lógica está en el panel actual, en la rama `agentes-marketing` de `schema-harmony-hub`. Al pasar a Vercel conviene partir de esta versión, que ya trae a Radar, Brújula y Cifra.

@@ -1,0 +1,5 @@
+node_modules/
+# Base de datos local (conversaciones y datos de Instagram)
+datos/
+# Las claves van en variables de entorno, nunca en ficheros
+.env*
