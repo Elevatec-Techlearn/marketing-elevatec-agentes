@@ -10,6 +10,8 @@ import { SqliteStore } from "./store.ts";
  * Encargo a Atlas desde la terminal:
  *   npm run cli -- "Analiza @hubspot y dame 3 ideas de reels"
  *   npm run cli -- --marca elevatec --informes "Novedades de IA de esta semana"
+ *   npm run cli -- --seguir "Ahora los captions"        (continúa la última conversación)
+ *   npm run cli -- --hilo 58addac6 "Ahora los captions" (continúa esa conversación)
  * Se guarda en la misma base que la web local, así que luego se ve allí.
  */
 
@@ -19,16 +21,29 @@ const { values, positionals } = parseArgs({
   options: {
     marca: { type: "string" },
     informes: { type: "boolean", default: false },
+    seguir: { type: "boolean", default: false },
+    hilo: { type: "string" },
   },
 });
 const text = positionals.join(" ").trim();
 if (!text) {
-  console.error('Uso: npm run cli -- [--marca elevatec] [--informes] "tu encargo"');
+  console.error('Uso: npm run cli -- [--marca elevatec] [--informes] [--seguir | --hilo <id>] "tu encargo"');
   process.exit(1);
 }
 
 const store = new SqliteStore(join(ROOT, "datos", "agentes.db"));
-const { runId } = await startTurn(store, { brand: values.marca, text });
+let threadId: string | null = null;
+if (values.hilo || values.seguir) {
+  const threads = await store.listThreads(200);
+  const t = values.hilo ? threads.find((x) => x.id.startsWith(values.hilo!)) : threads[0];
+  if (!t) {
+    console.error(values.hilo ? `No hay ninguna conversación que empiece por ${values.hilo}` : "No hay conversaciones");
+    process.exit(1);
+  }
+  threadId = t.id;
+  console.log(`Sigo la conversación «${t.title}»`);
+}
+const { runId } = await startTurn(store, { threadId, brand: values.marca, text });
 let last = "";
 const final = await runToEnd(store, runId, {
   onStep: (r) => {
