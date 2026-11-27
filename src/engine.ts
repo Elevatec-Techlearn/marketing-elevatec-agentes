@@ -75,6 +75,25 @@ export type ReviewNote = { approved: boolean; corrected: boolean; problems: stri
 
 export type Handoff = { agent: AgentSlug; task: string; content: string; tools: string[] };
 
+/** Un evento del encargo, para la pestaña Seguimiento. */
+export type TraceEvent = {
+  agent: string;
+  kind: "modelo" | "herramienta" | "encargo" | "informe" | "revision" | "reintento" | "respuesta" | "error";
+  /** Herramienta, agente al que se encarga o modelo. */
+  name?: string;
+  detail?: string;
+  ok?: boolean;
+  ms?: number;
+  input_tokens?: number;
+  output_tokens?: number;
+  cost_usd?: number;
+};
+
+const brief = (x: unknown, n = 200) => {
+  const t = typeof x === "string" ? x : JSON.stringify(x ?? "");
+  return t.length > n ? t.slice(0, n) + "…" : t;
+};
+
 export type StepOutcome = {
   state: RunState;
   done: boolean;
@@ -82,6 +101,8 @@ export type StepOutcome = {
   reply?: string;
   /** Revisión de Lupa de la respuesta final, cuando done. */
   review?: ReviewNote;
+  /** Qué ha pasado en este paso, en orden. */
+  trace: TraceEvent[];
   /** Informes de especialistas terminados en este paso. */
   handoffs: Handoff[];
   activity: string;
@@ -668,6 +689,7 @@ export async function stepRun(state: RunState, ctx: RunContext, chat: ChatFn, no
   const rt = RUNTIME[frame.agent];
   const finalRound = frame.rounds >= MAX_ROUNDS;
   ctx.extraCost = 0;
+  const t0 = Date.now();
   const res = await chat({
     model: state.model ?? rt.model,
     messages: [{ role: "system", content: rt.system(ctx) + (rt.tools.includes(LIBRARY) ? knowledgeIndex(ctx.knowledge ?? []) : "") + learnedBlock(ctx.learned, frame.agent, frame.task ?? "") }, ...frame.messages, ...(finalRound ? [FINAL_NUDGE] : [])],
@@ -684,7 +706,19 @@ export async function stepRun(state: RunState, ctx: RunContext, chat: ChatFn, no
     usage: res.usage,
     model: res.model,
     cost: modelCost(res.model, res.usage, now),
+    trace: [],
   };
+  out.trace.push({
+    agent: frame.agent,
+    kind: "modelo",
+    name: res.model,
+    detail: res.finishReason === "length" ? "respuesta cortada por longitud" : finalRound ? "última vuelta, sin herramientas" : undefined,
+    ok: res.finishReason !== "length",
+    ms: Date.now() - t0,
+    input_tokens: res.usage.prompt_tokens,
+    output_tokens: res.usage.completion_tokens,
+    cost_usd: out.cost,
+  });
 
   const calls = finalRound ? [] : (res.message.tool_calls ?? []);
   if (calls.length) {
@@ -698,6 +732,7 @@ export async function stepRun(state: RunState, ctx: RunContext, chat: ChatFn, no
         args = JSON.parse(call.function.arguments || "{}") as Args;
       } catch {
         frame.messages.push({ role: "tool", tool_call_id: call.id, content: serialize({ error: "argumentos no válidos" }) });
+        out.trace.push({ agent: frame.agent, kind: "herramienta", name, detail: "argumentos no válidos", ok: false });
         continue;
       }
       if (name === "pedir_a_agente" && frame.agent === "atlas") {
@@ -708,21 +743,35 @@ export async function stepRun(state: RunState, ctx: RunContext, chat: ChatFn, no
           continue;
         }
         frame.queue.push({ callId: call.id, agent, task });
+        out.trace.push({ agent: frame.agent, kind: "encargo", name: agent, detail: brief(task, 300) });
         continue;
       }
       const tool = rt.tools.find((t) => t.spec.function.name === name);
       if (!tool) {
         frame.messages.push({ role: "tool", tool_call_id: call.id, content: serialize({ error: `herramienta desconocida: ${name}` }) });
+        out.trace.push({ agent: frame.agent, kind: "herramienta", name, detail: "herramienta desconocida", ok: false });
         continue;
       }
       activities.push(tool.activity(args));
       let result: unknown;
+      const tt = Date.now();
+      const costBefore = ctx.extraCost;
       try {
         result = await tool.run(ctx, args);
         frame.toolsUsed.push(name);
       } catch (e) {
         result = { error: e instanceof Error ? e.message : "error" };
       }
+      const failed = !!result && typeof result === "object" && "error" in result;
+      out.trace.push({
+        agent: frame.agent,
+        kind: "herramienta",
+        name,
+        detail: failed ? `${brief(args, 120)} → ${brief((result as { error: unknown }).error, 160)}` : brief(args, 200),
+        ok: !failed,
+        ms: Date.now() - tt,
+        ...(ctx.extraCost > costBefore ? { cost_usd: ctx.extraCost - costBefore } : {}),
+      });
       frame.messages.push({ role: "tool", tool_call_id: call.id, content: serialize(result) });
     }
     out.cost += ctx.extraCost;
@@ -742,6 +791,7 @@ export async function stepRun(state: RunState, ctx: RunContext, chat: ChatFn, no
     // DeepSeek ha escrito una llamada a herramienta como texto en vez del informe: se le pide otra vez.
     frame.forcedFinal = true;
     frame.rounds = Math.max(frame.rounds, MAX_ROUNDS);
+    out.trace.push({ agent: frame.agent, kind: "reintento", detail: "Escribió una llamada a herramienta como texto; se le pide el informe sin herramientas", ok: false });
     out.activity = `${agentName(frame.agent)} redacta su ${frame.callId ? "informe" : "respuesta"}`;
     return out;
   }
@@ -749,8 +799,21 @@ export async function stepRun(state: RunState, ctx: RunContext, chat: ChatFn, no
   if (!frame.callId && ctx.review) {
     const reviews = (state.reviews ??= []);
     if (reviews.length === 0) {
+      const tr = Date.now();
       const review = await lupa(state, frame, ctx, chat, text, res.finishReason === "length");
-      out.cost += modelCost(review.model, review.usage, now);
+      const reviewCost = modelCost(review.model, review.usage, now);
+      out.cost += reviewCost;
+      out.trace.push({
+        agent: "lupa",
+        kind: "revision",
+        name: review.model,
+        detail: review.skipped ? "no pudo revisar" : review.approved ? "aprobada" : review.problems.join(" · "),
+        ok: review.approved,
+        ms: Date.now() - tr,
+        input_tokens: review.usage.prompt_tokens,
+        output_tokens: review.usage.completion_tokens,
+        cost_usd: reviewCost,
+      });
       out.usage = { prompt_tokens: out.usage.prompt_tokens + review.usage.prompt_tokens, completion_tokens: out.usage.completion_tokens + review.usage.completion_tokens };
       reviews.push(review.problems);
       if (!review.approved) {
@@ -775,11 +838,13 @@ Reescribe la respuesta completa corrigiendo esto. Si un dato no está en los inf
     out.done = true;
     out.reply = text;
     out.activity = "Listo";
+    out.trace.push({ agent: frame.agent, kind: "respuesta", detail: `${text.length} caracteres` });
     return out;
   }
   const parent = state.stack[state.stack.length - 1];
   parent.messages.push({ role: "tool", tool_call_id: frame.callId, content: text });
   out.handoffs.push({ agent: frame.agent, task: frame.task ?? "", content: text, tools: frame.toolsUsed });
+  out.trace.push({ agent: frame.agent, kind: "informe", name: parent.agent, detail: `${text.length} caracteres`, ok: cleaned.length > 0 });
   const next = parent.queue.shift();
   if (next) {
     state.stack.push(newFrame(next));

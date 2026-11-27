@@ -203,6 +203,19 @@ async function route(req: IncomingMessage, res: ServerResponse) {
       return send(res, 200, { ok: true });
     }
   }
+  // Seguimiento: encargos recientes, resumen del periodo y eventos paso a paso.
+  if (method === "GET" && path === "/api/seguimiento") {
+    const days = Math.min(Math.max(Number(url.searchParams.get("dias")) || 30, 1), 365);
+    const since = new Date(Date.now() - days * 86_400_000).toISOString();
+    return send(res, 200, { dias: days, resumen: await store.traceStats(since), encargos: await store.listRuns(100) });
+  }
+  if (method === "GET" && (m = path.match(/^\/api\/runs\/([\w-]+)\/eventos$/))) {
+    const run = await store.getRun(m[1]);
+    if (!run) return send(res, 404, { error: "Ejecución no encontrada" });
+    const thread = await store.getThread(run.thread_id);
+    const { state: _state, ...info } = run;
+    return send(res, 200, { encargo: { ...info, title: thread?.title ?? "" }, eventos: await store.listRunEvents(run.id) });
+  }
   if (method === "GET" && path === "/api/profiles") return send(res, 200, await store.listProfiles());
   if (method === "POST" && path === "/api/profiles") {
     const b = await body(req);

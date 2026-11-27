@@ -86,6 +86,9 @@ export async function stepOnce(store: Store, runId: string, chat: ChatFn = model
   } catch (e) {
     const message = e instanceof Error ? e.message : "error";
     const errors = (state.errors ?? 0) + 1;
+    await store.addRunEvents(run.id, run.steps, [
+      { agent: state.stack.at(-1)?.agent ?? "atlas", kind: "error", name: null, detail: message, ok: false, ms: null, input_tokens: null, output_tokens: null, cost_usd: null },
+    ]);
     if (isTransient(message) && errors < 3) {
       await store.updateRun(run.id, { state: { ...state, errors }, activity: "Reintentando…" });
       return { status: "running", activity: "Reintentando…", handoffs: [] };
@@ -93,6 +96,21 @@ export async function stepOnce(store: Store, runId: string, chat: ChatFn = model
     return fail(message);
   }
 
+  await store.addRunEvents(
+    run.id,
+    run.steps,
+    out.trace.map((e) => ({
+      agent: e.agent,
+      kind: e.kind,
+      name: e.name ?? null,
+      detail: e.detail ?? null,
+      ok: e.ok ?? null,
+      ms: e.ms ?? null,
+      input_tokens: e.input_tokens ?? null,
+      output_tokens: e.output_tokens ?? null,
+      cost_usd: e.cost_usd ?? null,
+    })),
+  );
   await store.addMessages([
     ...out.handoffs.map((h) => ({
       thread_id: run.thread_id,

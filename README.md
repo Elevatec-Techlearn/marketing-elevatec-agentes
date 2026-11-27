@@ -83,7 +83,7 @@ Meta recomienda renovarlo igualmente cada 60 días.
 npm start
 ```
 
-Abre http://localhost:4321. La web solo es accesible desde este PC. Tiene tres pestañas: el chat con Atlas, los perfiles de Instagram analizados y las fichas del equipo.
+Abre http://localhost:4321. La web solo es accesible desde este PC. Tiene cuatro pestañas: el chat con Atlas, los perfiles de Instagram analizados, el equipo (con lo aprendido y la biblioteca) y el seguimiento de encargos.
 
 Para hacer un encargo desde la terminal:
 
@@ -112,6 +112,10 @@ npm run biblioteca -- importar
 npm run biblioteca -- listar
 npm run biblioteca -- buscar "precio auditoría GEO"
 ```
+
+## Seguimiento
+
+La pestaña Seguimiento muestra cada encargo paso a paso: qué agente pensó, a quién encargó qué, cada herramienta con sus argumentos, su tiempo, su coste y si falló, los informes, la revisión de Lupa y la respuesta. Arriba, el resumen del periodo: encargos, fallidos, coste, valoraciones 👍/👎, respuestas corregidas por Lupa, coste por agente y fallos por herramienta. Se guarda en la tabla `agent_run_events`; los encargos anteriores a esta versión solo tienen totales.
 
 ## Banco de pruebas
 

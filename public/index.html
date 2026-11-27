@@ -117,6 +117,24 @@
   .libform { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 10px; }
   .libform textarea { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; background: var(--card); color: var(--ink); font: inherit; resize: vertical; }
   .tag { font-size: 11px; color: var(--grey); border: 1px solid var(--border); border-radius: 999px; padding: 0 6px; margin-left: 6px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 8px 0 16px; }
+  .tile { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+  .tile b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+  .tile span { font-size: 12px; color: var(--grey); }
+  .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+  #view-trace h3 { font-size: 15px; margin: 18px 0 6px; }
+  #traceRuns tr { cursor: pointer; }
+  #traceRuns tr:hover td, #traceRuns tr.on td { background: var(--tint); }
+  .st-failed { color: var(--red); }
+  .st-running { color: var(--blue); }
+  #traceDetail { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin-top: 16px; }
+  #traceDetail .head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; margin-bottom: 8px; }
+  #traceDetail .head b { font-size: 15px; }
+  .ev { display: grid; grid-template-columns: 34px 110px 130px 1fr 70px 70px; gap: 8px; font-size: 12px; padding: 4px 0; border-top: 1px solid var(--border); align-items: baseline; }
+  .ev .d { color: var(--slate); word-break: break-word; }
+  .ev.bad .d, .ev.bad .k { color: var(--red); }
+  .ev .n { text-align: right; color: var(--grey); font-variant-numeric: tabular-nums; }
+  @media (max-width: 700px) { .ev { display: flex; flex-wrap: wrap; gap: 2px 8px; } .ev .d { flex-basis: 100%; } .ev .nm { display: none; } }
   #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--toast); color: #fff; padding: 10px 16px; border-radius: 8px; max-width: 90vw; }
   #toast.bad { background: var(--red); }
 </style>
@@ -135,6 +153,7 @@
   <button data-view="chat" class="on">Atlas y equipo</button>
   <button data-view="instagram">Perfiles de Instagram</button>
   <button data-view="team">Equipo</button>
+  <button data-view="trace">Seguimiento</button>
 </nav>
 <main>
   <section id="view-chat" class="chat">
@@ -172,6 +191,23 @@
     <p class="demo hidden" id="demoNote"></p>
     <p class="note">Solo cuentas business o creator públicas (API oficial de Meta). Los perfiles en seguimiento se actualizan solos cuando sus datos tienen más de 7 días y la web está abierta.</p>
     <div id="profiles"></div>
+  </section>
+
+  <section id="view-trace" class="hidden">
+    <div class="add">
+      <label class="sub" style="display:flex;gap:6px;align-items:center">Periodo
+        <select id="traceDays"><option value="7">7 días</option><option value="30" selected>30 días</option><option value="90">90 días</option></select>
+      </label>
+      <button class="btn light" type="button" id="traceReload">Actualizar</button>
+    </div>
+    <div class="tiles" id="traceTiles"></div>
+    <div class="two">
+      <div><h3>Coste por agente</h3><table><thead><tr><th>Agente</th><th class="n">Llamadas</th><th class="n">Tiempo</th><th class="n">Coste</th></tr></thead><tbody id="traceAgents"></tbody></table></div>
+      <div><h3>Herramientas</h3><table><thead><tr><th>Herramienta</th><th class="n">Usos</th><th class="n">Fallos</th><th class="n">Media</th></tr></thead><tbody id="traceTools"></tbody></table></div>
+    </div>
+    <div id="traceDetail" class="hidden"></div>
+    <h3>Encargos</h3>
+    <table><thead><tr><th>Fecha</th><th>Encargo</th><th>Estado</th><th class="n">Pasos</th><th class="n">Duración</th><th class="n">Coste</th><th>Calidad</th></tr></thead><tbody id="traceRuns"></tbody></table>
   </section>
 
   <section id="view-team" class="hidden">
@@ -451,6 +487,86 @@ async function removeDoc(d) {
   loadLibrary();
 }
 
+// ── Seguimiento ──
+const usd = (n) => (n == null ? "—" : n.toLocaleString("es-ES", { minimumFractionDigits: 3, maximumFractionDigits: 4 }) + " $");
+const secs = (ms) => (ms == null ? "—" : ms < 1000 ? ms + " ms" : (ms / 1000).toLocaleString("es-ES", { maximumFractionDigits: 1 }) + " s");
+const KIND = { modelo: "Piensa", herramienta: "Herramienta", encargo: "Encarga a", informe: "Entrega informe a", revision: "Revisa", reintento: "Reintento", respuesta: "Responde", error: "Error" };
+const STATUS = { done: "Terminado", failed: "Fallido", running: "En curso" };
+
+async function loadTrace() {
+  const data = await api("/api/seguimiento?dias=" + $("#traceDays").value);
+  const r = data.resumen;
+  const tile = (value, label) => h("div", { class: "tile" }, h("b", {}, value), h("span", {}, label));
+  $("#traceTiles").replaceChildren(
+    tile(num(r.runs), "encargos"),
+    tile(num(r.failed), "fallidos"),
+    tile(usd(r.cost_usd), "coste"),
+    tile(`${r.rated_up} / ${r.rated_down}`, "valoraciones 👍 / 👎"),
+    tile(num(r.corrected_by_lupa), "corregidas por Lupa"),
+  );
+  const empty = (cols, text) => [h("tr", {}, h("td", { colspan: String(cols), class: "sub" }, text))];
+  $("#traceAgents").replaceChildren(
+    ...(r.per_agent.length
+      ? r.per_agent.map((a) => h("tr", {}, h("td", {}, h("span", { class: "dot", style: `background:${agentOf(a.agent).color};margin-right:6px` }), agentOf(a.agent).name), h("td", { class: "n" }, num(a.calls)), h("td", { class: "n" }, secs(a.ms)), h("td", { class: "n" }, usd(a.cost_usd))))
+      : empty(4, "Sin datos todavía: se registran los encargos nuevos.")),
+  );
+  $("#traceTools").replaceChildren(
+    ...(r.per_tool.length
+      ? r.per_tool.map((t) => h("tr", {}, h("td", {}, t.name), h("td", { class: "n" }, num(t.calls)), h("td", { class: "n" + (t.errors ? " st-failed" : "") }, num(t.errors)), h("td", { class: "n" }, secs(Math.round(t.ms / Math.max(t.calls, 1))))))
+      : empty(4, "Sin datos todavía.")),
+  );
+  $("#traceRuns").replaceChildren(
+    ...(data.encargos.length
+      ? data.encargos.map((e) => {
+          const dur = e.completed_at ? Date.parse(e.completed_at) - Date.parse(e.created_at) : null;
+          const quality = [
+            e.review ? (e.review.corrected ? "🔍 corregida" : e.review.skipped ? "" : "🔍 ok") : "",
+            e.rating === "up" ? "👍" : e.rating === "down" ? "👎" : "",
+            e.tool_errors ? `⚠ ${e.tool_errors} fallo${e.tool_errors > 1 ? "s" : ""}` : "",
+          ].filter(Boolean).join(" ");
+          return h("tr", { "data-id": e.id, onclick: () => showRun(e.id).catch((err) => toast(err.message, true)) },
+            h("td", {}, new Date(e.created_at).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })),
+            h("td", {}, e.title),
+            h("td", { class: "st-" + e.status, title: e.error || "" }, STATUS[e.status] || e.status),
+            h("td", { class: "n" }, num(e.steps)),
+            h("td", { class: "n" }, secs(dur)),
+            h("td", { class: "n" }, usd(e.cost_usd)),
+            h("td", {}, quality),
+          );
+        })
+      : empty(7, "Aún no hay encargos.")),
+  );
+}
+
+async function showRun(id) {
+  document.querySelectorAll("#traceRuns tr").forEach((tr) => tr.classList.toggle("on", tr.dataset.id === id));
+  const { encargo: e, eventos } = await api(`/api/runs/${id}/eventos`);
+  const box = $("#traceDetail");
+  box.classList.remove("hidden");
+  box.replaceChildren(
+    ...[h("div", { class: "head" },
+      h("b", {}, e.title),
+      h("span", { class: "sub" }, `${STATUS[e.status] || e.status} · ${e.steps} pasos · ${usd(e.cost_usd)} · ${e.model || ""}`),
+      h("button", { class: "btn light", type: "button", onclick: () => { document.querySelector('nav button[data-view="chat"]').click(); openThread(e.thread_id); } }, "Abrir conversación"),
+    ),
+    e.error ? h("p", { class: "err" }, e.error) : null,
+    eventos.length
+      ? h("div", {}, ...eventos.map((ev) => {
+          const a = agentOf(ev.agent);
+          return h("div", { class: "ev" + (ev.ok === false ? " bad" : "") },
+            h("span", { class: "n" }, "#" + (ev.step + 1)),
+            h("span", {}, h("span", { class: "dot", style: `background:${a.color};margin-right:6px` }), a.name),
+            h("span", { class: "k" }, (KIND[ev.kind] || ev.kind) + (ev.kind === "encargo" || ev.kind === "informe" ? " " + agentOf(ev.name).name : "")),
+            h("span", { class: "d" }, [ev.kind === "herramienta" ? ev.name : "", ev.detail].filter(Boolean).join(": ")),
+            h("span", { class: "n nm" }, secs(ev.ms)),
+            h("span", { class: "n nm" }, ev.cost_usd ? usd(ev.cost_usd) : ""),
+          );
+        }))
+      : h("p", { class: "sub" }, "Este encargo es anterior al seguimiento: solo hay totales.")].filter(Boolean),
+  );
+  box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
 function setBusy(busy) {
   $("#sendBtn").disabled = busy;
   $("#brand").disabled = busy || !!state.threadId;
@@ -573,7 +689,8 @@ async function loadProfiles() {
 document.querySelectorAll("nav button").forEach((b) =>
   b.addEventListener("click", () => {
     document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("on", x === b));
-    for (const v of ["chat", "instagram", "team"]) $("#view-" + v).classList.toggle("hidden", v !== b.dataset.view);
+    for (const v of ["chat", "instagram", "team", "trace"]) $("#view-" + v).classList.toggle("hidden", v !== b.dataset.view);
+    if (b.dataset.view === "trace") loadTrace().catch((e) => toast(e.message, true));
     if (b.dataset.view === "instagram") loadProfiles().catch((e) => toast(e.message, true));
     if (b.dataset.view === "team") Promise.all([loadLearning(), loadLibrary()]).catch((e) => toast(e.message, true));
   }),
@@ -618,6 +735,8 @@ $("#libImport").addEventListener("click", async (ev) => {
     btn.textContent = "Reimportar la web";
   }
 });
+$("#traceDays").addEventListener("change", () => loadTrace().catch((e) => toast(e.message, true)));
+$("#traceReload").addEventListener("click", () => loadTrace().catch((e) => toast(e.message, true)));
 $("#newThread").addEventListener("click", () => {
   if (state.polling) return toast("Espera a que Atlas termine el encargo en curso");
   state.threadId = null;

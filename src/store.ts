@@ -100,6 +100,40 @@ export type NewsRow = {
 export type Example = { id: string; agent: string; task: string; content: string; created_at: string };
 export type Rule = { id: string; agent: string; rule: string; created_at: string };
 
+/** Evento guardado de un encargo (ver TraceEvent en engine.ts). */
+export type RunEvent = {
+  run_id: string;
+  step: number;
+  seq: number;
+  agent: string;
+  kind: string;
+  name: string | null;
+  detail: string | null;
+  ok: boolean | null;
+  ms: number | null;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  cost_usd: number | null;
+  created_at: string;
+};
+export type RunSummary = Omit<Run, "state"> & {
+  title: string;
+  brand: string;
+  rating: string | null;
+  review: { approved?: boolean; corrected?: boolean; skipped?: boolean } | null;
+  tool_errors: number;
+};
+export type TraceStats = {
+  runs: number;
+  failed: number;
+  cost_usd: number;
+  rated_up: number;
+  rated_down: number;
+  corrected_by_lupa: number;
+  per_agent: { agent: string; calls: number; cost_usd: number; ms: number }[];
+  per_tool: { name: string; calls: number; errors: number; ms: number; cost_usd: number }[];
+};
+
 export type Spend = { runs: number; cost_usd: number; input_tokens: number; output_tokens: number };
 
 export interface Store {
@@ -138,6 +172,10 @@ export interface Store {
   /** Borra perfiles, publicaciones e histórico cuyo usuario o id empieza por `prefix`. Devuelve los perfiles borrados. */
   deleteIgByPrefix(prefix: string): Promise<number>;
 
+  addRunEvents(runId: string, step: number, events: Omit<RunEvent, "run_id" | "step" | "seq" | "created_at">[]): Promise<void>;
+  listRunEvents(runId: string): Promise<RunEvent[]>;
+  listRuns(limit?: number): Promise<RunSummary[]>;
+  traceStats(sinceIso: string): Promise<TraceStats>;
   getMessage(id: string): Promise<Message | null>;
   /** Mezcla `patch` en el meta del mensaje (valoración, revisión…). */
   updateMessageMeta(id: string, patch: Record<string, unknown>): Promise<void>;
@@ -187,6 +225,12 @@ CREATE TABLE IF NOT EXISTS ig_profile_snapshots (
 CREATE TABLE IF NOT EXISTS ig_hashtag_searches (
   hashtag TEXT PRIMARY KEY, hashtag_id TEXT NOT NULL,
   first_searched_at TEXT NOT NULL, last_searched_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS agent_run_events (
+  run_id TEXT NOT NULL REFERENCES agent_runs(id) ON DELETE CASCADE, step INTEGER NOT NULL, seq INTEGER NOT NULL,
+  agent TEXT NOT NULL, kind TEXT NOT NULL, name TEXT, detail TEXT, ok INTEGER, ms INTEGER,
+  input_tokens INTEGER, output_tokens INTEGER, cost_usd REAL, created_at TEXT NOT NULL,
+  PRIMARY KEY (run_id, step, seq)
 );
 CREATE TABLE IF NOT EXISTS agent_examples (
   id TEXT PRIMARY KEY, agent TEXT NOT NULL, task TEXT NOT NULL, content TEXT NOT NULL, created_at TEXT NOT NULL
@@ -423,6 +467,65 @@ export class SqliteStore implements Store {
     this.run("DELETE FROM ig_posts WHERE substr(id, 1, ?) = ? OR substr(username, 1, ?) = ?", n, prefix, n, prefix);
     this.run("DELETE FROM ig_profile_snapshots WHERE substr(username, 1, ?) = ?", n, prefix);
     return this.run("DELETE FROM ig_profiles WHERE substr(username, 1, ?) = ?", n, prefix);
+  }
+  async addRunEvents(runId: string, step: number, events: Omit<RunEvent, "run_id" | "step" | "seq" | "created_at">[]) {
+    const at = now();
+    events.forEach((e, seq) =>
+      this.run(
+        "INSERT OR REPLACE INTO agent_run_events VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        runId, step, seq, e.agent, e.kind, v(e.name), v(e.detail), v(e.ok), v(e.ms), v(e.input_tokens), v(e.output_tokens), v(e.cost_usd), at,
+      ),
+    );
+  }
+  async listRunEvents(runId: string): Promise<RunEvent[]> {
+    return this.all("SELECT * FROM agent_run_events WHERE run_id = ? ORDER BY step, seq", runId).map((r) => ({
+      ...(r as unknown as RunEvent),
+      ok: r.ok === null ? null : r.ok === 1,
+    }));
+  }
+  async listRuns(limit = 50): Promise<RunSummary[]> {
+    return this.all(
+      `SELECT r.id, r.thread_id, r.status, r.activity, r.steps, r.input_tokens, r.output_tokens, r.cost_usd, r.model, r.error, r.created_at, r.completed_at,
+        t.title, t.brand,
+        (SELECT m.meta FROM agent_messages m WHERE m.run_id = r.id AND m.role = 'assistant' ORDER BY m.rowid DESC LIMIT 1) final_meta,
+        (SELECT COUNT(*) FROM agent_run_events e WHERE e.run_id = r.id AND e.kind = 'herramienta' AND e.ok = 0) tool_errors
+       FROM agent_runs r JOIN agent_threads t ON t.id = r.thread_id ORDER BY r.created_at DESC LIMIT ?`,
+      limit,
+    ).map((r) => {
+      const { final_meta, ...rest } = r as Record<string, unknown>;
+      const meta = final_meta ? (JSON.parse(String(final_meta)) as { rating?: string; review?: RunSummary["review"] }) : {};
+      return { ...(rest as unknown as RunSummary), tool_errors: Number(rest.tool_errors), rating: meta.rating ?? null, review: meta.review ?? null };
+    });
+  }
+  async traceStats(sinceIso: string): Promise<TraceStats> {
+    const totals = this.get(
+      `SELECT COUNT(*) runs, COALESCE(SUM(status = 'failed'),0) failed, COALESCE(SUM(cost_usd),0) cost_usd FROM agent_runs WHERE created_at >= ?`,
+      sinceIso,
+    )!;
+    const metas = this.all(
+      `SELECT m.meta FROM agent_messages m JOIN agent_runs r ON r.id = m.run_id WHERE m.role = 'assistant' AND r.created_at >= ?`,
+      sinceIso,
+    ).map((r) => JSON.parse(String(r.meta)) as { rating?: string; review?: { corrected?: boolean } });
+    const perAgent = this.all(
+      `SELECT e.agent, COUNT(*) calls, COALESCE(SUM(e.cost_usd),0) cost_usd, COALESCE(SUM(e.ms),0) ms FROM agent_run_events e JOIN agent_runs r ON r.id = e.run_id
+       WHERE r.created_at >= ? AND e.kind IN ('modelo','revision') GROUP BY e.agent ORDER BY cost_usd DESC`,
+      sinceIso,
+    );
+    const perTool = this.all(
+      `SELECT e.name, COUNT(*) calls, COALESCE(SUM(e.ok = 0),0) errors, COALESCE(SUM(e.ms),0) ms, COALESCE(SUM(e.cost_usd),0) cost_usd FROM agent_run_events e JOIN agent_runs r ON r.id = e.run_id
+       WHERE r.created_at >= ? AND e.kind = 'herramienta' GROUP BY e.name ORDER BY errors DESC, calls DESC`,
+      sinceIso,
+    );
+    return {
+      runs: Number(totals.runs),
+      failed: Number(totals.failed),
+      cost_usd: Number(totals.cost_usd),
+      rated_up: metas.filter((m) => m.rating === "up").length,
+      rated_down: metas.filter((m) => m.rating === "down").length,
+      corrected_by_lupa: metas.filter((m) => m.review?.corrected).length,
+      per_agent: perAgent.map((r) => ({ agent: String(r.agent), calls: Number(r.calls), cost_usd: Number(r.cost_usd), ms: Number(r.ms) })),
+      per_tool: perTool.map((r) => ({ name: String(r.name), calls: Number(r.calls), errors: Number(r.errors), ms: Number(r.ms), cost_usd: Number(r.cost_usd) })),
+    };
   }
   async getMessage(id: string) {
     const r = this.get("SELECT * FROM agent_messages WHERE id = ?", id);
