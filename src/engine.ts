@@ -13,6 +13,7 @@ import {
   type ProfileReport,
 } from "./instagram.ts";
 import { DEMO_OWN_ACCOUNT, DEMO_USERNAMES, isDemoMode } from "./instagram-demo.ts";
+import { knowledgeIndex, searchKnowledge, type KnowledgeDoc } from "./knowledge.ts";
 import { learnedBlock, reviewReply, rulesFor, type Learned, type Review } from "./learning.ts";
 import { modelCost } from "./models.ts";
 import { fetchNews, type Source } from "./radar.ts";
@@ -40,6 +41,8 @@ export type RunContext = {
   learned?: Learned;
   /** Lupa revisa la respuesta final de Atlas antes de entregarla. */
   review?: boolean;
+  /** Biblioteca de conocimiento de la marca (conocimiento/<marca>/). */
+  knowledge?: KnowledgeDoc[];
 };
 
 export type Frame = {
@@ -283,6 +286,22 @@ const BRAND_KIT: ToolDef = {
   },
 };
 
+const LIBRARY: ToolDef = {
+  spec: fn(
+    "consultar_biblioteca",
+    "Busca en la biblioteca de la marca (servicios, precios, proyectos, casos, metodología, equipo, preguntas frecuentes, posts que funcionaron). Devuelve los fragmentos más relevantes con su fuente.",
+    { consulta: { type: "string", description: "Qué buscas, con palabras concretas: p. ej. 'precio auditoría GEO' o 'caso clínica dental'" } },
+    ["consulta"],
+  ),
+  activity: (a) => `Consulta la biblioteca: ${String(a.consulta ?? "").slice(0, 60)}`,
+  run: async (ctx, a) => {
+    const docs = ctx.knowledge ?? [];
+    if (!docs.length) return { resultados: [], aviso: "La biblioteca de esta marca está vacía." };
+    const hits = searchKnowledge(docs, String(a.consulta ?? ""));
+    return hits.length ? { resultados: hits } : { resultados: [], aviso: "No hay nada sobre eso en la biblioteca. No lo inventes." };
+  },
+};
+
 const IG_DATA: ToolDef = {
   spec: fn(
     "datos_instagram",
@@ -459,7 +478,7 @@ const RUNTIME: Record<AgentSlug, Runtime> = {
     model: DEFAULT_MODEL,
     maxTokens: 2500,
     temperature: 0.4,
-    tools: [],
+    tools: [LIBRARY],
     system: (ctx) => `Eres Atlas, la mano derecha del equipo de marketing. Hoy es ${ctx.today}. ${brandLine(ctx)}
 Tu equipo:
 - Lince: Instagram con la API oficial de Meta. Analiza perfiles business/creator (seguidores, engagement, frecuencia, formatos, mejores publicaciones, hashtags, días y franjas) y el top de un hashtag. No puede buscar cuentas por temática: propone candidatos y solo informa de los que verifica.
@@ -498,7 +517,7 @@ ${NO_INVENT} ${PLAIN}${igDemoNote()}`,
     model: DEFAULT_MODEL,
     maxTokens: 3500,
     temperature: 0.9,
-    tools: [BRAND_KIT, IG_DATA],
+    tools: [BRAND_KIT, IG_DATA, LIBRARY],
     system: (ctx) => `Eres Musa, la creativa del equipo de marketing. Hoy es ${ctx.today}. ${brandLine(ctx)}
 Conviertes lo que funciona en Instagram y lo que pasa en el sector en ideas de contenido para la marca. Consulta kit_de_marca para respetar tono, idioma y hashtags, y datos_instagram si el encargo nombra perfiles que Lince ya analizó.
 Por defecto propones 5 ideas. Para cada una:
@@ -514,7 +533,7 @@ Ideas concretas que un equipo pequeño pueda producir esta semana. Inspírate en
     model: DEFAULT_MODEL,
     maxTokens: 2500,
     temperature: 0.8,
-    tools: [BRAND_KIT],
+    tools: [BRAND_KIT, LIBRARY],
     system: (ctx) => `Eres Pluma, la redactora del equipo de marketing. Hoy es ${ctx.today}. ${brandLine(ctx)}
 Escribes textos listos para publicar: captions de Instagram, posts de LinkedIn y newsletters. Antes de escribir, consulta kit_de_marca (tono, idioma del público, hashtags de marca, menciones fijas y reglas).
 - Caption de Instagram: 3-6 líneas; la primera es el gancho; emojis con moderación; CTA claro; al final los hashtags de marca y 3-5 del tema.
@@ -539,7 +558,7 @@ Solo cuentas lo que está en las fuentes; si no hay nada relevante, dilo. ${NO_I
     model: DEFAULT_MODEL,
     maxTokens: 3000,
     temperature: 0.3,
-    tools: BRUJULA_TOOLS,
+    tools: [...BRUJULA_TOOLS, LIBRARY],
     system: (ctx) => `Eres Brújula, la especialista en SEO y GEO del equipo de marketing: posicionamiento en Google y visibilidad en motores de IA como ChatGPT, Gemini, Perplexity o DeepSeek. Hoy es ${ctx.today}. ${brandLine(ctx)}
 Usa auditar_web para la parte técnica y de contenido de una página, visibilidad_ia para comprobar si los motores de IA citan a la marca, leer_pagina para ver páginas de la competencia y kit_de_marca para la web y los nombres de la marca.
 Para la visibilidad, formula 3-5 preguntas realistas de un cliente potencial en el idioma del mercado (p. ej. «¿qué agencia de IA me recomiendas en Madrid?»). Las respuestas de DeepSeek salen de su conocimiento, sin buscar en internet: tenlo en cuenta al interpretarlas.
@@ -593,7 +612,7 @@ export async function stepRun(state: RunState, ctx: RunContext, chat: ChatFn, no
   ctx.extraCost = 0;
   const res = await chat({
     model: state.model ?? rt.model,
-    messages: [{ role: "system", content: rt.system(ctx) + learnedBlock(ctx.learned, frame.agent, frame.task ?? "") }, ...frame.messages],
+    messages: [{ role: "system", content: rt.system(ctx) + (rt.tools.includes(LIBRARY) ? knowledgeIndex(ctx.knowledge ?? []) : "") + learnedBlock(ctx.learned, frame.agent, frame.task ?? "") }, ...frame.messages],
     tools: [...rt.tools.map((t) => t.spec), ...(frame.agent === "atlas" ? [DELEGATE] : [])],
     toolChoice: finalRound ? "none" : "auto",
     maxTokens: rt.maxTokens,

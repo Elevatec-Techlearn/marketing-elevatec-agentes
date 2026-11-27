@@ -1,4 +1,5 @@
 import { brandBySlug, loadSources } from "./config.ts";
+import { loadKnowledge } from "./knowledge.ts";
 import type { ChatFn } from "./deepseek.ts";
 import { availableModels, modelChat } from "./models.ts";
 import { initialState, MAX_STEPS, stepRun, type Handoff, type RunContext, type RunState } from "./engine.ts";
@@ -65,9 +66,11 @@ export async function stepOnce(store: Store, runId: string, chat: ChatFn = model
   if (run.steps >= MAX_STEPS) return fail("se ha alargado demasiado; prueba a dividirlo en encargos más pequeños");
 
   const thread = await store.getThread(run.thread_id);
+  const brand = brandBySlug(thread?.brand);
   const ctx: RunContext = {
     store,
-    brand: brandBySlug(thread?.brand),
+    brand,
+    knowledge: loadKnowledge(brand.slug),
     today: new Date().toISOString().slice(0, 10),
     chat,
     sources: loadSources(),

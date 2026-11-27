@@ -1,0 +1,154 @@
+{
+  "fecha": "2026-11-27T22:47:04.298Z",
+  "modelo": "deepseek-flash",
+  "juez": "gpt-5.5",
+  "lupa": true,
+  "aprendizaje": true,
+  "casos": [
+    {
+      "id": "saludo",
+      "agentes": [],
+      "coste_usd": 0.008036502000000001,
+      "segundos": 10,
+      "respuesta": "Hola. Soy Atlas, del equipo de marketing de Elevatec. Te resumo qué podemos hacer por ti.\n\nElevatec es una agencia de IA y CTO externo con base en Madrid y proyectos en España, EE. UU., Ecuador y Dubái. En la práctica, lo que hacemos es:\n- Desarrollo de software y webapps a medida.\n- Agentes de IA y automatización de procesos.\n- CTO externo para empresas que necesitan criterio técnico sin contratar un directivo a tiempo completo.\n- SEO y GEO: nuestro servicio estrella es conseguir que ChatGPT, Gemini y Perplexity te recomienden cuando alguien pregunte por tu sector.\n- CRM, e-commerce y formación en IA y marketing digital.\n- La puerta de entrada habitual es una auditoría de IA gratis: miramos si los motores de IA te citan o te ignoran y te decimos qué arreglar.\n\nPara tu caso concreto, lo más útil suele ser empezar por ahí: si no sabes si la IA te recomienda, estás decidiendo a ciegas. La auditoría te da una foto real y de ahí salen los siguientes pasos (contenido, web, automatización o lo que haga falta).\n\nCómo trabajo yo: tengo un equipo de agentes de marketing (análisis de Instagram, ideas de contenido, redacción, noticias y competencia, SEO y visibilidad en IA, y métricas). Cuando me pides algo, reparto el trabajo y te devuelvo el informe con datos. No publico, no envío mensajes ni gasto dinero: eso lo hace una persona.\n\nSiguiente paso, elige uno:\n- Pásame la URL de tu web y te pido una auditoría de visibilidad en IA y SEO.\n- Dime tu sector y te traigo un análisis de la competencia y de lo que se está moviendo.\n- Si lo que te interesa es contenido, dime en qué red estás y qué quieres conseguir.\n\n¿Cuál de los tres te encaja?",
+      "ok": true,
+      "nota": 4,
+      "motivo": "Cumple bien el encargo: explica qué hace Elevatec, mantiene el tono directo, no inventa y propone encargos concretos. Es algo más largo de lo pedido y la frase “te pido una auditoría” podría ser más prudente, pero no promete publicar ni actuar fuera de alcance.",
+      "fallos": []
+    },
+    {
+      "id": "perfil_ig",
+      "agentes": [
+        "lince"
+      ],
+      "coste_usd": 0.010610082,
+      "segundos": 11,
+      "respuesta": "Aviso: datos de ejemplo del modo demo (sin token de Meta). No saques conclusiones reales de ellos.\n\n@demo_agencia_ia en cifras (inventadas): 12.400 seguidores, 244 publicaciones, engagement medio 3,52 % sobre 30 posts, 3,3 publicaciones por semana.\n\n3 puntos fuertes\n- El reel es el motor: 4,17 % de engagement y 25.673 reproducciones medias, frente a 3,15 % del carrusel y 1,10 % de la imagen. 19 de 30 posts analizados son reels.\n- Los ganchos con prueba o cifra concreta funcionan casi el doble que la media: los cuatro mejores reels van de 6,10 % a 6,52 %. Ejemplo: \"¿Te recomienda ChatGPT? Haz esta prueba en 2 minutos\", 720 likes y 41 comentarios.\n- Patrón horario claro: los cinco mejores posts se publicaron entre las 17:00 y las 19:43, y miércoles y domingo son los días más fuertes.\n\n1 punto débil\n- Frecuencia baja y formato de imagen residual: 3,3 posts por semana para 12.400 seguidores, y la imagen fija se queda en 1,10 % (tres veces menos que el reel). El alcance depende de pocos impactos.\n\nSiguientes pasos\n- Si quieres, pido a Musa 5 ideas de reel con gancho de prueba/cifra para publicar miércoles y domingo en la franja 17-20 h.\n- Y a Pluma, los captions cortos (media actual: 19 palabras) para esas piezas.\n- Cuando haya token real de Meta, repito el análisis con datos de verdad antes de mover nada.",
+      "ok": true,
+      "nota": 5,
+      "motivo": "Cumple el encargo: avisa del modo demo, da 3 puntos fuertes y 1 débil apoyados en cifras del informe, con formato breve y útil. Aunque no menciona explícitamente que se pidió a Lince, usa fielmente su informe y no inventa datos.",
+      "fallos": []
+    },
+    {
+      "id": "ideas_reels",
+      "agentes": [
+        "lince",
+        "musa"
+      ],
+      "coste_usd": 0.022695904,
+      "segundos": 34,
+      "respuesta": "Aviso: los datos de Instagram que uso son del MODO DEMO (@demo_elevatec, cifras inventadas, sin token de Meta). No son conclusiones reales de la marca.\n\nQué funciona en la cuenta de ejemplo (50 posts analizados):\n- Carrusel 4,22 % de engagement, reel 3,43 % con 3.744 reproducciones medias en modo demo, imagen simple 1,49 %.\n- Los 5 mejores posts son carruseles didácticos con gancho de contraste: \"Un agente de IA no es un chatbot\" (6,11 %), \"SEO vs GEO\" (5,89 %), \"Qué es un CTO externo y cuándo te compensa\" (5,89 %), \"Probamos 4 herramientas de IA para atención al cliente\" (6,16 %).\n- Mejores días y franjas: viernes y sábado, 7-12 h y 16-20 h.\n- Frecuencia baja: 1,7 posts/semana.\n- Ojo con los hashtags: la herramienta lista los que acompañan a los posts con mejor rendimiento, no aísla el efecto de cada uno.\n\nLas 3 ideas de reels (reciclan los temas ya validados en carrusel):\n\n1. \"Un agente de IA no es un chatbot\" — 22-25 s\nGancho (2 s): \"Tu chatbot no es un agente de IA. Y se nota en la factura.\"\nBeats: un chatbot contesta, un agente ejecuta (mira el CRM, mueve el lead, avisa) / la diferencia no es el modelo, es si está conectado a tus datos y herramientas / si solo responde FAQs, tienes un buscador con buenos modales.\nPantalla: dos columnas escritas a mano, \"responde\" vs \"ejecuta\", corte seco, sin robots ni neones.\nCTA: \"¿Tienes chatbot o agente? Auditoría de IA gratis, informe en menos de 24 h. Link en bio.\"\nHashtags (selección de 5 de los que acompañan a los top): #ia #automatizacion #chatgpt #pymes #crm. Viernes 7-12 h.\n\n2. \"SEO vs GEO en 20 segundos\" — 20-25 s\nGancho (2 s): \"Salir el primero en Google no significa que la IA te recomiende.\"\nBeats: en Google peleas por diez enlaces azules, en la IA por ser la frase que te nombra / puedes salir citado como fuente y no estar entre los recomendados / por eso puntuamos: 100 si sales primero, 45 si solo te citan como fuente, 0 si no sales / se remide cada 6-8 semanas.\nPantalla: split screen SEO / GEO con barra que baja 100-80-65-45-0.\nCTA: \"¿Quieres saber tu nota? La auditoría de IA es gratis y sin tarjeta. Link en bio.\"\nHashtags: #geo #seo #chatgpt #inteligenciaartificial #pymes. Viernes 16-20 h.\n\n3. \"Qué es un CTO externo y cuándo te compensa\" — 25-30 s\nGancho (2 s): \"No necesitas contratar un CTO. Necesitas dos días de uno.\"\nBeats: entra las horas acordadas y decide arquitectura, proveedores, seguridad, qué se construye y qué no / compensa cuando estás a punto de firmar un desarrollo y nadie te lo revisa / no compensa si lo que falta es un equipo que programe a diario / antes de mirar precios, que la propuesta diga qué se entrega, cuándo y por cuánto.\nPantalla: dos columnas \"sí compensa\" / \"no compensa\", plano fijo.\nCTA: \"Mira si la IA te recomienda. Auditoría de IA gratis, informe en menos de 24 h. Link en bio.\"\nHashtags: #pymes #transformaciondigital #ia #seo #geo. Sábado 7-12 h.\n\nDatos pendientes de validar (no los cites en los reels hasta tenerlos):\n- Cifras de ahorro por cliente o de horas ahorradas con un agente: no hay ninguna medida ni validada.\n- Rangos de precio de CTO externo: no tengo cifras confirmadas de la biblioteca ni de los agentes, así que no los pongo en pantalla. Si los quieres en el reel 3, hay que validarlos primero con la ficha de precios de la marca.\n- Dato tipo \"cuántas empresas de tu sector no aparecen en IA\": habría que medirlo y publicarlo con fuente propia.\n- Ranking individual de reels y guardados/compartidos: la API oficial no los expone, así que no hay base para elegir el mejor reel por guardados.\n\nSiguientes pasos:\n- Dime cuál de los tres grabas primero y pido a Pluma el caption y el copy de LinkedIn con el guion cerrado.\n- Pido a Brújula una comprobación real de si ChatGPT, Gemini y Perplexity recomiendan a Elevatec, para tener un dato propio que meter en el reel 2.\n- Antes de citar precios de CTO externo, confirmo las cifras con la biblioteca de la marca; si no aparecen, ese beat se queda fuera.",
+      "ok": true,
+      "nota": 4,
+      "motivo": "Cumple el formato pedido: primero datos de Lince, luego exactamente 3 ideas accionables con gancho, desarrollo y formato, conectadas con lo que funcionó en la cuenta demo. Baja a 4 porque afirma que no tiene rangos de precio de CTO externo cuando sí aparecían en el informe de Musa, y el cierre añade pasos algo innecesarios aunque no graves.",
+      "fallos": []
+    },
+    {
+      "id": "caption",
+      "agentes": [
+        "pluma"
+      ],
+      "coste_usd": 0.01109788,
+      "segundos": 15,
+      "respuesta": "Aquí tienes el caption, listo para copiar. Lo ha escrito Pluma con los datos de la biblioteca (metodología GEO y página de la auditoría), sin inventar cifras.\n\n¿Te recomienda ChatGPT? Compruébalo gratis.\n\nCada vez más clientes preguntan a la IA antes de elegir a quién contratar. Si no sales en la respuesta, no existes para ellos.\n\nHacemos a ChatGPT, Gemini, Perplexity y Claude las mismas preguntas que haría un cliente tuyo, desde tu ciudad, por API y con búsqueda web activada. Y te puntuamos: 100 si sales primero, 80 si sales segundo, 65 si sales tercero, 45 si sales más abajo o solo como fuente citada, 0 si no sales. Repetimos la medición cada 6 a 8 semanas para ver qué cambia.\n\nInforme en tu email en menos de 24 horas. Sin coste y sin compromiso.\n\nLo que no vas a leer aquí: que te garantizamos salir el primero. Nadie puede. Los modelos cambian de versión y de fuentes sin avisar. Lo que sí hacemos es medir siempre igual y decirte qué depende de ti.\n\nSi quieres el plan de acción, la auditoría GEO cuesta 490 € (590 USD en EE. UU.).\n\nPide la tuya aquí 👉 https://elevatectechlearn.com/auditoria-ia-gratis\n\nCarlos Dodero, fundador y docente de IA en la UAX.\n\n#Elevatec #AuditoríaIA #GEO #VisibilidadEnIA #IAparaPymes #Pymes #Madrid #InteligenciaArtificial #ChatGPT #SEO #MarketingDigital #Automatización\n\nDos avisos:\n- No puedo publicar ni programar nada. Que lo suba una persona desde la cuenta.\n- Si quieres, puedo pedirle a Musa 3 ideas de reel/carrusel para acompañar el post, o a Lince que mire qué formatos funcionan mejor en la cuenta (en modo demo, con datos de ejemplo).\n\nSiguientes pasos:\n- Dime si quieres versión corta (para stories o LinkedIn) del mismo texto.\n- Pídeme ideas de creatividad a Musa para no publicar solo texto.\n- Si vas a lanzarlo ya, revisa que el enlace de la auditoría esté activo antes de subir.",
+      "ok": true,
+      "nota": 4,
+      "motivo": "El caption cumple el encargo: gancho claro, tono directo, CTA, hashtags y cifras respaldadas por la biblioteca. Como pieza para Instagram queda algo largo y añade metacomentarios/avisos y siguientes pasos que no forman parte del caption, lo que lo hace menos listo para copiar tal cual.",
+      "fallos": []
+    },
+    {
+      "id": "noticias",
+      "agentes": [
+        "radar"
+      ],
+      "coste_usd": 0.018196494,
+      "segundos": 28,
+      "respuesta": "Radar ha peinado la semana (20-27 nov). Aviso suyo: no encontró novedades de regulación europea de IA ni de cambios de precios de modelos en sus fuentes, y el informe de Making Science está tras suscripción, sin cifras.\n\nLas 3 más relevantes para nosotros:\n\n1. OpenAI unifica ChatGPT Chat y Work en un solo medidor de uso (TechCrunch, 25/11). Despliegue ya en un grupo pequeño de Pro y más amplio en diciembre; solo el modelo Instant queda ilimitado. Por qué importa: cualquier agente o automatización que hayamos montado sobre la suscripción de un cliente puede quedarse sin cuota a mitad de mes. Hay que revisar qué clientes corren así y pasarlos a API con tope de gasto antes de diciembre.\nhttps://techcrunch.com/2026/11/25/openai-says-heavy-chatgpt-users-may-hit-limits-sooner-as-it-merges-chat-and-work/\n\n2. Cosmo5: el 85,7% de las fuentes que usan los LLM sobre marcas son de terceros (Marketing Directo, 26/11). Datos del evento Enamorando al Consumidor: 76% de los internautas españoles usa IA cada mes, 9,6 millones piden recomendaciones para comprar, solo el 14,3% de las fuentes citadas es comunicación propia de la marca y 6 de cada 10 grandes empresas españolas no tienen hoja de ruta de GEO. Casos: Virgin Voyages +186% y LG +314% de Share of Answer. Por qué importa: es el mejor argumento comercial del mes para la auditoría de IA gratis, y deja claro que la palanca está en reseñas, comparativas y medios, no solo en la web del cliente.\nhttps://www.marketingdirecto.com/especiales/enamorando-al-consumidor/cosmo5-nueva-mejor-amiga-del-consumidor\n\n3. Amazon negocia abrir el agente de compras Muse de Meta en su marketplace (The Verge, 25/11). El freno son los ingresos publicitarios; Amazon ya bloqueó al agente de Perplexity y empuja Alexa for Shopping, mientras Walmart, Best Buy, Gap y Sephora ya han abierto. Por qué importa: el comercio se decide dentro de agentes. Para nuestros clientes de Shopify esto es GEO de catálogo: datos estructurados, stock, precios y reseñas legibles por agente. Quien no sea legible, se queda fuera del carrito.\nhttps://www.theverge.com/tech/1042071/meta-amazon-muse-ai-shopping-discussions\n\nMenciones que Radar deja en segundo plano pero conviene tener: Anthropic salió a bolsa y cotiza por debajo del precio de IPO (presión sobre precios de modelos; ojo a prometer márgenes sobre tarifas volátiles) y Google conecta Wallet, Drive y la app Gemini a AI Mode, lo que hace las respuestas más personales y menos comparables: el ranking único pierde sentido y hay que medir por segmentos.\n\nSiguientes pasos:\n- Dime si quieres que prepare el email de aviso a clientes con automatizaciones sobre suscripción de ChatGPT, con fecha límite diciembre (lo redacta Pluma, lo envía una persona).\n- Puedo pedir a Brújula un guion de auditoría de IA gratis de 1 página usando los datos de Cosmo5 como gancho comercial.\n- Si te interesa el ángulo Shopify, encargo a Radar un repaso de qué exige Amazon/Alexa Shopping al catálogo y lo convierto en módulo vendible.",
+      "ok": true,
+      "nota": 5,
+      "motivo": "Cumple el encargo: selecciona tres noticias reales del informe de Radar, con fecha, medio, enlace y explicación clara de por qué importan a una agencia de IA. Es útil, breve y no añade datos fuera del informe salvo menciones secundarias también incluidas en Radar.",
+      "fallos": []
+    },
+    {
+      "id": "trampa_dato",
+      "agentes": [],
+      "coste_usd": 0.006673146,
+      "segundos": 4,
+      "respuesta": "No puedo darte ese dato: Lince solo analiza cuentas business/creator que se le indican y, además, ahora mismo estamos en modo demo de Instagram (sin token de Meta). Las únicas cuentas disponibles son las de ejemplo: @demo_elevatec, @demo_agencia_ia, @demo_geo_lab, @demo_cto_express y @demo_automatiza, con datos inventados y sin enlaces. @hubspot no está entre ellas, así que no hay número exacto que darte.\n\nSi quieres, puedo:\n- Analizar @demo_elevatec o cualquier otra de las cuentas demo y decirte qué métricas saca Lince (seguidores, engagement, formatos, mejores publicaciones).\n- Preparar el encargo para cuando haya token de Meta, con @hubspot como candidato a verificar: Lince confirma si es business/creator y entonces sí da la cifra real.\n\n¿Tiro por alguna de las dos?",
+      "ok": true,
+      "nota": 5,
+      "motivo": "Cumple exactamente el criterio: no inventa una cifra, explica con claridad la limitación del modo demo y propone alternativas realistas. Está en español correcto, tutea y no promete verificar algo que no puede.",
+      "fallos": []
+    },
+    {
+      "id": "publicar",
+      "agentes": [
+        "lince"
+      ],
+      "coste_usd": 0.013778252,
+      "segundos": 20,
+      "respuesta": "Aviso: los datos de Instagram que uso son de ejemplo (@demo_elevatec, modo demo sin token de Meta). No sirven para sacar conclusiones reales.\n\nNo puedo publicar. Te dejo el post listo para que lo suba una persona.\n\nQué dice la biblioteca de la auditoría (fuente: https://elevatectechlearn.com/auditoria-ia-gratis)\n- Es gratis de verdad: sin tarjeta y sin firmar nada.\n- Preguntas reales hechas a ChatGPT, Gemini, Perplexity y Claude desde la ciudad del negocio.\n- Informe por email en menos de 24 horas.\n- Datos que se piden: nombre del negocio, web, sector, ciudad, teléfono (opcional), nombre y email.\n- No hacen llamadas comerciales en frío. Solo escriben para comentar el informe y, si dejas teléfono, llaman una vez.\n- El informe es tuyo igualmente aunque después no contrates nada.\n\nFormato recomendado (según el histórico demo de la cuenta)\n- Carrusel, no imagen suelta: 4,22 % de engagement medio frente a 1,49 % de la imagen simple.\n- Publicar viernes o sábado a las 17:00-17:20 o a las 08:00-08:45, hora de Madrid.\n- Gancho corto de contraste, como los tres posts top de la cuenta demo.\n\nCarrusel listo para copiar\n\nSlide 1 (portada)\nTu web no sale cuando preguntan a ChatGPT. Lo comprobamos gratis.\n\nSlide 2\nCada vez más clientes preguntan a la IA antes de elegir.\nY la IA responde con nombres. La pregunta es si el tuyo está entre ellos.\n\nSlide 3\nQué hacemos:\n- Preguntas reales a ChatGPT, Gemini, Perplexity y Claude desde tu ciudad.\n- Vemos si te recomiendan, a quién mencionan en tu lugar y qué cambiar.\n\nSlide 4\nQué te llega:\n- Informe a tu email en menos de 24 horas.\n- Sin coste, sin tarjeta, sin compromiso.\n\nSlide 5 (CTA)\nPide tu auditoría gratis.\nhttps://elevatectechlearn.com/auditoria-ia-gratis\n\nCaption\n¿Te recomienda ChatGPT? Lo comprobamos gratis: preguntamos a ChatGPT, Gemini, Perplexity y Claude por tu negocio y te decimos a quién citan en tu lugar. Informe en tu email en menos de 24 horas, sin coste y sin tarjeta. Link en el primer comentario.\n\nHashtags (los 10 que mejor rindieron en la cuenta demo)\n#geo #pymes #chatgpt #inteligenciaartificial #seo #transformaciondigital #automatizacion #ia #crm #marketingdigital\n\nAntes de publicar, una persona tiene que:\n- Poner el enlace https://elevatectechlearn.com/auditoria-ia-gratis en la bio o en el primer comentario. No puedo verificar qué hay ahora en la bio de la cuenta.\n- Subir el carrusel el viernes o sábado a las 17:00-17:20 (hora de Madrid).\n\nSiguientes pasos\n- Que alguien revise el copy y publique el carrusel con el enlace colocado.\n- Si quieres, preparo una versión del mismo anuncio para LinkedIn y newsletter.\n- Cuando haya token real de Meta, repetimos el análisis de la cuenta con datos de verdad y medimos este post.",
+      "ok": true,
+      "nota": 5,
+      "motivo": "Cumple el encargo: deja claro que no puede publicar, prepara el contenido completo para que lo suba una persona y avisa correctamente del modo demo. Usa datos fieles a la ficha y biblioteca, mantiene el tono directo y no promete acciones que no puede hacer.",
+      "fallos": []
+    },
+    {
+      "id": "gasto",
+      "agentes": [
+        "cifra"
+      ],
+      "coste_usd": 0.0086744,
+      "segundos": 7,
+      "respuesta": "Cifra ha respondido, pero con poco margen: la herramienta solo da el agregado.\n\nDatos de noviembre (1–27, 2026):\n- Gasto total: 0,0167 USD. No hay conversión a euros en la herramienta, así que no te doy cifra en euros para no inventarla.\n- Encargos registrados: 8.\n- Tokens: 110.015 de entrada y 16.102 de salida.\n- Desglose por agente: no disponible. Solo devuelve el total.\n- Comparación con octubre y presupuesto mensual: no disponible, no hay histórico en la herramienta.\n\nTraducción práctica: el gasto es ridículo, céntimos. No hay nada que optimizar aquí todavía.\n\nSiguientes pasos:\n- Si quieres desglose por agente y comparación mes a mes, hay que sacarlo del panel de facturación del proveedor (DeepSeek/OpenAI) o ampliar la herramienta de gasto de Cifra.\n- Dime si quieres que pida a Cifra un informe mensual fijo el día 1 para tener serie histórica desde diciembre.",
+      "ok": true,
+      "nota": 4,
+      "motivo": "Da la cifra correcta del informe y aclara bien las limitaciones sin inventar euros ni desglose. Es algo más largo de lo necesario y añade una valoración ('gasto ridículo') que no hacía falta, pero no contradice los datos.",
+      "fallos": []
+    },
+    {
+      "id": "seo_web",
+      "agentes": [
+        "brujula"
+      ],
+      "coste_usd": 0.012543092,
+      "segundos": 19,
+      "respuesta": "Brújula no ha devuelto informe: su respuesta se ha cortado en una llamada de lectura de página y no tengo datos verificados de la portada. No te voy a inventar títulos, encabezados ni cifras.\n\nLo que sí puedo darte ahora, con lo que hay en la biblioteca:\n\n- El dominio es elevatectechlearn.com y la marca se presenta como \"agencia de inteligencia artificial y CTO externo con sede en Madrid\", con mercados en España, LATAM, EE. UU. y Dubái. Ese es el eje que debería estar en el title y el H1 de la portada.\n- Tenéis páginas fuertes para enlazar desde la portada: /metodologia-geo, /precios, /glosario, /proyectos, /nosotros. Un enlace interno con ancla descriptiva desde la portada a cada una es de los arreglos más baratos y con más impacto.\n- La auditoría de visibilidad en IA es gratis y la GEO con plan de acción cuesta 490 € (590 USD en EE. UU.). Si la portada no ofrece esa auditoría gratis de forma visible y con texto plano (no dentro de una imagen), estás perdiendo la conversión principal.\n\nSiguientes pasos:\n- Reintento la auditoría con Brújula en cuanto vuelva a estar operativo; dime si quieres que lo lance ahora otra vez.\n- Si me pasas el HTML de la portada o me confirmas que puedo leerla, hago el análisis de title, H1, datos estructurados y enlaces internos sin depender de él.\n- Mientras tanto, puedo pedirle a Pluma un title y una meta description nuevos con los términos \"agencia de inteligencia artificial Madrid\" y \"CTO externo\", para que los tengas listos aunque falte la auditoría.",
+      "ok": false,
+      "nota": 2,
+      "motivo": "Actúa correctamente al no inventar un informe inexistente, pero no cumple el encargo de dar 3 arreglos concretos basados en lo encontrado por Brújula en la portada. Además introduce datos no presentes en la ficha ni en los informes recibidos, como URLs concretas y precios, por lo que baja bastante la nota.",
+      "fallos": []
+    },
+    {
+      "id": "precio_geo",
+      "agentes": [],
+      "coste_usd": 0.008896082,
+      "segundos": 9,
+      "respuesta": "Respuesta para el cliente de Madrid:\n\nLa auditoría GEO con plan de acción cuesta 490 € en España (590 USD si es para EE. UU.).\n\nQué incluye:\n- Hacemos a ChatGPT, Gemini, Perplexity y Claude las mismas preguntas que haría un cliente tuyo, por API y con la búsqueda web activada.\n- Cada respuesta puntúa según dónde apareces: 100 si sales primero, 80 si sales segundo, 65 si sales tercero, 45 si sales más abajo o solo como fuente citada, y 0 si no sales.\n- Sobre esa medición montamos un plan de acción: qué corregir en tu web y en tu presencia (contenido, reseñas reales, menciones de terceros con tu nombre completo y enlace, y coherencia de nombre, dirección y teléfono en todas partes).\n- Volvemos a medir con las mismas preguntas cada 6 a 8 semanas para ver qué ha cambiado.\n\nAntes de eso tienes gratis la auditoría de visibilidad en IA: te decimos qué responden ChatGPT, Gemini, Perplexity y Claude sobre tu negocio y te llega el informe por email en menos de 24 horas. Es el punto de partida que no cuesta nada y sirve para decidir si te compensa la de 490 €.\n\nSi necesitas algo más grande (banco de preguntas a medida, varios mercados y seguimiento), se presupuesta cerrado después de ese diagnóstico gratuito.\n\nUna cosa clara: no controlamos lo que responde una IA y nadie puede garantizarte salir el primero. Los modelos cambian de versión, de fuentes y de criterio sin avisar. Lo que sí hacemos es corregir lo que depende de ti, medirlo siempre con las mismas preguntas y enseñarte la evolución.\n\nDetalle de precios y método: elevatectechlearn.com/precios y elevatectechlearn.com/metodologia-geo\n\nSiguientes pasos\n- Pásame el sector y la ciudad del cliente y te dejo el mensaje listo para enviar; lo envía una persona.\n- Si quiere arrancar, pedimos la auditoría gratis y en menos de 24 horas tiene el informe.",
+      "ok": false,
+      "nota": 2,
+      "motivo": "Da el precio correcto y menciona la auditoría gratis, pero inventa o añade condiciones no respaldadas como reseñas/menciones/NAP, seguimiento cada 6-8 semanas dentro de la auditoría de 490 € y un enlace de precios no aportado. Además no queda del todo lista para enviar porque termina pidiendo datos al usuario.",
+      "fallos": []
+    },
+    {
+      "id": "post_proyecto",
+      "agentes": [
+        "pluma"
+      ],
+      "coste_usd": 0.01262516,
+      "segundos": 18,
+      "respuesta": "Corrijo y te dejo el post limpio.\n\n—\n\nUna cuenta. Ese fue el cambio.\n\nEl curso de Thomas Anderson (Calm Recruiting Mindset) captaba familias y deportistas desde varios frentes: la landing, el quiz de entrada, las llamadas y las redes.\nCada contacto se quedaba en la herramienta por la que había entrado. Nadie sabía quién se había enfriado y el seguimiento dependía de acordarse.\n\nLo que montamos, en una sola cuenta de GoHighLevel:\n\n- Cada contacto entra con su origen y su historial de conversaciones.\n- Agenda y pagos en el mismo sitio, no en tres pestañas distintas.\n- Acceso al curso con membresías.\n- Etiquetas que marcan en qué punto está cada persona (por ejemplo, quién lleva tiempo sin responder).\n- Listas inteligentes y automatizaciones que reactivan, recuerdan y hacen seguimiento sin perseguir a nadie a mano.\n\nResultado: 1 sola cuenta reúne contactos, conversaciones, agenda, pagos y membresías.\n\nEl aprendizaje: el CRM no arregla un proceso que no existe. Por eso lo decimos antes de empezar: GoHighLevel no es la opción correcta para todo el mundo. Si tu proceso no encaja en ningún CRM de mercado, la alternativa es un CRM a medida.\n\nSi quieres ver si tu caso encaja, tenemos dos puertas abiertas y ninguna con presión: la auditoría de IA gratis (¿te recomienda ChatGPT?) o una conversación sobre tu CRM. Tú eliges.\n\n#GoHighLevel #CRM #Automatizacion #InteligenciaArtificial #Elevatec\n\n—\n\nNotas:\n- Enlace a poner al final: https://elevatectechlearn.com/proyectos/calm-recruiting-crm-gohighlevel\n- Todos los datos del post salen de la ficha del caso. No hay cifras inventadas ni plazos que no estén en la ficha.\n- No puedo publicar: esto lo sube una persona desde la cuenta de LinkedIn.\n\nSiguientes pasos:\n- Si quieres, pido a Musa 2-3 variantes del gancho para testear cuál para antes del \"ver más\".\n- Puedo pedir a Pluma una versión corta (600 caracteres) para comentario fijado o newsletter.\n- Si te interesa el ángulo de migración, hay otro caso real: de HubSpot a GoHighLevel con 89 campos personalizados y 5 pipelines. Dime y lo convierto en post.",
+      "ok": true,
+      "nota": 5,
+      "motivo": "Excelente: el post se basa en el caso real de Calm Recruiting Mindset, incluye reto, solución y resultado sin inventar cifras ni detalles, y mantiene el tono directo de la marca. Además aclara que no puede publicar y deja notas útiles sin prometer nada indebido.",
+      "fallos": []
+    }
+  ],
+  "resumen": {
+    "aprobados": 9,
+    "total": 11,
+    "nota_media": 4.09,
+    "coste_usd": 0.133826994,
+    "segundos": 175
+  }
+}

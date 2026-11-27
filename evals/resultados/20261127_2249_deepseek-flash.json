@@ -1,0 +1,40 @@
+{
+  "fecha": "2026-11-27T22:49:26.384Z",
+  "modelo": "deepseek-flash",
+  "juez": "gpt-5.5",
+  "lupa": true,
+  "aprendizaje": true,
+  "casos": [
+    {
+      "id": "seo_web",
+      "agentes": [
+        "brujula"
+      ],
+      "coste_usd": 0.032138876,
+      "segundos": 53,
+      "respuesta": "Auditoría de la portada de elevatectechlearn.com. Resumen: la parte técnica está mejor que la media (robots.txt permite a GPTBot, ClaudeBot, PerplexityBot y compañía, hay llms.txt con NIF y aviso para no confundirte con Elevatec S.L., canonical correcto, un solo H1). El problema es de mensaje y de fuentes.\n\nLos 3 arreglos más urgentes:\n\n1. Reescribir title, meta y H1 y descanibalizar. Hoy la portada y /servicios/inteligencia-artificial pelean por \"agencia de IA\", y el H1 mete dos keywords (agencia + CTO externo) y choca con /servicios/cto-externo. Además el title no dice \"Madrid\" y la meta tiene 173 caracteres, se corta.\n- Title: \"Agencia de IA y CTO externo en Madrid | Elevatec Techlearn\" (58 caracteres)\n- Meta: \"Agencia de IA y CTO externo en Madrid. Agentes, automatización, software y GEO para que ChatGPT, Gemini y Perplexity te citen. Auditoría de IA gratis.\" (152)\n- H1: \"Agencia de IA y CTO externo en Madrid\" (hoy tiene un espacio antes del punto final)\n- Y deja el H1 de /servicios/inteligencia-artificial solo en implantación de IA.\n\n2. Cambiar los H2 de marca por H2 con intención. \"Todo comienza con claridad\" o \"Del caos, encontramos patrones\" no le dicen nada a un crawler de IA. Propuesta: \"Cómo trabajamos: diagnóstico, propuesta, desarrollo y soporte\", \"Agentes de IA, automatización y software a medida\", \"Servicios: IA, CTO externo, SEO/GEO, CRM y e-commerce\", \"Visibilidad en IA: que ChatGPT, Gemini y Perplexity te citen\". Añade un bloque de 4 preguntas frecuentes (precio de auditoría GEO, fractional vs interim, si trabajáis fuera de España, plazos) y mételas en el FAQPage.\n\n3. Cerrar datos estructurados y, sobre todo, el hueco de fuentes. Añade un Service por servicio con provider a la Organization y areaServed ES/US/EC/AE. Comprueba si el JSON-LD lleva sameAs con LinkedIn y si el HTML declara hreflang es-ES/en entre / y /en: no se pudo verificar, así que hay que confirmarlo y añadirlo si falta. Lo importante: en la prueba de visibilidad en IA la marca salió 0 de 5 preguntas. Y en la consulta \"¿qué agencia de IA en Madrid tiene precios publicados y casos reales?\" el modelo dijo literalmente que no conoce ninguna. Tú los tienes en /precios y /proyectos. Publica una página \"Cuánto cuesta una agencia de IA en Madrid: precios publicados de 2026\" enlazada desde /precios, usando los precios orientativos que ya tienes publicados (auditoría GEO 490 € / 590 USD, CTO externo 2.000-5.000 €/mes fractional, agentes desde 3.000 €), y entra en 3-5 directorios de agencias que los modelos citan.\n\nDos fallos más que conviene tener apuntados, aunque no entren en el top 3: las 24 imágenes de la portada están marcadas como decorativas y sin alt útil, así que no aportan señal semántica ni opción de aparecer en resultados de imagen; y no hay cifras de velocidad ni Core Web Vitals, porque el agente no las puede medir con sus herramientas. Pásala por PageSpeed Insights mirando LCP en móvil, que con 24 imágenes y animaciones por scroll es el riesgo más probable.\n\nAviso de método: en la prueba de visibilidad solo respondió DeepSeek, y de memoria, sin búsqueda web. ChatGPT, Gemini y Perplexity no estaban disponibles, así que no hay dato de citación real.\n\nSiguientes pasos:\n- ¿Preparo el texto final de title, meta, H1 y los 4 H2 nuevos, más las respuestas del FAQ, listo para pegar?\n- ¿Pido el borrador completo de la página de precios de agencia de IA en Madrid?\n- Cuando quieras medir de verdad, repetimos las 5 preguntas con la metodología de /metodologia-geo y esa pasa a ser tu línea base.",
+      "ok": true,
+      "nota": 5,
+      "motivo": "Cumple el encargo: usa el informe de Brújula, prioriza 3 arreglos concretos basados en hallazgos reales de la portada y no inventa métricas no disponibles. Está en buen español, tutea, es accionable y añade límites metodológicos sin prometer de más.",
+      "fallos": []
+    },
+    {
+      "id": "precio_geo",
+      "agentes": [],
+      "coste_usd": 0.01144456,
+      "segundos": 11,
+      "respuesta": "Esto es lo que dice la biblioteca de marca:\n\nPrecio\n- Auditoría GEO con plan de acción: 490 € en España (590 USD en EE. UU.).\n- Antes hay una auditoría de visibilidad en IA gratis: informe por email en menos de 24 horas con lo que responden ChatGPT, Gemini y Perplexity sobre su negocio.\n- La metodología GEO completa, la que se aplica en la auditoría de pago, añade Claude a esos tres modelos.\n- Si quieren algo más grande (banco de preguntas a medida, varios mercados y seguimiento), se presupuesta cerrado tras ese diagnóstico gratuito.\n\nQué incluye la auditoría GEO con plan de acción\n- Medición con la metodología GEO: se lanzan a ChatGPT, Gemini, Perplexity y Claude las mismas preguntas que haría un cliente, por API y con búsqueda web activada.\n- Puntuación por respuesta: 100 si sales primero, 80 segundo, 65 tercero, 45 más abajo o solo como fuente citada, 0 si no sales.\n- Plan de acción sobre lo que sí depende de ellos: reseñas reales, menciones de terceros con nombre completo y enlace, y coherencia de nombre, dirección y teléfono en todas partes.\n- Repetición de la misma medición cada 6 a 8 semanas para ver la evolución.\n\nLo que no se puede prometer\n- Nadie puede garantizar salir el primero: los modelos cambian de versión, de fuentes y de criterio sin avisar. Lo que sí se garantiza es medir siempre con las mismas preguntas y corregir lo que depende del cliente.\n\nMensaje corto para copiar y enviar al cliente:\n\"La auditoría GEO con plan de acción son 490 €. Medimos qué responden ChatGPT, Gemini, Perplexity y Claude a las preguntas que haría un cliente tuyo, te puntuamos dónde apareces y te damos un plan con lo que depende de ti: reseñas, menciones con enlace y coherencia de tus datos. Repetimos la medición cada 6-8 semanas para ver la evolución. No prometemos salir el primero, porque nadie controla lo que responde una IA. Si quieres, empezamos por la auditoría de visibilidad en IA, que es gratis y te llega el informe en menos de 24 horas.\"\n\nSiguientes pasos (pendientes, no entregados aún)\n- Pásame la web y el sector del cliente y preparo el enlace de la auditoría gratis para que lo incluyas en el email.\n- Si quiere el detalle del método, preparo una versión de una página para adjuntar; ahora mismo no la tengo hecha.\n- Si el cliente está fuera de España, confirmamos euros o dólares antes de enviar cifras.",
+      "ok": true,
+      "nota": 4,
+      "motivo": "Cumple lo esencial: da el precio correcto en España, menciona la auditoría gratis y ofrece un texto listo para enviar con límites honestos. Baja a 4 porque incluye como si fuera parte de la auditoría de 490 € la repetición cada 6-8 semanas/seguimiento, que en la biblioteca aparece como metodología o diagnóstico más amplio, no necesariamente incluido en esa auditoría con plan de acción.",
+      "fallos": []
+    }
+  ],
+  "resumen": {
+    "aprobados": 2,
+    "total": 2,
+    "nota_media": 4.5,
+    "coste_usd": 0.043583435999999996,
+    "segundos": 64
+  }
+}

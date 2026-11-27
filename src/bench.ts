@@ -5,6 +5,8 @@ import { brandBySlug, ROOT } from "./config.ts";
 import { DEFAULT_MODEL } from "./deepseek.ts";
 import type { Handoff } from "./engine.ts";
 import { loadUserEnv } from "./env.ts";
+import { loadKnowledge, searchKnowledge, type KnowledgeHit } from "./knowledge.ts";
+import type { ChatFn } from "./deepseek.ts";
 import { checkCase, compare, judge, PASS_SCORE, summarize, type BenchReport, type CaseResult, type EvalCase } from "./evals.ts";
 import { availableModels, modelChat, modelCost } from "./models.ts";
 import { runToEnd, startTurn } from "./runner.ts";
@@ -68,17 +70,31 @@ const review = !values["sin-lupa"];
 async function runCase(c: EvalCase): Promise<CaseResult> {
   const t0 = Date.now();
   const handoffs: Handoff[] = [];
+  // Lo que los agentes leen de la biblioteca: el juez tiene que verlo para no tomarlo por inventado.
+  const consulted = new Map<string, KnowledgeHit>();
+  const chat: ChatFn = (req) => {
+    for (const m of req.messages)
+      if (m.role === "tool" && typeof m.content === "string" && m.content.startsWith('{"resultados"'))
+        try {
+          for (const h of (JSON.parse(m.content) as { resultados: KnowledgeHit[] }).resultados) consulted.set(h.texto, h);
+        } catch {
+          // resultado recortado: se ignora
+        }
+    return modelChat(req);
+  };
   const base = { id: c.id, agentes: [] as string[], coste_usd: 0, segundos: 0, respuesta: "" };
   try {
     const { runId } = await startTurn(store, { brand: c.marca ?? null, text: c.encargo, model });
-    const final = await runToEnd(store, runId, { review, onStep: (r) => handoffs.push(...r.handoffs) });
+    const final = await runToEnd(store, runId, { chat, review, onStep: (r) => handoffs.push(...r.handoffs) });
     const run = await store.getRun(runId);
     const reply = final.reply ?? "";
     const agents = [...new Set(handoffs.map((h) => h.agent))];
     let cost = run?.cost_usd ?? 0;
     if (final.status !== "done") throw new Error(final.error ?? "no terminó");
     const fallos = checkCase(c, reply, agents);
-    const j = await judge(modelChat, { model: judgeModel, c, reply, handoffs, brand: brandBySlug(c.marca) });
+    const brand = brandBySlug(c.marca);
+    const library = [...consulted.values(), ...searchKnowledge(loadKnowledge(brand.slug), `${c.encargo} ${reply}`, 6).filter((h) => !consulted.has(h.texto))];
+    const j = await judge(modelChat, { model: judgeModel, c, reply, handoffs, brand, library });
     cost += modelCost(j.model, j.usage);
     return {
       ...base,

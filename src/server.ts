@@ -2,7 +2,8 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { AGENT_ROSTER, RULE_TARGETS } from "./agents.ts";
-import { loadBrands, ROOT } from "./config.ts";
+import { loadBrands, ROOT, type Brand } from "./config.ts";
+import { deleteDoc, importWebsite, loadKnowledge, saveDoc } from "./knowledge.ts";
 import { loadUserEnv } from "./env.ts";
 import { availableEngines } from "./geo.ts";
 import { availableModels } from "./models.ts";
@@ -71,6 +72,12 @@ async function previousUserText(threadId: string, messageId: string): Promise<st
   const msgs = await store.listMessages(threadId);
   const i = msgs.findIndex((x) => x.id === messageId);
   return msgs.slice(0, i).reverse().find((x) => x.role === "user")?.content ?? "";
+}
+
+function brandOrThrow(slug: string): Brand {
+  const b = loadBrands().find((x) => x.slug === slug);
+  if (!b) throw new Error(`No hay ninguna marca ${slug}`);
+  return b;
 }
 
 function parseUser(raw: unknown): string {
@@ -170,6 +177,31 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   if (method === "DELETE" && (m = path.match(/^\/api\/(rules|examples)\/([\w-]+)$/))) {
     await (m[1] === "rules" ? store.deleteRule(m[2]) : store.deleteExample(m[2]));
     return send(res, 200, { ok: true });
+  }
+  // Biblioteca de conocimiento de cada marca (conocimiento/<marca>/*.md).
+  if ((m = path.match(/^\/api\/knowledge\/([a-z0-9-]+)(?:\/([\w.-]+))?$/))) {
+    const brand = brandOrThrow(m[1]);
+    const file = m[2];
+    if (method === "GET" && !file)
+      return send(res, 200, loadKnowledge(brand.slug).map(({ text, ...d }) => ({ ...d, chars: text.length })));
+    if (method === "GET" && file) {
+      const doc = loadKnowledge(brand.slug).find((d) => d.file === file);
+      return doc ? send(res, 200, doc) : send(res, 404, { error: "Documento no encontrado" });
+    }
+    if (method === "POST" && file === "importar") {
+      const r = await importWebsite(brand);
+      return send(res, 200, r);
+    }
+    if (method === "POST" && !file) {
+      const b = await body(req);
+      if (typeof b.file === "string" && b.file.startsWith("web-")) return send(res, 400, { error: "Las páginas de la web se cambian en la web y se reimportan" });
+      const saved = saveDoc(brand.slug, { title: String(b.title ?? ""), text: String(b.text ?? ""), file: typeof b.file === "string" ? b.file : undefined });
+      return send(res, 200, { file: saved });
+    }
+    if (method === "DELETE" && file) {
+      deleteDoc(brand.slug, file);
+      return send(res, 200, { ok: true });
+    }
   }
   if (method === "GET" && path === "/api/profiles") return send(res, 200, await store.listProfiles());
   if (method === "POST" && path === "/api/profiles") {

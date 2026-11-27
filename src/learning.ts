@@ -20,7 +20,7 @@ const STOP = new Set(
   "para como sobre esta este estos estas desde hasta entre cada todo todos todas pero porque cuando donde quien quiero dame hazme haz puedes necesito tambien también solo más menos muy una unos unas los las del que con por sin sus mis tus".split(" "),
 );
 
-function words(text: string): Set<string> {
+export function words(text: string): Set<string> {
   const norm = text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   return new Set(norm.split(/[^a-z0-9@#]+/).filter((w) => w.length > 3 && !STOP.has(w)));
 }

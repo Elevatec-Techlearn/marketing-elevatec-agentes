@@ -1,6 +1,7 @@
 import type { Brand } from "./config.ts";
 import type { ChatFn, DsUsage } from "./deepseek.ts";
 import type { Handoff } from "./engine.ts";
+import type { KnowledgeHit } from "./knowledge.ts";
 
 /**
  * Banco de pruebas: encargos fijos (evals/casos.json) que se pasan al equipo para ver si mejora o
@@ -79,8 +80,9 @@ function brandSheet(b?: Brand): string {
 
 export async function judge(
   chat: ChatFn,
-  input: { model: string; c: EvalCase; reply: string; handoffs: Handoff[]; brand?: Brand },
+  input: { model: string; c: EvalCase; reply: string; handoffs: Handoff[]; brand?: Brand; library?: KnowledgeHit[] },
 ): Promise<{ nota: number | null; motivo: string; usage: DsUsage; model: string }> {
+  const library = (input.library ?? []).map((h) => `--- ${h.documento} (${h.fuente ?? "propio"})\n${h.texto}`).join("\n").slice(0, 20_000);
   let reports = input.handoffs.map((h) => `--- Informe de ${h.agent}\n${h.content}`).join("\n");
   if (reports.length > 20_000) reports = reports.slice(0, 20_000) + "…(recortado)";
   const res = await chat({
@@ -89,7 +91,7 @@ export async function judge(
       { role: "system", content: JUDGE_SYSTEM },
       {
         role: "user",
-        content: `${brandSheet(input.brand)}ENCARGO:\n${input.c.encargo}\n\nCRITERIOS:\n${input.c.criterios}\n\nINFORMES QUE RECIBIÓ ATLAS:\n${reports || "(ninguno)"}\n\nRESPUESTA FINAL:\n${input.reply}`,
+        content: `${brandSheet(input.brand)}ENCARGO:\n${input.c.encargo}\n\nCRITERIOS:\n${input.c.criterios}\n\nINFORMES QUE RECIBIÓ ATLAS:\n${reports || "(ninguno)"}\n\n${library ? `FRAGMENTOS DE LA BIBLIOTECA DE LA MARCA RELACIONADOS (datos ciertos que el equipo puede consultar):\n${library}\n\n` : ""}RESPUESTA FINAL:\n${input.reply}`,
       },
     ],
     maxTokens: 400,

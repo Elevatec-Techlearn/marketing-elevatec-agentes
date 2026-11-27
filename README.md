@@ -99,13 +99,27 @@ Las conversaciones y los datos de Instagram se guardan en `datos/agentes.db`, qu
 - En la pestaña Equipo se ven, añaden y borran las reglas (por agente o para todos) y los ejemplos.
 - Lupa revisa la respuesta final de Atlas antes de entregarla: datos que salgan de los informes o de la ficha de la marca, reglas, nada cortado y nada de "he publicado". Si falla, Atlas la corrige una vez.
 
+## Biblioteca de conocimiento
+
+Cada marca tiene una biblioteca en `conocimiento/<marca>/`: documentos Markdown que Atlas, Musa, Pluma y Brújula consultan (herramienta `consultar_biblioteca`) antes de dar datos de servicios, precios, proyectos o casos.
+
+- Los `web-*.md` se importan tal cual de la web de la marca, con su enlace como fuente, y se sustituyen al reimportar. Para cambiarlos, cambia la web y reimporta.
+- El resto los escribe el equipo: casos con cifras, preguntas frecuentes, posts que funcionaron, respuestas del CEO… Formato: `# Título`, una línea opcional `Fuente: <url>` y el texto.
+- Se gestionan en la pestaña Equipo (añadir, editar, borrar, «Reimportar la web») o desde la terminal:
+
+```bash
+npm run biblioteca -- importar
+npm run biblioteca -- listar
+npm run biblioteca -- buscar "precio auditoría GEO"
+```
+
 ## Banco de pruebas
 
 ```bash
 npm run banco
 ```
 
-Pasa los encargos de `evals/casos.json` al equipo y pone nota a cada respuesta con comprobaciones fijas (agentes usados, textos obligatorios o prohibidos) y un juez IA (GPT-5.5 si hay clave de OpenAI; si no, DeepSeek V4 Pro). Un caso aprueba con nota 4 o más y sin fallos fijos. Cuesta unos 0,10 $ y tarda unos 3 minutos.
+Pasa los 11 encargos de `evals/casos.json` al equipo y pone nota a cada respuesta con comprobaciones fijas (agentes usados, textos obligatorios o prohibidos) y un juez IA (GPT-5.5 si hay clave de OpenAI; si no, DeepSeek V4 Pro). Un caso aprueba con nota 4 o más y sin fallos fijos. Cuesta unos 0,13 $ y tarda unos 3 minutos. El juez ve también los fragmentos de la biblioteca que consultaron los agentes.
 
 - Usa una base aparte (`datos/evals.db`) con una copia de las reglas y ejemplos, así que no ensucia las conversaciones.
 - Guarda el resultado en `evals/resultados/` y lo compara con la última pasada de la misma configuración.

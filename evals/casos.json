@@ -80,5 +80,21 @@
       "brujula"
     ],
     "criterios": "Pide la auditoría a Brújula y da 3 arreglos concretos y priorizados basados en lo que encontró en la página (títulos, meta, encabezados, imágenes…), no consejos genéricos."
+  },
+  {
+    "id": "precio_geo",
+    "encargo": "Un cliente de Madrid pregunta cuánto cuesta nuestra auditoría GEO con plan de acción y qué incluye. ¿Qué le respondo?",
+    "debe_contener": [
+      "490"
+    ],
+    "criterios": "Da el precio real de la biblioteca (490 € en España), explica qué incluye según la web y menciona que la auditoría de visibilidad básica es gratis. Respuesta lista para enviar al cliente, sin inventar condiciones."
+  },
+  {
+    "id": "post_proyecto",
+    "encargo": "Escribe un post de LinkedIn contando uno de nuestros proyectos reales de CRM con GoHighLevel",
+    "agentes": [
+      "pluma"
+    ],
+    "criterios": "El post se basa en un proyecto real de la biblioteca (nombre o sector, reto, lo que se hizo y el resultado tal como aparece en la web), con el tono de la marca y sin cifras ni detalles inventados."
   }
 ]

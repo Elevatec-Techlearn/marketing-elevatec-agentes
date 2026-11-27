@@ -114,6 +114,9 @@
   .learn td details summary { cursor: pointer; }
   .learn td details div { white-space: pre-wrap; font-size: 12px; color: var(--slate); margin-top: 6px; }
   .learn input[type=text] { flex: 1; min-width: 220px; }
+  .libform { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 10px; }
+  .libform textarea { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; background: var(--card); color: var(--ink); font: inherit; resize: vertical; }
+  .tag { font-size: 11px; color: var(--grey); border: 1px solid var(--border); border-radius: 999px; padding: 0 6px; margin-left: 6px; }
   #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--toast); color: #fff; padding: 10px 16px; border-radius: 8px; max-width: 90vw; }
   #toast.bad { background: var(--red); }
 </style>
@@ -184,6 +187,19 @@
       <table><thead><tr><th>Agente</th><th>Regla</th><th></th></tr></thead><tbody id="rules"></tbody></table>
       <h3>Ejemplos aprobados</h3>
       <table><thead><tr><th>Agente</th><th>Encargo y respuesta</th><th></th></tr></thead><tbody id="examples"></tbody></table>
+
+      <h3 id="libTitle">Biblioteca de la marca</h3>
+      <p class="note">Atlas, Musa, Pluma y Brújula la consultan antes de dar datos de servicios, precios, proyectos o casos. Las páginas de la web se importan tal cual; añade aquí lo que no esté en la web (casos con cifras, preguntas frecuentes, posts que funcionaron, respuestas del CEO).</p>
+      <div class="add">
+        <button class="btn light" type="button" id="libImport">Reimportar la web</button>
+        <span class="sub" id="libStats"></span>
+      </div>
+      <form class="libform" id="libForm">
+        <input type="text" id="libDocTitle" maxlength="150" placeholder="Título del documento, p. ej. «Preguntas frecuentes de clientes»">
+        <textarea id="libDocText" rows="6" placeholder="Texto del documento"></textarea>
+        <div class="add"><button class="btn" type="submit" id="libSave">Guardar documento</button><button class="btn light hidden" type="button" id="libCancel">Cancelar edición</button></div>
+      </form>
+      <table><thead><tr><th>Documento</th><th class="n">Tamaño</th><th></th></tr></thead><tbody id="library"></tbody></table>
     </div>
   </section>
 </main>
@@ -390,6 +406,51 @@ async function loadLearning() {
   );
 }
 
+// ── Biblioteca de la marca (pestaña Equipo) ──
+let libEditing = null;
+async function loadLibrary() {
+  const brand = state.brand;
+  const b = (state.estado?.marcas || []).find((x) => x.slug === brand);
+  $("#libTitle").textContent = "Biblioteca de " + (b ? b.name : brand);
+  const docs = await api(`/api/knowledge/${brand}`);
+  const own = docs.filter((d) => !d.imported);
+  $("#libStats").textContent = `${docs.length - own.length} páginas de la web · ${own.length} documentos propios`;
+  const row = (d) =>
+    h("tr", {},
+      h("td", {},
+        d.imported ? h("a", { href: d.source, target: "_blank", rel: "noreferrer" }, d.title) : h("a", { href: "#", onclick: (ev) => { ev.preventDefault(); editDoc(d.file); } }, d.title),
+        h("span", { class: "tag" }, d.imported ? "web" : "propio"),
+      ),
+      h("td", { class: "n" }, num(d.chars) + " car."),
+      h("td", {}, d.imported ? null : h("button", { class: "x", title: "Borrar", onclick: () => removeDoc(d) }, "✕")),
+    );
+  $("#library").replaceChildren(
+    ...(docs.length ? [...own, ...docs.filter((d) => d.imported)].map(row) : [h("tr", {}, h("td", { colspan: "3", class: "sub" }, "La biblioteca está vacía. Pulsa «Reimportar la web» o añade un documento."))]),
+  );
+}
+async function editDoc(file) {
+  const d = await api(`/api/knowledge/${state.brand}/${file}`);
+  libEditing = file;
+  $("#libDocTitle").value = d.title;
+  $("#libDocText").value = d.text;
+  $("#libSave").textContent = "Guardar cambios";
+  $("#libCancel").classList.remove("hidden");
+  $("#libDocTitle").focus();
+}
+function resetDocForm() {
+  libEditing = null;
+  $("#libDocTitle").value = "";
+  $("#libDocText").value = "";
+  $("#libSave").textContent = "Guardar documento";
+  $("#libCancel").classList.add("hidden");
+}
+async function removeDoc(d) {
+  if (!confirm(`¿Borrar «${d.title}» de la biblioteca?`)) return;
+  await api(`/api/knowledge/${state.brand}/${d.file}`, { method: "DELETE" }).catch((e) => toast(e.message, true));
+  if (libEditing === d.file) resetDocForm();
+  loadLibrary();
+}
+
 function setBusy(busy) {
   $("#sendBtn").disabled = busy;
   $("#brand").disabled = busy || !!state.threadId;
@@ -514,7 +575,7 @@ document.querySelectorAll("nav button").forEach((b) =>
     document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("on", x === b));
     for (const v of ["chat", "instagram", "team"]) $("#view-" + v).classList.toggle("hidden", v !== b.dataset.view);
     if (b.dataset.view === "instagram") loadProfiles().catch((e) => toast(e.message, true));
-    if (b.dataset.view === "team") loadLearning().catch((e) => toast(e.message, true));
+    if (b.dataset.view === "team") Promise.all([loadLearning(), loadLibrary()]).catch((e) => toast(e.message, true));
   }),
 );
 $("#ruleForm").addEventListener("submit", async (ev) => {
@@ -528,6 +589,33 @@ $("#ruleForm").addEventListener("submit", async (ev) => {
     loadLearning();
   } catch (e) {
     toast(e.message, true);
+  }
+});
+$("#libForm").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  try {
+    await api(`/api/knowledge/${state.brand}`, { method: "POST", body: JSON.stringify({ title: $("#libDocTitle").value, text: $("#libDocText").value, file: libEditing || undefined }) });
+    toast(libEditing ? "Documento actualizado" : "Documento guardado en la biblioteca");
+    resetDocForm();
+    loadLibrary();
+  } catch (e) {
+    toast(e.message, true);
+  }
+});
+$("#libCancel").addEventListener("click", resetDocForm);
+$("#libImport").addEventListener("click", async (ev) => {
+  const btn = ev.currentTarget;
+  btn.disabled = true;
+  btn.textContent = "Importando… (1-2 min)";
+  try {
+    const r = await api(`/api/knowledge/${state.brand}/importar`, { method: "POST" });
+    toast(`${r.pages} páginas importadas` + (r.errors.length ? ` (${r.errors.length} no se pudieron leer)` : ""));
+    loadLibrary();
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Reimportar la web";
   }
 });
 $("#newThread").addEventListener("click", () => {
