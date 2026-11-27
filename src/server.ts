@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { AGENT_ROSTER } from "./agents.ts";
 import { loadBrands, ROOT } from "./config.ts";
+import { loadUserEnv } from "./env.ts";
 import { availableEngines } from "./geo.ts";
 import { normalizeUsername } from "./instagram-analysis.ts";
 import { refreshProfile } from "./instagram.ts";
@@ -14,6 +15,7 @@ import { SqliteStore } from "./store.ts";
  * Los encargos corren en segundo plano en este proceso y la página sondea su estado.
  */
 
+loadUserEnv();
 const PORT = Number(process.env.PORT) || 4321;
 const store = new SqliteStore(join(ROOT, "datos", "agentes.db"));
 const active = new Map<string, Promise<unknown>>();

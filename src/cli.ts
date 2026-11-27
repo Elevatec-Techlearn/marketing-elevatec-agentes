@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { agentCard } from "./agents.ts";
 import { ROOT } from "./config.ts";
+import { loadUserEnv } from "./env.ts";
 import { runToEnd, startTurn } from "./runner.ts";
 import { SqliteStore } from "./store.ts";
 
@@ -12,6 +13,7 @@ import { SqliteStore } from "./store.ts";
  * Se guarda en la misma base que la web local, así que luego se ve allí.
  */
 
+loadUserEnv();
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {

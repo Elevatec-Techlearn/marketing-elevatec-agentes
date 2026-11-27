@@ -431,7 +431,7 @@ type Runtime = { model: string; maxTokens: number; temperature: number; tools: T
 const RUNTIME: Record<AgentSlug, Runtime> = {
   atlas: {
     model: DEFAULT_MODEL,
-    maxTokens: 1800,
+    maxTokens: 2500,
     temperature: 0.4,
     tools: [],
     system: (ctx) => `Eres Atlas, la mano derecha del equipo de marketing. Hoy es ${ctx.today}. ${brandLine(ctx)}
@@ -453,7 +453,7 @@ ${PLAIN}`,
   },
   lince: {
     model: DEFAULT_MODEL,
-    maxTokens: 1800,
+    maxTokens: 2500,
     temperature: 0.3,
     tools: LINCE_TOOLS,
     system: (ctx) => `Eres Lince, el analista de Instagram del equipo de marketing. Hoy es ${ctx.today}. ${brandLine(ctx)}
@@ -469,7 +469,7 @@ ${NO_INVENT} ${PLAIN}`,
   },
   musa: {
     model: DEFAULT_MODEL,
-    maxTokens: 2200,
+    maxTokens: 3500,
     temperature: 0.9,
     tools: [BRAND_KIT, IG_DATA],
     system: (ctx) => `Eres Musa, la creativa del equipo de marketing. Hoy es ${ctx.today}. ${brandLine(ctx)}
@@ -485,7 +485,7 @@ Ideas concretas que un equipo pequeño pueda producir esta semana. Inspírate en
   },
   pluma: {
     model: DEFAULT_MODEL,
-    maxTokens: 1800,
+    maxTokens: 2500,
     temperature: 0.8,
     tools: [BRAND_KIT],
     system: (ctx) => `Eres Pluma, la redactora del equipo de marketing. Hoy es ${ctx.today}. ${brandLine(ctx)}
@@ -497,7 +497,7 @@ Si te piden varias versiones, numéralas. Entrega los textos y, si aporta, una l
   },
   radar: {
     model: DEFAULT_MODEL,
-    maxTokens: 1800,
+    maxTokens: 3500,
     temperature: 0.3,
     tools: RADAR_TOOLS,
     system: (ctx) => `Eres Radar, el vigía del equipo de marketing. Hoy es ${ctx.today}. ${brandLine(ctx)}
@@ -510,7 +510,7 @@ Solo cuentas lo que está en las fuentes; si no hay nada relevante, dilo. ${NO_I
   },
   brujula: {
     model: DEFAULT_MODEL,
-    maxTokens: 2000,
+    maxTokens: 3000,
     temperature: 0.3,
     tools: BRUJULA_TOOLS,
     system: (ctx) => `Eres Brújula, la especialista en SEO y GEO del equipo de marketing: posicionamiento en Google y visibilidad en motores de IA como ChatGPT, Gemini, Perplexity o DeepSeek. Hoy es ${ctx.today}. ${brandLine(ctx)}
@@ -520,7 +520,7 @@ Tu informe: qué está bien, qué falla (priorizado por impacto) y 3-5 acciones 
   },
   cifra: {
     model: DEFAULT_MODEL,
-    maxTokens: 1600,
+    maxTokens: 2000,
     temperature: 0.2,
     tools: CIFRA_TOOLS,
     system: (ctx) => `Eres Cifra, el analista de métricas del equipo de marketing. Hoy es ${ctx.today}. ${brandLine(ctx)}

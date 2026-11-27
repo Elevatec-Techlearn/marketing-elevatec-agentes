@@ -28,7 +28,7 @@ setx META_IG_ACCESS_TOKEN "tu-token"
 setx META_IG_USER_ID "id-de-la-cuenta-de-instagram"
 ```
 
-Después, cierra y vuelve a abrir la terminal.
+La web y la línea de comandos las leen de las variables de usuario de Windows, aunque la terminal se abriera antes de guardarlas.
 
 | Variable | Para qué | Obligatoria |
 |---|---|---|
