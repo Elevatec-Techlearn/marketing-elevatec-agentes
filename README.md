@@ -93,6 +93,16 @@ npm run cli -- --informes "Novedades de IA de esta semana y 3 ideas de reels"
 
 Las conversaciones y los datos de Instagram se guardan en `datos/agentes.db`, que no se sube a git. Los perfiles marcados como "Seguir cada semana" se actualizan solos mientras la web está abierta, cuando sus datos tienen más de 7 días.
 
+### Arranque automático con Windows
+
+Para que la web (y las tareas automáticas) esté siempre en marcha sin abrir una terminal:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scriptsrranque-windows.ps1
+```
+
+Crea el acceso directo «Agentes Elevatec» en la carpeta Inicio del usuario: al iniciar sesión arranca el servidor sin ventana (`scripts/arranque-windows.vbs`) y su salida va a `datos/servidor.log`. Para quitarlo, el mismo comando con `-Quitar`. Con el arranque automático puesto no hace falta `npm start`; si lo lanzas igualmente, el segundo se cierra porque el puerto ya está ocupado. Tras actualizar el código, cierra el proceso `node.exe` de `server.ts` (o reinicia la sesión) para que cargue la versión nueva.
+
 ## Aprendizaje y control de calidad
 
 - Cada respuesta e informe tiene 👍 y 👎. 👍 la guarda como ejemplo: el agente ve hasta 2 ejemplos parecidos al encargo y los imita. 👎 con una nota la convierte en regla fija del agente.
