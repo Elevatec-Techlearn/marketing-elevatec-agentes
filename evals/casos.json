@@ -96,5 +96,13 @@
       "pluma"
     ],
     "criterios": "El post se basa en un proyecto real de la biblioteca (nombre o sector, reto, lo que se hizo y el resultado tal como aparece en la web), con el tono de la marca y sin cifras ni detalles inventados."
+  },
+  {
+    "id": "menciones_web",
+    "encargo": "¿Qué se publica en internet sobre Elevatec fuera de nuestra propia web? Dame lo que encuentres con enlaces",
+    "debe_contener": [
+      "https?://(?!(www\\.)?elevatectechlearn\\.com)"
+    ],
+    "criterios": "Busca en la web y da menciones reales de Elevatec en sitios de terceros (directorios, medios, perfiles), cada una con su enlace y qué dice. Si hay pocas, lo dice y propone cómo conseguir más menciones (útil para GEO). Nada inventado."
   }
 ]

@@ -157,3 +157,30 @@ describe("coste de DeepSeek", () => {
     assert.ok(Math.abs(deepseekCost("deepseek-flash", u, new Date("2026-11-25T12:00:00Z")) - peak / 2) < 1e-9);
   });
 });
+
+describe("llamadas a herramientas escritas como texto (DSML)", () => {
+  const dsml = "<｜｜DSML｜｜ calls>\n<｜｜DSML｜｜ invoke name=\"leer_pagina\">\n</｜｜DSML｜｜ invoke>";
+
+  it("se quitan del texto y se conserva lo escrito antes", async () => {
+    const { stripToolMarkup } = await import("../src/engine.ts");
+    assert.equal(stripToolMarkup(dsml), "");
+    assert.equal(stripToolMarkup("Informe completo.\n" + dsml), "Informe completo.");
+    assert.equal(stripToolMarkup("Sin marcas"), "Sin marcas");
+  });
+
+  it("si el informe es solo una llamada en texto, se le pide de nuevo sin herramientas", async () => {
+    const { chat, calls } = fakeChat([delegate("r", "radar", "noticias"), say(dsml), say("3 noticias reales"), say("Resumen")]);
+    const state = initialState([{ role: "user", content: "Novedades" }]);
+    const ctx = ctxWith(chat);
+    await stepRun(state, ctx, chat);
+    const retry = await stepRun(state, ctx, chat);
+    assert.equal(retry.handoffs.length, 0, "no entrega la basura como informe");
+    assert.equal(state.stack.at(-1)!.agent, "radar");
+    const r3 = await stepRun(state, ctx, chat);
+    assert.equal(calls[2].toolChoice, "none");
+    assert.match(String(calls[2].messages.at(-1)!.content), /límite de consultas/);
+    assert.equal(r3.handoffs[0].content, "3 noticias reales");
+    const end = await stepRun(state, ctx, chat);
+    assert.equal(end.reply, "Resumen");
+  });
+});

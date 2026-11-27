@@ -5,14 +5,14 @@ Equipo de agentes de marketing que funciona en este PC mientras el panel se pasa
 | Agente | Qué hace | Datos que usa |
 |---|---|---|
 | **Atlas** | Mano derecha: recibe el encargo, lo reparte y te responde | Los informes del resto |
-| **Lince** | Analiza perfiles de Instagram y el top de un hashtag | API oficial de Meta (cuentas business/creator; 30 hashtags cada 7 días) |
-| **Musa** | Ideas de reels, carruseles y posts | Kit de marca y análisis de Lince |
-| **Pluma** | Captions, LinkedIn y newsletters | Kit de marca |
-| **Radar** | Noticias de IA, tecnología y marketing, y webs de la competencia | RSS de `config/radar-fuentes.json` |
-| **Brújula** | Auditoría SEO/GEO de páginas y si los motores de IA citan a la marca | La web y DeepSeek (ChatGPT, opcional) |
+| **Lince** | Analiza perfiles de Instagram y el top de un hashtag | API oficial de Meta (cuentas business/creator; 30 hashtags cada 7 días) y búsqueda web para encontrar candidatas |
+| **Musa** | Ideas de reels, carruseles y posts | Kit de marca, biblioteca y análisis de Lince |
+| **Pluma** | Captions, LinkedIn y newsletters | Kit de marca y biblioteca |
+| **Radar** | Noticias de IA, tecnología y marketing, y webs de la competencia | RSS de `config/radar-fuentes.json` y búsqueda web de DeepSeek |
+| **Brújula** | Auditoría SEO/GEO de páginas y si los motores de IA citan a la marca | La web, búsqueda web de DeepSeek, biblioteca y DeepSeek (ChatGPT, opcional) |
 | **Cifra** | Evolución de la cuenta de Instagram de la marca y gasto de IA | API de Meta y la base local |
 
-El modelo es DeepSeek (`deepseek-flash`). DeepSeek procesa los datos en China: no se le pasan datos personales de clientes, leads ni menores.
+El modelo es DeepSeek (`deepseek-flash`). La búsqueda web y la lectura de páginas que no se pueden leer directamente usan las API de Search y Fetch de DeepSeek, con la misma clave: 0,75 $ por cada 1.000 peticiones. DeepSeek procesa los datos en China: no se le pasan datos personales de clientes, leads ni menores.
 
 ## Requisitos
 

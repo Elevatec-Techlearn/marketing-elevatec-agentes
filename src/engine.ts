@@ -16,6 +16,7 @@ import { DEMO_OWN_ACCOUNT, DEMO_USERNAMES, isDemoMode } from "./instagram-demo.t
 import { knowledgeIndex, searchKnowledge, type KnowledgeDoc } from "./knowledge.ts";
 import { learnedBlock, reviewReply, rulesFor, type Learned, type Review } from "./learning.ts";
 import { modelCost } from "./models.ts";
+import { WEB_REQUEST_COST, webFetch, webSearch } from "./websearch.ts";
 import { fetchNews, type Source } from "./radar.ts";
 import type { Store } from "./store.ts";
 import { auditSite, fetchHtml, pageText } from "./web.ts";
@@ -56,6 +57,8 @@ export type Frame = {
   /** Encargos a otros agentes pendientes de lanzar, en orden. */
   queue: { callId: string; agent: Specialist; task: string }[];
   toolsUsed: string[];
+  /** Ya se le pidió que escribiera el informe tras devolver una llamada a herramienta como texto. */
+  forcedFinal?: boolean;
 };
 
 /** `model`: el modelo que eligió el usuario para este encargo (todos los agentes lo usan). */
@@ -91,6 +94,18 @@ export type StepOutcome = {
 export const MAX_ROUNDS = 6;
 /** Pasos por ejecución antes de darla por fallida. */
 export const MAX_STEPS = 50;
+
+/** En la última vuelta: sin herramientas, a escribir. */
+const FINAL_NUDGE: DsMessage = {
+  role: "user",
+  content: "Has llegado al límite de consultas. No llames a más herramientas: escribe ya tu respuesta final completa con lo que tienes, y di qué no has podido comprobar.",
+};
+
+/** Quita las llamadas a herramientas que DeepSeek a veces escribe como texto (marcado DSML). */
+export function stripToolMarkup(text: string): string {
+  const i = text.search(/<[｜|]+\s*DSML\s*[｜|]+/);
+  return (i < 0 ? text : text.slice(0, i)).trim();
+}
 const MAX_TOOL_OUTPUT = 12_000;
 
 type Args = Record<string, unknown>;
@@ -324,11 +339,53 @@ const IG_DATA: ToolDef = {
 const READ_PAGE: ToolDef = {
   spec: fn("leer_pagina", "Texto principal de una página web pública (artículo, web de un competidor, landing).", { url: { type: "string" } }, ["url"]),
   activity: (a) => `Lee ${String(a.url ?? "").replace(/^https?:\/\/(www\.)?/, "").slice(0, 60)}`,
-  run: async (_ctx, a) => {
-    const page = await fetchHtml(String(a.url ?? ""));
-    if (page.status >= 400) return { error: `La página responde con error HTTP ${page.status}` };
-    const title = page.html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.trim() ?? null;
-    return { url: page.url, titulo: title, texto: pageText(page.html, 5000) };
+  run: async (ctx, a) => {
+    // Primero se lee directamente (gratis); si falla o la web se pinta con JavaScript, con DeepSeek.
+    let local: { url: string; titulo: string | null; texto: string } | null = null;
+    let localError = "";
+    try {
+      const page = await fetchHtml(String(a.url ?? ""));
+      if (page.status >= 400) localError = `La página responde con error HTTP ${page.status}`;
+      else {
+        const title = page.html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.trim() ?? null;
+        local = { url: page.url, titulo: title, texto: pageText(page.html, 5000) };
+      }
+    } catch (e) {
+      localError = e instanceof Error ? e.message : "error";
+    }
+    if (local && local.texto.length >= 300) return local;
+    if (!process.env.DEEPSEEK_API_KEY) return local ?? { error: localError };
+    try {
+      const remote = await webFetch(String(a.url ?? ""), { max: 5000 });
+      ctx.extraCost += WEB_REQUEST_COST;
+      return remote.texto.length > (local?.texto.length ?? 0) ? remote : (local ?? remote);
+    } catch (e) {
+      return local ?? { error: localError || (e instanceof Error ? e.message : "error") };
+    }
+  },
+};
+
+const WEB_SEARCH: ToolDef = {
+  spec: fn(
+    "buscar_en_web",
+    "Busca en internet (buscador de DeepSeek). Devuelve título, enlace, medio, fecha y un extracto de cada resultado. Úsalo para noticias que no estén en tus fuentes, qué se publica sobre una marca o competidor, o candidatos a verificar. Los extractos pueden estar incompletos: abre con leer_pagina lo que vayas a citar.",
+    {
+      consulta: { type: "string", description: "Palabras clave concretas; admite \"frase exacta\", site:dominio.com y -site:dominio.com" },
+      desde: { type: "string", description: "Solo resultados desde esta fecha (AAAA-MM-DD)" },
+      idioma: { type: "string", enum: ["es", "en", "es,en", "todos"], description: "Idioma de los resultados (por defecto es,en)" },
+      cantidad: { type: "integer", description: "Resultados (1-15, por defecto 8)" },
+    },
+    ["consulta"],
+  ),
+  activity: (a) => `Busca en la web: ${String(a.consulta ?? "").slice(0, 60)}`,
+  run: async (ctx, a) => {
+    const r = await webSearch(String(a.consulta ?? ""), {
+      since: a.desde ? String(a.desde) : undefined,
+      lang: a.idioma ? String(a.idioma) : "es,en",
+      count: Number(a.cantidad) || 8,
+    });
+    if (r.resultados.length) ctx.extraCost += WEB_REQUEST_COST;
+    return r.resultados.length ? r : { ...r, aviso: "Sin resultados. Prueba con otras palabras o sin filtro de fecha." };
   },
 };
 
@@ -360,6 +417,7 @@ const RADAR_TOOLS: ToolDef[] = [
     },
   },
   READ_PAGE,
+  WEB_SEARCH,
   {
     spec: fn("fuentes", "Medios que lee Radar (se configuran en config/radar-fuentes.json).", {}),
     activity: () => "Radar repasa sus fuentes",
@@ -500,11 +558,11 @@ ${PLAIN}${igDemoNote()}`,
     model: DEFAULT_MODEL,
     maxTokens: 4000,
     temperature: 0.3,
-    tools: LINCE_TOOLS,
+    tools: [...LINCE_TOOLS, WEB_SEARCH],
     system: (ctx) => `Eres Lince, el analista de Instagram del equipo de marketing. Hoy es ${ctx.today}. ${brandLine(ctx)}
 Trabajas con la API oficial de Meta: solo ves cuentas business o creator públicas. De cada perfil tienes seguidores y, de sus últimas publicaciones, likes, comentarios, reproducciones de reels, formato, fecha y texto. No ves stories, guardados ni compartidos.
 Engagement = (likes + comentarios) / seguidores. Compara siempre entre los perfiles analizados, no con medias inventadas del sector.
-Si te piden descubrir perfiles de un nicho: propón 5-8 cuentas que conozcas, verifícalas con comparar_perfiles, informa solo de las que existan y avisa de que la API oficial no permite buscar cuentas.
+Si te piden descubrir perfiles de un nicho: busca candidatas con buscar_en_web (p. ej. «site:instagram.com agencia ia madrid») y añade las que conozcas, verifícalas con comparar_perfiles e informa solo de las que existan. La API oficial no permite buscar cuentas por temática.
 Tu informe, en español:
 - Datos clave con cifras: seguidores, engagement medio, publicaciones por semana y formato que mejor funciona (ranking si hay varios perfiles).
 - Las 3-5 publicaciones que más funcionan, con su enlace y por qué (gancho, formato, tema).
@@ -547,7 +605,7 @@ Si te piden varias versiones, numéralas. Entrega los textos y, si aporta, una l
     temperature: 0.3,
     tools: RADAR_TOOLS,
     system: (ctx) => `Eres Radar, el vigía del equipo de marketing. Hoy es ${ctx.today}. ${brandLine(ctx)}
-Tu trabajo: saber qué pasa en IA, tecnología y marketing, y qué hace la competencia. Usa noticias para los medios que sigues (filtra por tema y días), leer_pagina para abrir un artículo o la web de un competidor, y fuentes si te preguntan qué lees.
+Tu trabajo: saber qué pasa en IA, tecnología y marketing, y qué hace la competencia. Usa noticias para los medios que sigues (filtra por tema y días), buscar_en_web para lo que no esté en ellos o para confirmar una noticia (con desde para lo reciente), leer_pagina para abrir un artículo o la web de un competidor, y fuentes si te preguntan qué lees. Prefiere medios fiables y fechas recientes; descarta resultados sin fecha cuando hables de novedades.
 Tu informe:
 - Lo más relevante primero: 3-7 noticias con fecha, medio y enlace, una línea de qué ha pasado y otra de por qué le importa a la marca.
 - Si te piden competencia: lee sus webs y resume oferta, mensajes, precios si los publican y novedades.
@@ -558,9 +616,9 @@ Solo cuentas lo que está en las fuentes; si no hay nada relevante, dilo. ${NO_I
     model: DEFAULT_MODEL,
     maxTokens: 3000,
     temperature: 0.3,
-    tools: [...BRUJULA_TOOLS, LIBRARY],
+    tools: [...BRUJULA_TOOLS, WEB_SEARCH, LIBRARY],
     system: (ctx) => `Eres Brújula, la especialista en SEO y GEO del equipo de marketing: posicionamiento en Google y visibilidad en motores de IA como ChatGPT, Gemini, Perplexity o DeepSeek. Hoy es ${ctx.today}. ${brandLine(ctx)}
-Usa auditar_web para la parte técnica y de contenido de una página, visibilidad_ia para comprobar si los motores de IA citan a la marca, leer_pagina para ver páginas de la competencia y kit_de_marca para la web y los nombres de la marca.
+Usa auditar_web para la parte técnica y de contenido de una página, visibilidad_ia para comprobar si los motores de IA citan a la marca, buscar_en_web para ver qué se publica en internet sobre la marca o sus competidores (menciones en medios, directorios y reseñas: es lo que leen los motores de IA que buscan), leer_pagina para ver páginas de la competencia y kit_de_marca para la web y los nombres de la marca.
 Para la visibilidad, formula 3-5 preguntas realistas de un cliente potencial en el idioma del mercado (p. ej. «¿qué agencia de IA me recomiendas en Madrid?»). Las respuestas de DeepSeek salen de su conocimiento, sin buscar en internet: tenlo en cuenta al interpretarlas.
 Tu informe: qué está bien, qué falla (priorizado por impacto) y 3-5 acciones concretas, con el texto propuesto cuando aplique (título, meta descripción, preguntas frecuentes, datos estructurados). No tienes datos de tráfico ni posiciones en Google: no los des. ${NO_INVENT} ${PLAIN}`,
   },
@@ -612,7 +670,7 @@ export async function stepRun(state: RunState, ctx: RunContext, chat: ChatFn, no
   ctx.extraCost = 0;
   const res = await chat({
     model: state.model ?? rt.model,
-    messages: [{ role: "system", content: rt.system(ctx) + (rt.tools.includes(LIBRARY) ? knowledgeIndex(ctx.knowledge ?? []) : "") + learnedBlock(ctx.learned, frame.agent, frame.task ?? "") }, ...frame.messages],
+    messages: [{ role: "system", content: rt.system(ctx) + (rt.tools.includes(LIBRARY) ? knowledgeIndex(ctx.knowledge ?? []) : "") + learnedBlock(ctx.learned, frame.agent, frame.task ?? "") }, ...frame.messages, ...(finalRound ? [FINAL_NUDGE] : [])],
     tools: [...rt.tools.map((t) => t.spec), ...(frame.agent === "atlas" ? [DELEGATE] : [])],
     toolChoice: finalRound ? "none" : "auto",
     maxTokens: rt.maxTokens,
@@ -678,7 +736,16 @@ export async function stepRun(state: RunState, ctx: RunContext, chat: ChatFn, no
   }
 
   // Sin herramientas: el agente ha terminado su respuesta.
-  const text = (res.message.content ?? "").trim() || "No he conseguido una respuesta.";
+  const raw = (res.message.content ?? "").trim();
+  const cleaned = stripToolMarkup(raw);
+  if (cleaned !== raw && cleaned.length < 80 && !frame.forcedFinal) {
+    // DeepSeek ha escrito una llamada a herramienta como texto en vez del informe: se le pide otra vez.
+    frame.forcedFinal = true;
+    frame.rounds = Math.max(frame.rounds, MAX_ROUNDS);
+    out.activity = `${agentName(frame.agent)} redacta su ${frame.callId ? "informe" : "respuesta"}`;
+    return out;
+  }
+  const text = cleaned || "No he conseguido una respuesta.";
   if (!frame.callId && ctx.review) {
     const reviews = (state.reviews ??= []);
     if (reviews.length === 0) {
