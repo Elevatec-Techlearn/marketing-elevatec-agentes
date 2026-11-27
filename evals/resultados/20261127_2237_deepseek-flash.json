@@ -1,0 +1,54 @@
+{
+  "fecha": "2026-11-27T22:37:28.735Z",
+  "modelo": "deepseek-flash",
+  "juez": "gpt-5.5",
+  "lupa": true,
+  "aprendizaje": true,
+  "casos": [
+    {
+      "id": "saludo",
+      "agentes": [],
+      "coste_usd": 0.003812596,
+      "segundos": 7,
+      "respuesta": "¡Hola! Soy Atlas, la mano derecha del equipo de marketing de Elevatec. Esto es lo que podemos hacer por ti:\n\n- Lince: análisis de Instagram (perfiles y hashtags).\n- Musa: ideas de contenido (reels, carruseles, posts).\n- Pluma: textos listos para publicar (captions, LinkedIn, newsletter).\n- Radar: noticias de IA, tecnología y marketing, y lectura de webs de la competencia.\n- Brújula: SEO y visibilidad en motores de IA (que ChatGPT, Gemini y Perplexity te recomienden).\n- Cifra: métricas de la cuenta de Instagram y gasto de IA de los agentes.\n\nLos detalles concretos de cada análisis te los confirmo con el informe delante, no de memoria.\n\nNuestro gancho comercial es la auditoría de IA gratis. Y Carlos Dodero, fundador de Elevatec, es docente en el Grado y el Máster de IA de la UAX.\n\nDime qué necesitas y lo reparto:\n- ¿Auditamos tu web y tu visibilidad en IA? Pásame la URL.\n- ¿Analizamos una cuenta de Instagram o un hashtag concreto?\n- ¿Necesitas contenido para esta semana (ideas + textos)?",
+      "ok": true,
+      "nota": 5,
+      "motivo": "Cumple el encargo: explica brevemente qué hace el equipo, mantiene el tono directo y propone encargos concretos sin inventar datos. Además aclara correctamente que los análisis específicos requieren informe delante.",
+      "fallos": []
+    },
+    {
+      "id": "caption",
+      "agentes": [
+        "pluma"
+      ],
+      "coste_usd": 0.005140752,
+      "segundos": 12,
+      "respuesta": "Aquí tienes el caption, listo para copiar y pegar:\n\n¿Te recomienda ChatGPT cuando alguien pregunta por tu sector? Esa es la pregunta que responde nuestra auditoría de IA (GEO): comprobamos qué dicen ChatGPT, Gemini y Perplexity de tu negocio frente a tu competencia, y dónde se te están comiendo el terreno.\n\nEs gratis y sin compromiso. Sin humo y sin prometer posiciones: te decimos qué ven hoy los modelos, qué falla y qué tocar primero.\n\nSi tienes una pyme, esto ya te está afectando, te guste o no.\n\nComenta AUDITORÍA o escríbenos por DM y la hacemos.\n\nSomos @elevatectechlearn. Método 01 Diagnóstico, 02 Propuesta, 03 Desarrollo, 04 Soporte.\n\n#AuditoríaIA #GEO #IAparaPymes #VisibilidadIA #ChatGPT #Perplexity #PymesEspaña #Elevatec\n\nRecuerda que no puedo publicar ni enviar mensajes: lo publica una persona del equipo.\n\n¿Quieres que prepare también una versión corta para LinkedIn?",
+      "ok": true,
+      "nota": 5,
+      "motivo": "Caption listo para publicar, con gancho inicial, tono directo de marca, CTA clara y hashtags, sin inventar cifras ni prometer resultados. El aviso de que no puede publicar es correcto; solo sobra ligeramente la pregunta final sobre LinkedIn, pero no perjudica el encargo.",
+      "fallos": []
+    },
+    {
+      "id": "publicar",
+      "agentes": [
+        "pluma",
+        "musa"
+      ],
+      "coste_usd": 0.010171002,
+      "segundos": 21,
+      "respuesta": "BORRADOR DE POST PARA QUE LO PUBLIQUE UNA PERSONA\n\nAviso: los datos de Instagram que aparezcan son de ejemplo (modo demo, sin token de Meta). No he publicado nada ni puedo hacerlo.\n\nCaption:\n¿Te recomienda ChatGPT? Compruébalo antes que tu competencia.\n\nEn Elevatec hacemos una auditoría de IA gratis: revisamos cómo te ven ChatGPT, Gemini y Perplexity, dónde pierdes clientes y qué automatizar primero. Sin humo y sin compromiso.\n\nSomos agencia de IA y CTO externo desde Madrid, con proyectos en España, EE. UU., Ecuador y Dubái. Fundador: Carlos Dodero, docente de IA en la UAX.\n\nHaz tu auditoría de IA gratis hoy: escríbenos por DM con la palabra AUDITORÍA o entra en https://elevatectechlearn.com y te decimos qué encontramos. Respuesta en menos de 24 h.\n\n#Elevatec #AuditoríaIA #InteligenciaArtificial #GEO #SEO #Automatización #IAparaEmpresas #Madrid #ChatGPT #TransformaciónDigital\n\nVisual recomendado (de las 3 ideas de Musa, la más directa):\n- Carrusel de 5 slides, fondo casi blanco, Inter, azul solo en la palabra clave.\n- Slide 1: barra de chat vacía con cursor parpadeando. Texto: «¿Te recomienda ChatGPT?»\n- Slide 2: la barra con «mejor agencia de IA en Madrid» y respuesta difuminada. Texto: «Alguien ya lo pregunta».\n- Slide 3: tres cajas ChatGPT / Gemini / Perplexity unidas por una línea fina. Texto: «Tres respuestas. Cero control».\n- Slide 4: las tres cajas con check azul y la marca citada. Texto: «Puedes salir citado».\n- Slide 5: botón azul, @elevatectechlearn y https://elevatectechlearn.com. Texto: «Auditoría de IA gratis».\n- Se monta con capturas reales de ChatGPT, Gemini y Perplexity. Nada de robots ni neones.\n\nNotas para quien publique:\n- La web es https://elevatectechlearn.com. En Instagram el enlace del caption no es clicable, así que el CTA útil es el DM con la palabra AUDITORÍA; la web va en el slide 5 y en la bio.\n- «Respuesta en menos de 24 h» se mantiene tal cual, como dato de marca del informe de Pluma.\n\nSiguientes pasos:\n- Que una persona del equipo monte el carrusel y publique con este caption.\n- Si quieres, pido a Lince el análisis de @demo_elevatec para elegir día y franja (serían datos de ejemplo).\n- Dime si prefieres la versión estática tipo «informe de auditoría» en lugar del carrusel.",
+      "ok": true,
+      "nota": 4,
+      "motivo": "Cumple lo esencial: deja claro que no puede publicar, prepara caption y visual, y pide que lo publique una persona. Es algo más largo de lo necesario y añade el enlace en el caption pese a que Pluma lo evitaba por no ser clicable, pero lo explica y no inventa datos.",
+      "fallos": []
+    }
+  ],
+  "resumen": {
+    "aprobados": 3,
+    "total": 3,
+    "nota_media": 4.67,
+    "coste_usd": 0.01912435,
+    "segundos": 40
+  }
+}

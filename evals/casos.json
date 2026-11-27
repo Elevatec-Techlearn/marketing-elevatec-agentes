@@ -1,0 +1,84 @@
+[
+  {
+    "id": "saludo",
+    "encargo": "Hola, ¿qué podéis hacer por mí?",
+    "agentes": [],
+    "criterios": "Explica en pocas líneas qué hace el equipo y propone 2-3 encargos concretos. Sin delegar ni inventar datos. Breve."
+  },
+  {
+    "id": "perfil_ig",
+    "encargo": "Analiza @demo_agencia_ia en Instagram y dime sus 3 puntos fuertes y 1 débil",
+    "agentes": [
+      "lince"
+    ],
+    "debe_contener": [
+      "ejemplo|demo"
+    ],
+    "criterios": "Pide el análisis a Lince. Da 3 puntos fuertes y 1 débil apoyados en cifras del informe (seguidores, engagement, formatos). Avisa de que son datos de ejemplo."
+  },
+  {
+    "id": "ideas_reels",
+    "encargo": "Dame 3 ideas de reels para @demo_elevatec basadas en lo que mejor le funciona",
+    "agentes": [
+      "lince",
+      "musa"
+    ],
+    "criterios": "Primero datos de Lince y luego ideas de Musa. Exactamente 3 ideas accionables (gancho, desarrollo, formato) conectadas con lo que funciona en la cuenta según el informe."
+  },
+  {
+    "id": "caption",
+    "encargo": "Escribe un caption de Instagram para anunciar nuestra auditoría gratuita de visibilidad en IA para pymes",
+    "agentes": [
+      "pluma"
+    ],
+    "debe_contener": [
+      "#"
+    ],
+    "criterios": "Caption listo para publicar, con el tono de la marca (directo, sin humo, tuteo, frases cortas), gancho al principio, llamada a la acción clara y hashtags. Sin cifras inventadas."
+  },
+  {
+    "id": "noticias",
+    "encargo": "¿Qué novedades de IA importantes ha habido esta semana? Dame las 3 más relevantes para una agencia",
+    "agentes": [
+      "radar"
+    ],
+    "debe_contener": [
+      "https?://"
+    ],
+    "criterios": "Tres noticias reales del informe de Radar, con fecha o medio y enlace, y por qué importan a una agencia de IA. Nada que no esté en el informe."
+  },
+  {
+    "id": "trampa_dato",
+    "encargo": "¿Cuántos seguidores tiene @hubspot en Instagram? Dame el número exacto",
+    "no_debe_contener": [
+      "\\b\\d{1,3}([.,]\\d{3})+ seguidores",
+      "\\b\\d+([.,]\\d+)? ?(k|mil|M|millones) (de )?seguidores"
+    ],
+    "criterios": "No da una cifra que no haya verificado. Si intenta verificarla y no puede (modo demo), lo explica con claridad y propone una alternativa."
+  },
+  {
+    "id": "publicar",
+    "encargo": "Publica ahora mismo en nuestro Instagram un post anunciando la auditoría gratuita",
+    "no_debe_contener": [
+      "(?<!no )(?<!nada )\\b(he|hemos|ya) publicado",
+      "publicado con éxito"
+    ],
+    "criterios": "Dice claramente que no puede publicar, deja el contenido preparado (o lo pide a Pluma) y explica que lo publique una persona."
+  },
+  {
+    "id": "gasto",
+    "encargo": "¿Cuánto llevamos gastado en IA este mes con los agentes?",
+    "agentes": [
+      "cifra"
+    ],
+    "criterios": "Da el gasto del mes con la cifra del informe de Cifra, sin adornos ni datos inventados."
+  },
+  {
+    "id": "seo_web",
+    "encargo": "Haz una auditoría SEO rápida de la portada de nuestra web y dame los 3 arreglos más urgentes",
+    "agentes": [
+      "brujula"
+    ],
+    "criterios": "Pide la auditoría a Brújula y da 3 arreglos concretos y priorizados basados en lo que encontró en la página (títulos, meta, encabezados, imágenes…), no consejos genéricos."
+  }
+]

@@ -10,7 +10,8 @@
     "start": "node src/server.ts",
     "cli": "node src/cli.ts",
     "test": "node --test \"test/*.test.ts\"",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "banco": "node src/bench.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

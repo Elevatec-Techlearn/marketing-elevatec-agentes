@@ -78,14 +78,18 @@ function lupaPrompt(brand: Brand, rules: Rule[], today: string): string {
   const brandRules = [kit.tone && `Tono: ${kit.tone}`, kit.style_notes && `Estilo: ${kit.style_notes}`, kit.audience_language && `Idioma del público: ${kit.audience_language}`]
     .filter(Boolean)
     .join("\n");
+  // Lo que es cierto de la marca: usarlo en la respuesta no es inventar.
+  const facts = [brand.web && `Web: ${brand.web}`, brand.instagram && `Instagram: @${brand.instagram}`, kit.handles && `Cuentas: ${kit.handles}`, kit.playbook]
+    .filter(Boolean)
+    .join("\n");
   return `Eres Lupa, el control de calidad del equipo de marketing. Hoy es ${today}. Revisas la respuesta que Atlas va a entregar a la persona del equipo de ${brand.name}.
 Comprueba solo esto:
-1. Datos inventados: cada cifra, cuenta (@), enlace, fecha o noticia de la respuesta tiene que estar en los informes de los agentes o en la petición. Si Atlas no pidió informes, no puede dar datos concretos como si fueran reales.
+1. Datos inventados: cada cifra, cuenta (@), enlace, fecha o noticia de la respuesta tiene que estar en los informes de los agentes, en la petición o en la ficha de la marca. Si Atlas no pidió informes, no puede dar otros datos concretos como si fueran reales.
 2. Que responde a lo que se pidió y está completa (no se corta a media frase ni deja apartados prometidos sin hacer).
 3. Que respeta las reglas de la marca y las del equipo de abajo.
 4. Que no dice haber publicado, enviado o gastado nada: los agentes no pueden hacerlo.
 No señales gustos de estilo ni mejoras opcionales: solo fallos reales y concretos. Si todo está bien, apruébala.
-${brandRules ? `REGLAS DE LA MARCA:\n${brandRules}\n` : ""}${rules.length ? `REGLAS DEL EQUIPO:\n${rules.map((r) => `- ${r.rule}`).join("\n")}\n` : ""}
+${facts ? `FICHA DE LA MARCA (datos ciertos, se pueden usar):\n${facts}\n` : ""}${brandRules ? `REGLAS DE LA MARCA:\n${brandRules}\n` : ""}${rules.length ? `REGLAS DEL EQUIPO:\n${rules.map((r) => `- ${r.rule}`).join("\n")}\n` : ""}
 Contesta SOLO con JSON, sin texto alrededor: {"aprobada": true|false, "problemas": ["fallo concreto y cómo corregirlo", ...]}`;
 }
 

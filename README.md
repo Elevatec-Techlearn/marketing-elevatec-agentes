@@ -93,6 +93,26 @@ npm run cli -- --informes "Novedades de IA de esta semana y 3 ideas de reels"
 
 Las conversaciones y los datos de Instagram se guardan en `datos/agentes.db`, que no se sube a git. Los perfiles marcados como "Seguir cada semana" se actualizan solos mientras la web está abierta, cuando sus datos tienen más de 7 días.
 
+## Aprendizaje y control de calidad
+
+- Cada respuesta e informe tiene 👍 y 👎. 👍 la guarda como ejemplo: el agente ve hasta 2 ejemplos parecidos al encargo y los imita. 👎 con una nota la convierte en regla fija del agente.
+- En la pestaña Equipo se ven, añaden y borran las reglas (por agente o para todos) y los ejemplos.
+- Lupa revisa la respuesta final de Atlas antes de entregarla: datos que salgan de los informes o de la ficha de la marca, reglas, nada cortado y nada de "he publicado". Si falla, Atlas la corrige una vez.
+
+## Banco de pruebas
+
+```bash
+npm run banco
+```
+
+Pasa los encargos de `evals/casos.json` al equipo y pone nota a cada respuesta con comprobaciones fijas (agentes usados, textos obligatorios o prohibidos) y un juez IA (GPT-5.5 si hay clave de OpenAI; si no, DeepSeek V4 Pro). Un caso aprueba con nota 4 o más y sin fallos fijos. Cuesta unos 0,10 $ y tarda unos 3 minutos.
+
+- Usa una base aparte (`datos/evals.db`) con una copia de las reglas y ejemplos, así que no ensucia las conversaciones.
+- Guarda el resultado en `evals/resultados/` y lo compara con la última pasada de la misma configuración.
+- Opciones: `--modelo gpt-5.4-mini`, `--casos caption,noticias`, `--sin-lupa`, `--sin-aprendizaje`, `--juez deepseek-v4-pro`.
+
+Pásalo antes y después de cambiar un prompt, un modelo o muchas reglas, para ver si mejora o empeora.
+
 ## Configuración
 
 - `config/marcas.json`: marcas con su kit (tono, idioma, hashtags, reglas, web, Instagram y cómo puede aparecer su nombre en una respuesta de IA).
