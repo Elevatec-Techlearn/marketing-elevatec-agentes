@@ -64,6 +64,14 @@
   form.send textarea { flex: 1; resize: none; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; min-height: 46px; }
   .btn { border: 0; background: var(--blue); color: #fff; border-radius: 8px; padding: 8px 14px; cursor: pointer; font-weight: 600; }
   .btn:disabled { opacity: 0.5; cursor: default; }
+  form.send .side { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+  form.send .row { display: flex; gap: 6px; }
+  form.send select { font-size: 12px; padding: 5px 6px; max-width: 190px; }
+  .mic { width: 42px; border: 1px solid var(--border); background: var(--card); border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--slate); }
+  .mic:hover { background: var(--tint); }
+  .mic.on { background: #FDECEC; border-color: #F5C2C2; color: var(--red); animation: pulse 1.2s ease-in-out infinite; }
+  .mic:disabled { opacity: 0.4; cursor: default; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(198, 40, 40, 0.12); } }
   .btn.light { background: var(--card); color: var(--ink); border: 1px solid var(--border); font-weight: 500; }
   .add { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
   .note { font-size: 12px; color: var(--grey); margin: 0 0 14px; }
@@ -107,7 +115,15 @@
       <div class="msgs" id="msgs"></div>
       <form class="send" id="sendForm">
         <textarea id="draft" rows="2" placeholder="Escribe tu encargo para Atlas… (Enter envía, Mayús+Enter salto de línea)"></textarea>
-        <button class="btn" id="sendBtn" type="submit">Enviar</button>
+        <div class="side">
+          <select id="model" title="Modelo de IA que usan los agentes en este encargo"></select>
+          <div class="row">
+            <button class="mic" id="micBtn" type="button" title="Dictar el encargo">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4M8 21h8"/></svg>
+            </button>
+            <button class="btn" id="sendBtn" type="submit" style="flex:1">Enviar</button>
+          </div>
+        </div>
       </form>
     </div>
   </section>
@@ -190,6 +206,11 @@ async function loadEstado() {
   note.textContent = e.instagram_demo
     ? "Modo demo: aún no hay token de Meta, así que Lince y Cifra trabajan con cuentas de ejemplo inventadas (" + e.cuentas_demo.map((u) => "@" + u).join(", ") + "). Sirven para probar, no para sacar conclusiones. Con el token, pasan solos a datos reales y estas se borran."
     : "";
+  const msel = $("#model");
+  const saved = (() => { try { return localStorage.getItem("modelo"); } catch { return null; } })();
+  msel.replaceChildren(...e.modelos.map((m) => h("option", { value: m.id, title: m.note }, m.label)));
+  if (saved && e.modelos.some((m) => m.id === saved)) msel.value = saved;
+  msel.disabled = !e.modelos.length;
   const sel = $("#brand");
   sel.replaceChildren(...e.marcas.map((b) => h("option", { value: b.slug }, b.name)));
   if (!state.brand) state.brand = (e.marcas.find((b) => b.interna) || e.marcas[0] || {}).slug || "";
@@ -310,7 +331,7 @@ async function send() {
   if (!text || state.polling) return;
   $("#draft").value = "";
   try {
-    const r = await api("/api/turn", { method: "POST", body: JSON.stringify({ threadId: state.threadId, brand: state.brand, text }) });
+    const r = await api("/api/turn", { method: "POST", body: JSON.stringify({ threadId: state.threadId, brand: state.brand, text, model: $("#model").value || null }) });
     state.threadId = r.threadId;
     follow(r.threadId, r.runId);
   } catch (e) {
@@ -389,7 +410,42 @@ $("#newThread").addEventListener("click", () => {
   loadThreads();
 });
 $("#brand").addEventListener("change", (e) => { state.brand = e.target.value; if (!state.threadId) renderMessages([], null); });
-$("#sendForm").addEventListener("submit", (e) => { e.preventDefault(); send(); });
+$("#sendForm").addEventListener("submit", (e) => { e.preventDefault(); stopMic(); send(); });
+$("#model").addEventListener("change", (e) => { try { localStorage.setItem("modelo", e.target.value); } catch {} });
+
+// Dictado por voz con el reconocimiento del navegador (Chrome y Edge), en español de España.
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null;
+function stopMic() { if (rec) rec.stop(); }
+if (!Recognition) {
+  $("#micBtn").disabled = true;
+  $("#micBtn").title = "Este navegador no permite dictar: usa Chrome o Edge";
+}
+$("#micBtn").addEventListener("click", () => {
+  if (rec) return stopMic();
+  rec = new Recognition();
+  rec.lang = "es-ES";
+  rec.continuous = true;
+  rec.interimResults = true;
+  const base = $("#draft").value.trim();
+  let finalText = "";
+  rec.onresult = (ev) => {
+    let interim = "";
+    for (let i = ev.resultIndex; i < ev.results.length; i++) {
+      const t = ev.results[i][0].transcript;
+      if (ev.results[i].isFinal) finalText += t; else interim += t;
+    }
+    $("#draft").value = [base, (finalText + interim).trim()].filter(Boolean).join(" ");
+  };
+  rec.onerror = (ev) => {
+    if (ev.error === "not-allowed") toast("Permite el micrófono en el navegador para dictar", true);
+    else if (ev.error !== "no-speech" && ev.error !== "aborted") toast("Error del micrófono: " + ev.error, true);
+  };
+  rec.onend = () => { rec = null; $("#micBtn").classList.remove("on"); $("#micBtn").title = "Dictar el encargo"; $("#draft").focus(); };
+  rec.start();
+  $("#micBtn").classList.add("on");
+  $("#micBtn").title = "Escuchando… pulsa para parar";
+});
 $("#draft").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
 $("#addProfile").addEventListener("submit", async (e) => {
   e.preventDefault();

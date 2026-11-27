@@ -1,6 +1,6 @@
 import { agentCard, SPECIALISTS, type AgentSlug, type Specialist } from "./agents.ts";
 import type { Brand } from "./config.ts";
-import { DEFAULT_MODEL, deepseekCost, type ChatFn, type DsMessage, type DsTool, type DsUsage } from "./deepseek.ts";
+import { DEFAULT_MODEL, type ChatFn, type DsMessage, type DsTool, type DsUsage } from "./deepseek.ts";
 import { availableEngines, askChatgpt, askDeepseek, checkMention } from "./geo.ts";
 import { normalizeHashtag, normalizeUsername, type ProfileStats } from "./instagram-analysis.ts";
 import {
@@ -13,6 +13,7 @@ import {
   type ProfileReport,
 } from "./instagram.ts";
 import { DEMO_OWN_ACCOUNT, DEMO_USERNAMES, isDemoMode } from "./instagram-demo.ts";
+import { modelCost } from "./models.ts";
 import { fetchNews, type Source } from "./radar.ts";
 import type { Store } from "./store.ts";
 import { auditSite, fetchHtml, pageText } from "./web.ts";
@@ -49,7 +50,8 @@ export type Frame = {
   toolsUsed: string[];
 };
 
-export type RunState = { stack: Frame[]; errors?: number };
+/** `model`: el modelo que eligió el usuario para este encargo (todos los agentes lo usan). */
+export type RunState = { stack: Frame[]; errors?: number; model?: string };
 
 export type Handoff = { agent: AgentSlug; task: string; content: string; tools: string[] };
 
@@ -550,8 +552,9 @@ function newFrame(job: { callId: string; agent: Specialist; task: string }): Fra
 }
 
 /** Estado inicial: Atlas con el historial de la conversación (el último mensaje es el encargo). */
-export function initialState(history: { role: "user" | "assistant"; content: string }[]): RunState {
+export function initialState(history: { role: "user" | "assistant"; content: string }[], model?: string): RunState {
   return {
+    model,
     stack: [
       {
         agent: "atlas",
@@ -572,7 +575,7 @@ export async function stepRun(state: RunState, ctx: RunContext, chat: ChatFn, no
   const finalRound = frame.rounds >= MAX_ROUNDS;
   ctx.extraCost = 0;
   const res = await chat({
-    model: rt.model,
+    model: state.model ?? rt.model,
     messages: [{ role: "system", content: rt.system(ctx) }, ...frame.messages],
     tools: [...rt.tools.map((t) => t.spec), ...(frame.agent === "atlas" ? [DELEGATE] : [])],
     toolChoice: finalRound ? "none" : "auto",
@@ -586,7 +589,7 @@ export async function stepRun(state: RunState, ctx: RunContext, chat: ChatFn, no
     activity: "",
     usage: res.usage,
     model: res.model,
-    cost: deepseekCost(res.model, res.usage, now),
+    cost: modelCost(res.model, res.usage, now),
   };
 
   const calls = finalRound ? [] : (res.message.tool_calls ?? []);

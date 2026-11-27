@@ -12,6 +12,7 @@ import { SqliteStore } from "./store.ts";
  *   npm run cli -- --marca elevatec --informes "Novedades de IA de esta semana"
  *   npm run cli -- --seguir "Ahora los captions"        (continúa la última conversación)
  *   npm run cli -- --hilo 58addac6 "Ahora los captions" (continúa esa conversación)
+ *   npm run cli -- --modelo gpt-5.4-mini "…"            (otro modelo: ver src/models.ts)
  * Se guarda en la misma base que la web local, así que luego se ve allí.
  */
 
@@ -23,6 +24,7 @@ const { values, positionals } = parseArgs({
     informes: { type: "boolean", default: false },
     seguir: { type: "boolean", default: false },
     hilo: { type: "string" },
+    modelo: { type: "string" },
   },
 });
 const text = positionals.join(" ").trim();
@@ -43,7 +45,7 @@ if (values.hilo || values.seguir) {
   threadId = t.id;
   console.log(`Sigo la conversación «${t.title}»`);
 }
-const { runId } = await startTurn(store, { threadId, brand: values.marca, text });
+const { runId } = await startTurn(store, { threadId, brand: values.marca, text, model: values.modelo });
 let last = "";
 const final = await runToEnd(store, runId, {
   onStep: (r) => {

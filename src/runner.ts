@@ -1,5 +1,6 @@
 import { brandBySlug, loadSources } from "./config.ts";
-import { deepseekChat, type ChatFn } from "./deepseek.ts";
+import type { ChatFn } from "./deepseek.ts";
+import { availableModels, modelChat } from "./models.ts";
 import { initialState, MAX_STEPS, stepRun, type Handoff, type RunContext, type RunState } from "./engine.ts";
 import type { RunStatus, Store } from "./store.ts";
 
@@ -14,12 +15,14 @@ const isTransient = (msg: string) => /no responde|Límite|timeout|aborted|fetch 
 
 export async function startTurn(
   store: Store,
-  input: { threadId?: string | null; brand?: string | null; text: string },
+  input: { threadId?: string | null; brand?: string | null; text: string; model?: string | null },
 ): Promise<{ threadId: string; runId: string }> {
   const text = input.text.trim();
   if (!text) throw new Error("El encargo está vacío");
   if (text.length > 6000) throw new Error("El encargo es demasiado largo (máximo 6.000 caracteres)");
 
+  if (input.model && !availableModels().some((m) => m.id === input.model))
+    throw new Error(`El modelo ${input.model} no está disponible (falta su clave)`);
   let threadId = input.threadId ?? null;
   if (threadId) {
     if (!(await store.getThread(threadId))) throw new Error("Conversación no encontrada");
@@ -28,7 +31,7 @@ export async function startTurn(
     threadId = (await store.createThread({ title: text.slice(0, 80), brand: brandBySlug(input.brand).slug })).id;
   }
   await store.addMessages([{ thread_id: threadId, role: "user", agent: "atlas", content: text }]);
-  const run = await store.createRun(threadId, initialState(await store.history(threadId, HISTORY)), "Atlas lee tu encargo");
+  const run = await store.createRun(threadId, initialState(await store.history(threadId, HISTORY), input.model ?? undefined), "Atlas lee tu encargo");
   await store.touchThread(threadId);
   return { threadId, runId: run.id };
 }
@@ -42,7 +45,7 @@ export type StepReport = {
 };
 
 /** Avanza la ejecución una llamada al modelo y guarda lo que haya salido. */
-export async function stepOnce(store: Store, runId: string, chat: ChatFn = deepseekChat): Promise<StepReport> {
+export async function stepOnce(store: Store, runId: string, chat: ChatFn = modelChat): Promise<StepReport> {
   const run = await store.getRun(runId);
   if (!run) throw new Error("Ejecución no encontrada");
   if (run.status !== "running") return { status: run.status, activity: null, error: run.error ?? undefined, handoffs: [] };

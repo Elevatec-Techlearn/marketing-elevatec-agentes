@@ -5,6 +5,7 @@ import { AGENT_ROSTER } from "./agents.ts";
 import { loadBrands, ROOT } from "./config.ts";
 import { loadUserEnv } from "./env.ts";
 import { availableEngines } from "./geo.ts";
+import { availableModels } from "./models.ts";
 import { normalizeUsername } from "./instagram-analysis.ts";
 import { DEMO_USERNAMES, isDemoMode } from "./instagram-demo.ts";
 import { purgeDemoData, refreshProfile } from "./instagram.ts";
@@ -101,6 +102,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
       instagram_demo: isDemoMode(),
       cuentas_demo: isDemoMode() ? DEMO_USERNAMES : [],
       motores_geo: availableEngines(),
+      modelos: availableModels(),
       agentes: AGENT_ROSTER,
       marcas: loadBrands().map((b) => ({ slug: b.slug, name: b.name, interna: b.interna })),
       gasto_mes: await store.spend(month.toISOString()),
@@ -119,7 +121,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   }
   if (method === "POST" && path === "/api/turn") {
     const b = await body(req);
-    const r = await startTurn(store, { threadId: (b.threadId as string) || null, brand: (b.brand as string) || null, text: String(b.text ?? "") });
+    const r = await startTurn(store, { threadId: (b.threadId as string) || null, brand: (b.brand as string) || null, text: String(b.text ?? ""), model: (b.model as string) || null });
     launch(r.runId);
     return send(res, 200, r);
   }
