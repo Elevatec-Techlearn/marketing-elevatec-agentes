@@ -1,0 +1,71 @@
+/* Plantilla de carruseles 1080×1350 (la de los carruseles de Elevatec en ELEVATEC Contenido/Carruseles).
+   src/pieces.ts genera una <section class="slide on"> por archivo y la pasa a PNG con Chrome. */
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=block");
+
+:root {
+  --ink: #0a0a0c;
+  --blue: #0a5bd6;
+  --bright: #1e90ff;
+  --grey: #6b6b76;
+  --slate: #5b6677;
+  --paper: #f6f7f9;
+  --tint: #e8f2ff;
+  --line: #dcdce1;
+  --faint: #c9ccd3;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1080px; height: 1350px; overflow: hidden; background: #fff; }
+body { font-family: Inter, "Segoe UI", Arial, sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
+
+.slide { position: absolute; inset: 0; display: none; flex-direction: column; padding: 84px 96px 76px; background: #fff; overflow: hidden; }
+.slide.on { display: flex; }
+.slide.paper { background: var(--paper); }
+
+/* Cabecera y pie */
+.top { display: flex; justify-content: space-between; align-items: center; position: relative; z-index: 2; }
+.brand { font-weight: 800; font-size: 38px; letter-spacing: -0.03em; }
+.brand b { color: var(--blue); font-weight: 800; }
+.count { font-size: 24px; font-weight: 600; color: var(--grey); letter-spacing: 0.04em; }
+.foot { display: flex; justify-content: space-between; align-items: center; border-top: 2px solid var(--line); padding-top: 26px; font-size: 24px; font-weight: 500; color: var(--grey); position: relative; z-index: 2; }
+.foot .swipe { color: var(--blue); font-weight: 700; }
+.body { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 40px; position: relative; z-index: 2; }
+
+/* Texto */
+.kicker { font-size: 26px; font-weight: 700; color: var(--blue); letter-spacing: 0.08em; text-transform: uppercase; }
+h1 { font-size: 104px; line-height: 1.02; font-weight: 800; letter-spacing: -0.045em; }
+h2 { font-size: 78px; line-height: 1.06; font-weight: 800; letter-spacing: -0.04em; }
+h3 { font-size: 40px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em; }
+.lead { font-size: 38px; line-height: 1.35; font-weight: 500; color: var(--slate); letter-spacing: -0.01em; }
+.hl { color: var(--bright); }
+.src { font-size: 22px; color: var(--grey); line-height: 1.4; }
+.mega { font-size: 300px; line-height: 0.9; font-weight: 800; letter-spacing: -0.06em; color: var(--bright); }
+
+/* Orbitales decorativos */
+.orbit { position: absolute; pointer-events: none; z-index: 1; }
+
+/* Tarjetas y listas */
+.cards { display: flex; flex-direction: column; gap: 22px; }
+.card { border: 2px solid var(--line); border-radius: 24px; padding: 30px 34px; background: #fff; display: grid; grid-template-columns: 64px 1fr; column-gap: 30px; align-items: center; }
+.card svg { width: 64px; height: 64px; grid-row: span 2; }
+.card p { font-size: 28px; line-height: 1.35; color: var(--slate); margin-top: 4px; }
+.steps { display: flex; flex-direction: column; gap: 34px; }
+.step { display: grid; grid-template-columns: 150px 1fr; align-items: start; }
+.step .n { font-size: 92px; font-weight: 800; color: var(--faint); letter-spacing: -0.05em; line-height: 0.9; }
+.step p { font-size: 28px; line-height: 1.35; color: var(--slate); margin-top: 8px; }
+
+/* Barras */
+.bar { display: flex; height: 120px; border-radius: 18px; overflow: hidden; }
+.bar > div { display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; font-size: 40px; letter-spacing: -0.02em; }
+.legend { display: flex; flex-direction: column; gap: 22px; }
+.legend div { display: grid; grid-template-columns: 30px 170px 1fr; align-items: center; gap: 18px; font-size: 32px; font-weight: 500; color: var(--slate); }
+.legend i { width: 30px; height: 30px; border-radius: 8px; display: block; }
+.legend b { font-size: 52px; font-weight: 800; color: var(--ink); letter-spacing: -0.03em; }
+
+/* CTA */
+.slide.cta { background: var(--blue); color: #fff; }
+.slide.cta .brand, .slide.cta h1, .slide.cta h2 { color: #fff; }
+.slide.cta .brand b { color: var(--bright); }
+.slide.cta .count, .slide.cta .foot { color: rgba(255, 255, 255, 0.75); }
+.slide.cta .foot { border-color: rgba(255, 255, 255, 0.3); }
+.slide.cta .lead { color: rgba(255, 255, 255, 0.85); }
+.pill { align-self: flex-start; border: 3px solid #fff; border-radius: 999px; padding: 18px 40px; font-size: 34px; font-weight: 700; }

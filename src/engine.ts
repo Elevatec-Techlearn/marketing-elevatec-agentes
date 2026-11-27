@@ -16,6 +16,7 @@ import { DEMO_OWN_ACCOUNT, DEMO_USERNAMES, isDemoMode } from "./instagram-demo.t
 import { knowledgeIndex, searchKnowledge, type KnowledgeDoc } from "./knowledge.ts";
 import { learnedBlock, reviewReply, rulesFor, type Learned, type Review } from "./learning.ts";
 import { modelCost } from "./models.ts";
+import { createCarousel, type CarouselSpec } from "./pieces.ts";
 import { WEB_REQUEST_COST, webFetch, webSearch } from "./websearch.ts";
 import { fetchNews, type Source } from "./radar.ts";
 import type { Store } from "./store.ts";
@@ -68,6 +69,8 @@ export type RunState = {
   model?: string;
   /** Problemas que encontró Lupa en cada revisión (una devolución como mucho). */
   reviews?: string[][];
+  /** Fragmentos de la biblioteca que han leído los agentes en este encargo (Lupa los usa como fuente). */
+  library?: { documento: string; fuente: string | null; texto: string }[];
 };
 
 /** Lo que se guarda en el mensaje final sobre la revisión de Lupa. */
@@ -338,6 +341,57 @@ const LIBRARY: ToolDef = {
   },
 };
 
+const POINT = { type: "object", properties: { titulo: { type: "string" }, texto: { type: "string" } }, required: ["titulo"] };
+const CAROUSEL: ToolDef = {
+  spec: fn(
+    "crear_carrusel",
+    "Diseña el carrusel con la plantilla de la marca y lo guarda en PNG 1080x1350, listo para publicar, con su caption. Tú solo das los textos de cada slide; el diseño lo pone la plantilla. Entre *asteriscos* va la palabra que se resalta en azul (una por slide como mucho).",
+    {
+      titulo: { type: "string", description: "Título interno del carrusel" },
+      caption: { type: "string", description: "Caption de Instagram listo para publicar, con hashtags al final" },
+      slides: {
+        type: "array",
+        description:
+          "3-10 slides. La primera, portada; la última, normalmente cta. Tipos: portada (antetitulo, titulo, subtitulo), dato (antetitulo, cifra corta como «85 %», «490 €» o «2.000-5.000 €» (máximo 18 caracteres; el «al mes» va en el texto), texto, fuente), lista (antetitulo, titulo, puntos: 2-4 {titulo, texto}), pasos (antetitulo, titulo, pasos: 2-4 {titulo, texto}), frase (antetitulo, titulo, texto, fuente), cta (titulo, texto, boton). Titulares de hasta 90 caracteres; textos de hasta 260.",
+        items: {
+          type: "object",
+          properties: {
+            tipo: { type: "string", enum: ["portada", "dato", "lista", "pasos", "frase", "cta"] },
+            antetitulo: { type: "string" },
+            titulo: { type: "string" },
+            subtitulo: { type: "string" },
+            cifra: { type: "string" },
+            texto: { type: "string" },
+            fuente: { type: "string" },
+            boton: { type: "string" },
+            puntos: { type: "array", items: POINT },
+            pasos: { type: "array", items: POINT },
+          },
+          required: ["tipo"],
+        },
+      },
+    },
+    ["titulo", "caption", "slides"],
+  ),
+  activity: (a) => `Musa diseña el carrusel «${String(a.titulo ?? "").slice(0, 50)}»`,
+  run: async (ctx, a) => {
+    try {
+      const info = await createCarousel(a as unknown as CarouselSpec, ctx.brand);
+      const port = Number(process.env.PORT) || 4321;
+      return {
+        creado: true,
+        slides: info.slides,
+        ...(info.avisos ? { avisos: info.avisos } : {}),
+        carpeta: `piezas/${info.marca}/${info.id}`,
+        enlace_para_verla: `http://localhost:${port}/#pieza/${info.marca}/${info.id}`,
+        nota: "El enlace abre la pieza en la web local de los agentes (pestaña Piezas), donde se descargan los PNG y se copia el caption.",
+      };
+    } catch (e) {
+      return { error: `No se pudo crear el carrusel: ${e instanceof Error ? e.message : e}. Corrígelo y vuelve a llamar a crear_carrusel.` };
+    }
+  },
+};
+
 const IG_DATA: ToolDef = {
   spec: fn(
     "datos_instagram",
@@ -546,7 +600,7 @@ const PLAIN = "Escribe en texto plano: sin markdown, sin asteriscos ni almohadil
 function igDemoNote(): string {
   if (!isDemoMode()) return "";
   return `
-MODO DEMO DE INSTAGRAM: todavía no hay token de Meta. Solo existen las cuentas de ejemplo ${DEMO_USERNAMES.map((u) => "@" + u).join(", ")} (@${DEMO_OWN_ACCOUNT} hace de la propia marca), con datos inventados y sin enlaces. Si usas datos de Instagram, empieza avisando de que son de ejemplo y no saques conclusiones reales de ellos.`;
+MODO DEMO DE INSTAGRAM: todavía no hay token de Meta. Solo existen las cuentas de ejemplo ${DEMO_USERNAMES.map((u) => "@" + u).join(", ")} (@${DEMO_OWN_ACCOUNT} hace de la propia marca en los análisis), con datos inventados y sin enlaces. Si usas datos de Instagram, empieza avisando de que son de ejemplo y no saques conclusiones reales de ellos. Las cuentas demo_ solo sirven para analizar: en textos y piezas para publicar, la cuenta de la marca es siempre la real del kit de marca.`;
 }
 const NO_INVENT = "Nunca inventes datos, cifras, cuentas, noticias ni fechas. Si una herramienta falla, dilo en el informe.";
 
@@ -561,7 +615,7 @@ const RUNTIME: Record<AgentSlug, Runtime> = {
     system: (ctx) => `Eres Atlas, la mano derecha del equipo de marketing. Hoy es ${ctx.today}. ${brandLine(ctx)}
 Tu equipo:
 - Lince: Instagram con la API oficial de Meta. Analiza perfiles business/creator (seguidores, engagement, frecuencia, formatos, mejores publicaciones, hashtags, días y franjas) y el top de un hashtag. No puede buscar cuentas por temática: propone candidatos y solo informa de los que verifica.
-- Musa: ideas de contenido (reels, carruseles, posts) basadas en datos.
+- Musa: ideas de contenido (reels, carruseles, posts) basadas en datos. También crea carruseles terminados en PNG con la plantilla de la marca, con su caption, y guiones de reel.
 - Pluma: textos listos para publicar (captions, LinkedIn, newsletter).
 - Radar: noticias de IA, tecnología y marketing de los medios que sigue, y lectura de webs de la competencia.
 - Brújula: SEO y GEO. Audita páginas web y comprueba si los motores de IA recomiendan a la marca.
@@ -572,6 +626,7 @@ Cómo trabajas:
 3. Lo sencillo o de organización lo respondes tú, sin delegar.
 4. Responde en español, tuteando, breve y concreto: cifras reales, enlaces cuando los haya y, al final, 1-3 siguientes pasos. Si un agente no consigue los datos, dilo.
 5. No puedes publicar, enviar mensajes ni gastar dinero. Si te lo piden, deja el contenido preparado y di que lo publique una persona.
+6. Si una pieza que ha creado Musa tiene fallos (un dato, una fuente, el caption), pídele que la rehaga corregida antes de responder; no entregues una lista de correcciones pendientes. El enlace http://localhost:…/#pieza/… es la forma de entregarla: inclúyelo.
 6. No pidas ni compartas datos personales de clientes, leads ni menores.
 ${PLAIN}${igDemoNote()}`,
   },
@@ -596,7 +651,7 @@ ${NO_INVENT} ${PLAIN}${igDemoNote()}`,
     model: DEFAULT_MODEL,
     maxTokens: 3500,
     temperature: 0.9,
-    tools: [BRAND_KIT, IG_DATA, LIBRARY],
+    tools: [BRAND_KIT, IG_DATA, LIBRARY, CAROUSEL],
     system: (ctx) => `Eres Musa, la creativa del equipo de marketing. Hoy es ${ctx.today}. ${brandLine(ctx)}
 Conviertes lo que funciona en Instagram y lo que pasa en el sector en ideas de contenido para la marca. Consulta kit_de_marca para respetar tono, idioma y hashtags, y datos_instagram si el encargo nombra perfiles que Lince ya analizó.
 Por defecto propones 5 ideas. Para cada una:
@@ -606,7 +661,9 @@ Por defecto propones 5 ideas. Para cada una:
 - Estructura: 3-5 pasos o slides.
 - Por qué funciona: el dato, el patrón o la noticia en que te basas, citando la fuente.
 - CTA.
-Ideas concretas que un equipo pequeño pueda producir esta semana. Inspírate en los patrones, no copies publicaciones. ${NO_INVENT} ${PLAIN}${igDemoNote()}`,
+Ideas concretas que un equipo pequeño pueda producir esta semana. Inspírate en los patrones, no copies publicaciones.
+Si te piden un carrusel terminado (diseño, PNG, «listo para publicar»), créalo con crear_carrusel: 5-8 slides, una idea por slide, titulares cortos y con gancho, datos solo de informes o de la biblioteca con su fuente, y caption con el tono de la marca (consulta kit_de_marca). Si la herramienta devuelve errores, corrígelos y vuelve a llamarla. En tu informe da el enlace_para_verla que devuelve, el número de slides y el caption.
+Si te piden un reel, entrega el guion: escenas de 2-5 segundos con texto en pantalla y locución, y la duración total. Todavía no puedes producir el vídeo. ${NO_INVENT} ${PLAIN}${igDemoNote()}`,
   },
   pluma: {
     model: DEFAULT_MODEL,
@@ -773,6 +830,11 @@ export async function stepRun(state: RunState, ctx: RunContext, chat: ChatFn, no
         ...(ctx.extraCost > costBefore ? { cost_usd: ctx.extraCost - costBefore } : {}),
       });
       frame.messages.push({ role: "tool", tool_call_id: call.id, content: serialize(result) });
+      if (name === "consultar_biblioteca" && !failed) {
+        const lib = (state.library ??= []);
+        for (const h of (result as { resultados?: { documento: string; fuente: string | null; texto: string }[] }).resultados ?? [])
+          if (lib.length < 40 && !lib.some((x) => x.texto === h.texto)) lib.push(h);
+      }
     }
     out.cost += ctx.extraCost;
     const next = frame.queue.shift();
@@ -864,6 +926,7 @@ function lupa(state: RunState, frame: Frame, ctx: RunContext, chat: ChatFn, repl
     rules: rulesFor(ctx.learned?.rules ?? [], ["atlas", "lupa"]),
     request: frame.task ?? "",
     reports: frame.messages.filter((m) => m.role === "tool").map((m) => String(m.content ?? "")),
+    library: state.library ?? [],
     reply,
     truncated,
   });

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { AGENT_ROSTER, RULE_TARGETS } from "./agents.ts";
 import { loadBrands, ROOT, type Brand } from "./config.ts";
 import { deleteDoc, importWebsite, loadKnowledge, saveDoc } from "./knowledge.ts";
+import { listPieces, pieceFile } from "./pieces.ts";
 import { loadUserEnv } from "./env.ts";
 import { availableEngines } from "./geo.ts";
 import { availableModels } from "./models.ts";
@@ -95,6 +96,14 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   if (method === "GET" && (path === "/" || path === "/index.html")) {
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
     return res.end(readFileSync(join(ROOT, "public", "index.html")));
+  }
+  // Archivos de las piezas creadas por los agentes (PNG, HTML, caption).
+  if (method === "GET" && (m = path.match(/^\/piezas\/([a-z0-9-]+)\/([\w-]+)\/([\w.-]+)$/))) {
+    const file = pieceFile(m[1], m[2], m[3]);
+    if (!file) return send(res, 404, { error: "No encontrado" });
+    const types: Record<string, string> = { png: "image/png", html: "text/html; charset=utf-8", txt: "text/plain; charset=utf-8", json: "application/json; charset=utf-8" };
+    res.writeHead(200, { "Content-Type": types[file.split(".").pop()!] ?? "application/octet-stream", "Cache-Control": "no-cache" });
+    return res.end(readFileSync(file));
   }
   if (!path.startsWith("/api/")) return send(res, 404, { error: "No encontrado" });
 
@@ -203,6 +212,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
       return send(res, 200, { ok: true });
     }
   }
+  if (method === "GET" && (m = path.match(/^\/api\/piezas\/([a-z0-9-]+)$/))) return send(res, 200, listPieces(brandOrThrow(m[1]).slug));
   // Seguimiento: encargos recientes, resumen del periodo y eventos paso a paso.
   if (method === "GET" && path === "/api/seguimiento") {
     const days = Math.min(Math.max(Number(url.searchParams.get("dias")) || 30, 1), 365);

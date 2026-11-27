@@ -117,6 +117,20 @@
   .libform { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 10px; }
   .libform textarea { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; background: var(--card); color: var(--ink); font: inherit; resize: vertical; }
   .tag { font-size: 11px; color: var(--grey); border: 1px solid var(--border); border-radius: 999px; padding: 0 6px; margin-left: 6px; }
+  .pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+  .pcard { background: var(--card); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; cursor: pointer; text-align: left; padding: 0; color: inherit; font: inherit; }
+  .pcard:hover { border-color: var(--blue); }
+  .pcard img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; display: block; background: var(--bg); }
+  .pcard div { padding: 8px 10px; font-size: 13px; }
+  .pcard b { display: block; font-weight: 600; }
+  #pieceDetail { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin-bottom: 16px; }
+  #pieceDetail .head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; margin-bottom: 10px; }
+  #pieceDetail .head b { font-size: 15px; }
+  .strip { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 8px; scroll-snap-type: x mandatory; }
+  .strip figure { margin: 0; flex: none; width: 260px; scroll-snap-align: start; }
+  .strip img { width: 100%; aspect-ratio: 4 / 5; border-radius: 8px; border: 1px solid var(--border); display: block; }
+  .strip figcaption { font-size: 12px; display: flex; justify-content: space-between; margin-top: 4px; color: var(--grey); }
+  .capbox { white-space: pre-wrap; background: var(--bg); border-radius: 8px; padding: 10px 12px; font-size: 13px; margin-top: 10px; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 8px 0 16px; }
   .tile { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
   .tile b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
@@ -153,6 +167,7 @@
   <button data-view="chat" class="on">Atlas y equipo</button>
   <button data-view="instagram">Perfiles de Instagram</button>
   <button data-view="team">Equipo</button>
+  <button data-view="pieces">Piezas</button>
   <button data-view="trace">Seguimiento</button>
 </nav>
 <main>
@@ -191,6 +206,12 @@
     <p class="demo hidden" id="demoNote"></p>
     <p class="note">Solo cuentas business o creator públicas (API oficial de Meta). Los perfiles en seguimiento se actualizan solos cuando sus datos tienen más de 7 días y la web está abierta.</p>
     <div id="profiles"></div>
+  </section>
+
+  <section id="view-pieces" class="hidden">
+    <p class="note" id="piecesNote">Carruseles que ha diseñado Musa con la plantilla de la marca. Pídeselos a Atlas: «Hazme un carrusel sobre…».</p>
+    <div id="pieceDetail" class="hidden"></div>
+    <div class="pgrid" id="pieces"></div>
   </section>
 
   <section id="view-trace" class="hidden">
@@ -487,6 +508,57 @@ async function removeDoc(d) {
   loadLibrary();
 }
 
+// ── Piezas ──
+const pieceUrl = (p, file) => `/piezas/${p.marca}/${p.id}/${file}`;
+async function loadPieces() {
+  const list = await api(`/api/piezas/${state.brand}`);
+  state.pieces = list;
+  $("#pieces").replaceChildren(
+    ...(list.length
+      ? list.map((p) =>
+          h("button", { class: "pcard", type: "button", onclick: () => showPiece(p) },
+            h("img", { src: pieceUrl(p, p.imagenes[0]), alt: "", loading: "lazy" }),
+            h("div", {}, h("b", {}, p.titulo), h("span", { class: "sub" }, `${new Date(p.creada).toLocaleDateString("es-ES")} · ${p.slides} slides`)),
+          ),
+        )
+      : [h("p", { class: "sub" }, "Todavía no hay piezas.")]),
+  );
+}
+function showPiece(p) {
+  const box = $("#pieceDetail");
+  box.classList.remove("hidden");
+  box.replaceChildren(
+    h("div", { class: "head" },
+      h("b", {}, p.titulo),
+      h("span", { class: "sub" }, `${p.slides} slides · carpeta piezas/${p.marca}/${p.id}`),
+      h("button", { class: "btn light", type: "button", onclick: () => navigator.clipboard.writeText(p.caption).then(() => toast("Caption copiado"), () => toast("No se pudo copiar", true)) }, "Copiar caption"),
+      h("button", { class: "btn light", type: "button", onclick: () => box.classList.add("hidden") }, "Cerrar"),
+    ),
+    h("div", { class: "strip" },
+      ...p.imagenes.map((img, i) =>
+        h("figure", {},
+          h("a", { href: pieceUrl(p, img), target: "_blank", rel: "noreferrer" }, h("img", { src: pieceUrl(p, img), alt: `Slide ${i + 1}` })),
+          h("figcaption", {}, h("span", {}, `${i + 1} / ${p.slides}`), h("a", { href: pieceUrl(p, img), download: `${p.id}_${img}` }, "Descargar")),
+        ),
+      ),
+    ),
+    h("div", { class: "capbox" }, p.caption),
+  );
+  box.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+/** Los enlaces que da Musa (#pieza/marca/id) abren la pieza. */
+async function openPieceFromHash() {
+  const m = location.hash.match(/^#pieza\/([a-z0-9-]+)\/([\w-]+)$/);
+  if (!m) return;
+  if (m[1] !== state.brand && (state.estado?.marcas || []).some((b) => b.slug === m[1])) { state.brand = m[1]; $("#brand").value = m[1]; }
+  document.querySelector('nav button[data-view="pieces"]').click();
+  await loadPieces();
+  const p = (state.pieces || []).find((x) => x.id === m[2]);
+  if (p) showPiece(p);
+  else toast("No encuentro esa pieza", true);
+}
+window.addEventListener("hashchange", () => openPieceFromHash().catch((e) => toast(e.message, true)));
+
 // ── Seguimiento ──
 const usd = (n) => (n == null ? "—" : n.toLocaleString("es-ES", { minimumFractionDigits: 3, maximumFractionDigits: 4 }) + " $");
 const secs = (ms) => (ms == null ? "—" : ms < 1000 ? ms + " ms" : (ms / 1000).toLocaleString("es-ES", { maximumFractionDigits: 1 }) + " s");
@@ -689,7 +761,8 @@ async function loadProfiles() {
 document.querySelectorAll("nav button").forEach((b) =>
   b.addEventListener("click", () => {
     document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("on", x === b));
-    for (const v of ["chat", "instagram", "team", "trace"]) $("#view-" + v).classList.toggle("hidden", v !== b.dataset.view);
+    for (const v of ["chat", "instagram", "team", "pieces", "trace"]) $("#view-" + v).classList.toggle("hidden", v !== b.dataset.view);
+    if (b.dataset.view === "pieces") loadPieces().catch((e) => toast(e.message, true));
     if (b.dataset.view === "trace") loadTrace().catch((e) => toast(e.message, true));
     if (b.dataset.view === "instagram") loadProfiles().catch((e) => toast(e.message, true));
     if (b.dataset.view === "team") Promise.all([loadLearning(), loadLibrary()]).catch((e) => toast(e.message, true));
@@ -805,7 +878,7 @@ $("#addProfile").addEventListener("submit", async (e) => {
   }
 });
 
-loadEstado().then(() => { renderMessages([], null); return loadThreads(); }).catch((e) => toast(e.message, true));
+loadEstado().then(() => { renderMessages([], null); openPieceFromHash(); return loadThreads(); }).catch((e) => toast(e.message, true));
 </script>
 </body>
 </html>

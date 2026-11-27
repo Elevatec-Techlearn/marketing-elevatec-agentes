@@ -84,24 +84,50 @@ function lupaPrompt(brand: Brand, rules: Rule[], today: string): string {
     .join("\n");
   return `Eres Lupa, el control de calidad del equipo de marketing. Hoy es ${today}. Revisas la respuesta que Atlas va a entregar a la persona del equipo de ${brand.name}.
 Comprueba solo esto:
-1. Datos inventados: cada cifra, cuenta (@), enlace, fecha o noticia de la respuesta tiene que estar en los informes de los agentes, en la petición o en la ficha de la marca. Si Atlas no pidió informes, no puede dar otros datos concretos como si fueran reales.
+1. Datos inventados: cada cifra, cuenta (@), enlace, fecha o noticia de la respuesta tiene que estar en los informes de los agentes, en la petición, en la ficha de la marca o en los fragmentos de la biblioteca. Si Atlas no pidió informes, no puede dar otros datos concretos como si fueran reales.
 2. Que responde a lo que se pidió y está completa (no se corta a media frase ni deja apartados prometidos sin hacer).
 3. Que respeta las reglas de la marca y las del equipo de abajo.
 4. Que no dice haber publicado, enviado o gastado nada: los agentes no pueden hacerlo.
+Los enlaces http://localhost:…/#pieza/… abren las piezas creadas en la web interna del equipo: son la forma correcta de entregarlas, no los señales.
 No señales gustos de estilo ni mejoras opcionales: solo fallos reales y concretos. Si todo está bien, apruébala.
 ${facts ? `FICHA DE LA MARCA (datos ciertos, se pueden usar):\n${facts}\n` : ""}${brandRules ? `REGLAS DE LA MARCA:\n${brandRules}\n` : ""}${rules.length ? `REGLAS DEL EQUIPO:\n${rules.map((r) => `- ${r.rule}`).join("\n")}\n` : ""}
+Los informes van en orden: si un agente repitió un encargo (por ejemplo, tras un error), vale el último.
 Contesta SOLO con JSON, sin texto alrededor: {"aprobada": true|false, "problemas": ["fallo concreto y cómo corregirlo", ...]}`;
 }
 
 /** Lupa revisa la respuesta. Nunca lanza: si no puede revisar, aprueba con `skipped`. */
 export async function reviewReply(
   chat: ChatFn,
-  input: { model: string; brand: Brand; today: string; rules: Rule[]; request: string; reports: string[]; reply: string; truncated: boolean },
+  input: {
+    model: string;
+    brand: Brand;
+    today: string;
+    rules: Rule[];
+    request: string;
+    reports: string[];
+    reply: string;
+    truncated: boolean;
+    /** Fragmentos de la biblioteca de la marca que leyeron los agentes: también son fuente válida. */
+    library?: { documento: string; fuente: string | null; texto: string }[];
+  },
 ): Promise<Review> {
   const zero = { prompt_tokens: 0, completion_tokens: 0 };
-  let reports = input.reports.map((r, i) => `--- Informe ${i + 1}\n${r}`).join("\n");
-  if (reports.length > REPORTS_CHARS) reports = reports.slice(0, REPORTS_CHARS) + "…(recortado)";
-  const content = `PETICIÓN:\n${input.request.slice(0, 4000)}\n\nINFORMES DE LOS AGENTES:\n${reports || "(ninguno: Atlas respondió sin pedir informes)"}\n\nRESPUESTA DE ATLAS:\n${input.reply}`;
+  // Si no caben todos, se conservan enteros los más recientes: si un agente repitió un encargo, vale el último.
+  const parts: string[] = [];
+  let budget = REPORTS_CHARS;
+  for (let i = input.reports.length - 1; i >= 0 && budget > 0; i--) {
+    const r = input.reports[i];
+    const part = `--- Informe ${i + 1} de ${input.reports.length}\n${r.length > budget ? r.slice(0, budget) + "…(recortado)" : r}`;
+    budget -= part.length;
+    parts.unshift(part);
+  }
+  if (parts.length < input.reports.length) parts.unshift(`(${input.reports.length - parts.length} informes anteriores omitidos por longitud)`);
+  const reports = parts.join("\n");
+  const library = (input.library ?? [])
+    .map((h) => `--- ${h.documento} (${h.fuente ?? "documento propio"})\n${h.texto}`)
+    .join("\n")
+    .slice(0, 12_000);
+  const content = `PETICIÓN:\n${input.request.slice(0, 4000)}\n\nINFORMES DE LOS AGENTES:\n${reports || "(ninguno: Atlas respondió sin pedir informes)"}\n\n${library ? `FRAGMENTOS DE LA BIBLIOTECA DE LA MARCA QUE CONSULTARON (datos ciertos, cuentan como fuente):\n${library}\n\n` : ""}RESPUESTA DE ATLAS:\n${input.reply}`;
   try {
     const res = await chat({
       model: input.model,

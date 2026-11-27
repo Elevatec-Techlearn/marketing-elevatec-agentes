@@ -3,3 +3,5 @@ node_modules/
 datos/
 # Las claves van en variables de entorno, nunca en ficheros
 .env*
+# Piezas generadas por los agentes (PNG, HTML y captions)
+piezas/

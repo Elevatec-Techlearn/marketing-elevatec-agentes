@@ -83,7 +83,7 @@ Meta recomienda renovarlo igualmente cada 60 días.
 npm start
 ```
 
-Abre http://localhost:4321. La web solo es accesible desde este PC. Tiene cuatro pestañas: el chat con Atlas, los perfiles de Instagram analizados, el equipo (con lo aprendido y la biblioteca) y el seguimiento de encargos.
+Abre http://localhost:4321. La web solo es accesible desde este PC. Tiene cinco pestañas: el chat con Atlas, los perfiles de Instagram analizados, el equipo (con lo aprendido y la biblioteca), las piezas creadas y el seguimiento de encargos.
 
 Para hacer un encargo desde la terminal:
 
@@ -112,6 +112,15 @@ npm run biblioteca -- importar
 npm run biblioteca -- listar
 npm run biblioteca -- buscar "precio auditoría GEO"
 ```
+
+## Piezas: carruseles listos para publicar
+
+Pide a Atlas «hazme un carrusel listo para publicar sobre…» y Musa lo diseña: describe cada slide (portada, dato, lista, pasos, frase o llamada a la acción) y `src/pieces.ts` lo pinta con la plantilla de la marca (`assets/carrusel.css`, la de los carruseles de Elevatec) y lo pasa a PNG 1080×1350 con Chrome o Edge sin ventana. El modelo no escribe HTML: todo el texto se escapa, y si algo no cabe la plantilla reduce la letra.
+
+- Cada pieza queda en `piezas/<marca>/<fecha>-<título>/`: un PNG y un HTML por slide, `CAPTION.txt` y `pieza.json`. No se sube a git.
+- La pestaña Piezas las muestra; desde ahí se descarga cada PNG y se copia el caption. Los enlaces que da Musa (`http://localhost:4321/#pieza/...`) abren la pieza.
+- Para reels, Musa de momento entrega el guion (escenas, texto en pantalla y locución); el vídeo aún no se genera solo.
+- Si Chrome no está en su ruta habitual, define `CHROME` con la ruta del ejecutable.
 
 ## Seguimiento
 

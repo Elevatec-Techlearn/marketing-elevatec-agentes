@@ -100,6 +100,25 @@ describe("Lupa, control de calidad", () => {
     assert.equal(calls.length, 2);
   });
 
+  it("si los informes no caben, Lupa conserva entero el más reciente", async () => {
+    const { chat, calls } = fakeChat([verdict(true)]);
+    await reviewReply(chat, {
+      model: "deepseek-flash",
+      brand: brandBySlug("elevatec"),
+      today: "2026-11-28",
+      rules: [],
+      request: "carrusel",
+      reports: ["Primer intento: crear_carrusel falló. " + "x".repeat(30_000), "Segundo intento: carrusel creado, enlace #pieza/elevatec/abc"],
+      reply: "Hecho",
+      truncated: false,
+      library: [{ documento: "Precios", fuente: "https://e.com/precios", texto: "Fractional: 2.000-5.000 €/mes" }],
+    });
+    const content = String(calls[0].messages[1].content);
+    assert.match(content, /Informe 2 de 2\nSegundo intento: carrusel creado/);
+    assert.match(content, /Informe 1 de 2\nPrimer intento.*…\(recortado\)/s);
+    assert.match(content, /FRAGMENTOS DE LA BIBLIOTECA[\s\S]*2\.000-5\.000 €\/mes/);
+  });
+
   it("si Lupa falla o no devuelve JSON, no bloquea la entrega", async () => {
     const base = { model: "deepseek-flash", brand: brandBySlug("elevatec"), today: "2026-11-27", rules: [], request: "x", reports: [], reply: "y", truncated: false };
     const broken = await reviewReply(fakeChat([new Error("caído")]).chat, base);
