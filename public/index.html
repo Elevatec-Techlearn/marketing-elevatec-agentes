@@ -4,25 +4,41 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Agentes · Elevatec</title>
+<script>
+  // Antes de pintar, para que no parpadee: "auto" sigue al sistema (claro u oscuro).
+  try { const t = localStorage.getItem("tema"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch {}
+</script>
 <style>
   :root {
     --ink: #0A0A0C; --blue: #0A5BD6; --bright: #1E90FF; --grey: #6B6B76; --slate: #5B6677;
-    --bg: #F6F7F9; --tint: #E8F2FF; --border: #DCDCE1; --card: #FFFFFF; --red: #C62828;
+    --bg: #F6F7F9; --tint: #E8F2FF; --border: #DCDCE1; --card: #FFFFFF; --red: #C62828; --link: #0A5BD6;
+    --ok-bg: #E9F7EF; --ok-bd: #BFE5CD; --ok-fg: #1E7A43; --bad-bg: #FDECEC; --bad-bd: #F5C2C2;
+    --warn-bg: #FFF6E0; --warn-bd: #F2D589; --warn-fg: #8A6100; --toast: #0A0A0C; color-scheme: light;
   }
+  /* Tema oscuro: automático según el sistema, o forzado con el selector (data-theme en <html>). */
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --ink: #E8EAEE; --blue: #2F74E0; --bright: #4DA3FF; --grey: #9AA0AA; --slate: #AEB5C0;
+    --bg: #0E1014; --tint: #16263D; --border: #2A2F38; --card: #171A20; --red: #FF7A7A; --link: #6AB0FF;
+    --ok-bg: #12301F; --ok-bd: #1F5A37; --ok-fg: #7FD9A2; --bad-bg: #3A1618; --bad-bd: #6B2A2E;
+    --warn-bg: #33280E; --warn-bd: #6B5418; --warn-fg: #F2C75C; --toast: #2A2F38; color-scheme: dark; } }
+  :root[data-theme="dark"] { --ink: #E8EAEE; --blue: #2F74E0; --bright: #4DA3FF; --grey: #9AA0AA; --slate: #AEB5C0;
+    --bg: #0E1014; --tint: #16263D; --border: #2A2F38; --card: #171A20; --red: #FF7A7A; --link: #6AB0FF;
+    --ok-bg: #12301F; --ok-bd: #1F5A37; --ok-fg: #7FD9A2; --bad-bg: #3A1618; --bad-bd: #6B2A2E;
+    --warn-bg: #33280E; --warn-bd: #6B5418; --warn-fg: #F2C75C; --toast: #2A2F38; color-scheme: dark; }
   * { box-sizing: border-box; }
   body { margin: 0; font: 14px/1.5 Inter, "Segoe UI", system-ui, sans-serif; color: var(--ink); background: var(--bg); }
   button, input, select, textarea { font: inherit; color: inherit; }
-  a { color: var(--blue); }
+  a { color: var(--link); }
   header { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 14px 24px; background: var(--card); border-bottom: 1px solid var(--border); }
   .logo { font-weight: 800; font-size: 20px; letter-spacing: -0.03em; }
   .logo i { color: var(--blue); font-style: normal; }
   .logo span { font-weight: 500; color: var(--grey); font-size: 14px; letter-spacing: 0; margin-left: 6px; }
   .chips { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; }
   .chip { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: var(--bg); border: 1px solid var(--border); color: var(--slate); }
-  .chip.ok { background: #E9F7EF; border-color: #BFE5CD; color: #1E7A43; }
-  .chip.bad { background: #FDECEC; border-color: #F5C2C2; color: var(--red); }
-  .chip.warn { background: #FFF6E0; border-color: #F2D589; color: #8A6100; }
-  .demo { background: #FFF6E0; border: 1px solid #F2D589; color: #8A6100; border-radius: 8px; padding: 8px 12px; margin: 0 0 14px; font-size: 13px; }
+  .chip.ok { background: var(--ok-bg); border-color: var(--ok-bd); color: var(--ok-fg); }
+  .chip.bad { background: var(--bad-bg); border-color: var(--bad-bd); color: var(--red); }
+  .chip.warn { background: var(--warn-bg); border-color: var(--warn-bd); color: var(--warn-fg); }
+  .theme { font-size: 12px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); color: var(--slate); }
+  .demo { background: var(--warn-bg); border: 1px solid var(--warn-bd); color: var(--warn-fg); border-radius: 8px; padding: 8px 12px; margin: 0 0 14px; font-size: 13px; }
   nav { display: flex; gap: 4px; padding: 0 24px; background: var(--card); border-bottom: 1px solid var(--border); }
   nav button { border: 0; background: none; padding: 10px 12px; cursor: pointer; color: var(--grey); border-bottom: 2px solid transparent; margin-bottom: -1px; }
   nav button.on { color: var(--ink); font-weight: 600; border-color: var(--blue); }
@@ -48,7 +64,7 @@
   .user { align-self: flex-end; background: var(--blue); color: #fff; }
   .user a { color: #fff; }
   .atlas { align-self: flex-start; background: var(--bg); }
-  .error { align-self: flex-start; background: #FDECEC; color: var(--red); }
+  .error { align-self: flex-start; background: var(--bad-bg); color: var(--red); }
   details.handoff { border: 1px solid var(--border); border-radius: 10px; background: var(--card); }
   details.handoff summary { cursor: pointer; padding: 8px 12px; display: flex; gap: 8px; align-items: center; list-style: none; }
   details.handoff summary .task { color: var(--grey); font-size: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -69,7 +85,7 @@
   form.send select { font-size: 12px; padding: 5px 6px; max-width: 190px; }
   .mic { width: 42px; border: 1px solid var(--border); background: var(--card); border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--slate); }
   .mic:hover { background: var(--tint); }
-  .mic.on { background: #FDECEC; border-color: #F5C2C2; color: var(--red); animation: pulse 1.2s ease-in-out infinite; }
+  .mic.on { background: var(--bad-bg); border-color: var(--bad-bd); color: var(--red); animation: pulse 1.2s ease-in-out infinite; }
   .mic:disabled { opacity: 0.4; cursor: default; }
   @keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(198, 40, 40, 0.12); } }
   .btn.light { background: var(--card); color: var(--ink); border: 1px solid var(--border); font-weight: 500; }
@@ -87,7 +103,7 @@
   .card h3 { margin: 0 0 4px; font-size: 15px; display: flex; align-items: center; gap: 8px; }
   .card .role { color: var(--grey); font-weight: 400; font-size: 13px; }
   .card p { margin: 0; color: var(--slate); font-size: 13px; }
-  #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 8px; max-width: 90vw; }
+  #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--toast); color: #fff; padding: 10px 16px; border-radius: 8px; max-width: 90vw; }
   #toast.bad { background: var(--red); }
 </style>
 </head>
@@ -95,6 +111,11 @@
 <header>
   <div class="logo">Elevatec<i>.</i><span>Agentes</span></div>
   <div class="chips" id="chips"></div>
+  <select class="theme" id="theme" title="Tema de la página">
+    <option value="auto">Tema: automático</option>
+    <option value="light">Tema: claro</option>
+    <option value="dark">Tema: oscuro</option>
+  </select>
 </header>
 <nav>
   <button data-view="chat" class="on">Atlas y equipo</button>
@@ -410,6 +431,12 @@ $("#newThread").addEventListener("click", () => {
   loadThreads();
 });
 $("#brand").addEventListener("change", (e) => { state.brand = e.target.value; if (!state.threadId) renderMessages([], null); });
+$("#theme").value = document.documentElement.dataset.theme || "auto";
+$("#theme").addEventListener("change", (e) => {
+  const t = e.target.value;
+  if (t === "auto") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("tema", t); } catch {}
+});
 $("#sendForm").addEventListener("submit", (e) => { e.preventDefault(); stopMic(); send(); });
 $("#model").addEventListener("change", (e) => { try { localStorage.setItem("modelo", e.target.value); } catch {} });
 
