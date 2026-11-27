@@ -4,6 +4,7 @@ import type { ChatFn } from "./deepseek.ts";
 import { availableModels, modelChat } from "./models.ts";
 import { initialState, MAX_STEPS, stepRun, type Handoff, type RunContext, type RunState } from "./engine.ts";
 import type { RunStatus, Store } from "./store.ts";
+import { TZ, type Task } from "./schedule.ts";
 
 /**
  * Ejecución de encargos: guarda el mensaje, crea la ejecución de Atlas y la avanza paso a paso.
@@ -16,7 +17,7 @@ const isTransient = (msg: string) => /no responde|Límite|timeout|aborted|fetch 
 
 export async function startTurn(
   store: Store,
-  input: { threadId?: string | null; brand?: string | null; text: string; model?: string | null },
+  input: { threadId?: string | null; brand?: string | null; text: string; model?: string | null; title?: string },
 ): Promise<{ threadId: string; runId: string }> {
   const text = input.text.trim();
   if (!text) throw new Error("El encargo está vacío");
@@ -29,7 +30,7 @@ export async function startTurn(
     if (!(await store.getThread(threadId))) throw new Error("Conversación no encontrada");
     if ((await store.runningRuns(threadId)).length) throw new Error("Atlas sigue trabajando en el encargo anterior de esta conversación");
   } else {
-    threadId = (await store.createThread({ title: text.slice(0, 80), brand: brandBySlug(input.brand).slug })).id;
+    threadId = (await store.createThread({ title: (input.title ?? text).slice(0, 80), brand: brandBySlug(input.brand).slug })).id;
   }
   await store.addMessages([{ thread_id: threadId, role: "user", agent: "atlas", content: text }]);
   const run = await store.createRun(threadId, initialState(await store.history(threadId, HISTORY), input.model ?? undefined), "Atlas lee tu encargo");
@@ -71,7 +72,7 @@ export async function stepOnce(store: Store, runId: string, chat: ChatFn = model
     store,
     brand,
     knowledge: loadKnowledge(brand.slug),
-    today: new Date().toISOString().slice(0, 10),
+    today: new Date().toLocaleDateString("sv-SE", { timeZone: TZ }),
     chat,
     sources: loadSources(),
     extraCost: 0,
@@ -137,6 +138,14 @@ export async function stepOnce(store: Store, runId: string, chat: ChatFn = model
   });
   if (out.done) await store.touchThread(run.thread_id);
   return { status: out.done ? "done" : "running", activity: out.activity, handoffs: out.handoffs, reply: out.reply };
+}
+
+/** Lanza una tarea automática: conversación nueva con el nombre de la tarea y la fecha. */
+export async function startTask(store: Store, task: Task, now = new Date()): Promise<{ threadId: string; runId: string }> {
+  const day = now.toLocaleDateString("es-ES", { timeZone: TZ, day: "2-digit", month: "2-digit" });
+  const r = await startTurn(store, { brand: task.brand || null, text: task.prompt, title: `⏱ ${task.name} · ${day}` });
+  await store.updateTask(task.id, { last_run_at: now.toISOString(), last_thread_id: r.threadId });
+  return r;
 }
 
 /** Encadena pasos hasta que la ejecución termina. */

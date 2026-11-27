@@ -2,6 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { randomUUID } from "node:crypto";
+import type { Task, TaskInput } from "./schedule.ts";
 
 /**
  * Almacén de los agentes. En local es SQLite (incluido en Node, sin dependencias) con las
@@ -176,6 +177,13 @@ export interface Store {
   listRunEvents(runId: string): Promise<RunEvent[]>;
   listRuns(limit?: number): Promise<RunSummary[]>;
   traceStats(sinceIso: string): Promise<TraceStats>;
+  listTasks(): Promise<Task[]>;
+  getTask(id: string): Promise<Task | null>;
+  createTask(t: TaskInput): Promise<Task>;
+  updateTask(id: string, patch: Partial<TaskInput> & { last_run_at?: string; last_thread_id?: string }): Promise<void>;
+  deleteTask(id: string): Promise<void>;
+  /** Crea las tareas por defecto la primera vez (aunque luego se borren, no vuelven). */
+  seedTasks(defaults: TaskInput[]): Promise<number>;
   getMessage(id: string): Promise<Message | null>;
   /** Mezcla `patch` en el meta del mensaje (valoración, revisión…). */
   updateMessageMeta(id: string, patch: Record<string, unknown>): Promise<void>;
@@ -232,6 +240,12 @@ CREATE TABLE IF NOT EXISTS agent_run_events (
   input_tokens INTEGER, output_tokens INTEGER, cost_usd REAL, created_at TEXT NOT NULL,
   PRIMARY KEY (run_id, step, seq)
 );
+CREATE TABLE IF NOT EXISTS agent_tasks (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, prompt TEXT NOT NULL, brand TEXT NOT NULL DEFAULT '',
+  frequency TEXT NOT NULL, weekday INTEGER, monthday INTEGER, time TEXT NOT NULL,
+  enabled INTEGER NOT NULL DEFAULT 1, last_run_at TEXT, last_thread_id TEXT, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS agent_examples (
   id TEXT PRIMARY KEY, agent TEXT NOT NULL, task TEXT NOT NULL, content TEXT NOT NULL, created_at TEXT NOT NULL
 );
@@ -255,6 +269,15 @@ const json = (s: unknown, fallback: unknown) => {
     return fallback;
   }
 };
+
+function toTask(r: Row): Task {
+  return {
+    ...(r as unknown as Task),
+    weekday: r.weekday === null ? null : Number(r.weekday),
+    monthday: r.monthday === null ? null : Number(r.monthday),
+    enabled: r.enabled === 1,
+  };
+}
 
 function toMessage(r: Row): Message {
   return { ...(r as Omit<Message, "meta">), meta: json(r.meta, {}) as Record<string, unknown> };
@@ -526,6 +549,36 @@ export class SqliteStore implements Store {
       per_agent: perAgent.map((r) => ({ agent: String(r.agent), calls: Number(r.calls), cost_usd: Number(r.cost_usd), ms: Number(r.ms) })),
       per_tool: perTool.map((r) => ({ name: String(r.name), calls: Number(r.calls), errors: Number(r.errors), ms: Number(r.ms), cost_usd: Number(r.cost_usd) })),
     };
+  }
+  async listTasks(): Promise<Task[]> {
+    return this.all("SELECT * FROM agent_tasks ORDER BY created_at").map(toTask);
+  }
+  async getTask(id: string) {
+    const r = this.get("SELECT * FROM agent_tasks WHERE id = ?", id);
+    return r ? toTask(r) : null;
+  }
+  async createTask(t: TaskInput): Promise<Task> {
+    const id = randomUUID();
+    this.run(
+      "INSERT INTO agent_tasks (id, name, prompt, brand, frequency, weekday, monthday, time, enabled, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+      id, t.name.trim(), t.prompt.trim(), t.brand ?? "", t.frequency, v(t.frequency === "semanal" ? t.weekday : null), v(t.frequency === "mensual" ? t.monthday : null), t.time, v(t.enabled ?? true), now(),
+    );
+    return (await this.getTask(id))!;
+  }
+  async updateTask(id: string, patch: Partial<TaskInput> & { last_run_at?: string; last_thread_id?: string }) {
+    const allowed = ["name", "prompt", "brand", "frequency", "weekday", "monthday", "time", "enabled", "last_run_at", "last_thread_id"];
+    const entries = Object.entries(patch).filter(([k, x]) => allowed.includes(k) && x !== undefined);
+    if (!entries.length) return;
+    this.run(`UPDATE agent_tasks SET ${entries.map(([k]) => `${k} = ?`).join(", ")} WHERE id = ?`, ...entries.map(([, x]) => v(x)), id);
+  }
+  async deleteTask(id: string) {
+    this.run("DELETE FROM agent_tasks WHERE id = ?", id);
+  }
+  async seedTasks(defaults: TaskInput[]) {
+    if (this.get("SELECT value FROM app_meta WHERE key = 'tasks_seeded'")) return 0;
+    for (const t of defaults) await this.createTask(t);
+    this.run("INSERT INTO app_meta VALUES ('tasks_seeded', ?)", now());
+    return defaults.length;
   }
   async getMessage(id: string) {
     const r = this.get("SELECT * FROM agent_messages WHERE id = ?", id);

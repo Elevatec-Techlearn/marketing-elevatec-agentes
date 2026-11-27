@@ -131,6 +131,7 @@
   .strip img { width: 100%; aspect-ratio: 4 / 5; border-radius: 8px; border: 1px solid var(--border); display: block; }
   .strip figcaption { font-size: 12px; display: flex; justify-content: space-between; margin-top: 4px; color: var(--grey); }
   .capbox { white-space: pre-wrap; background: var(--bg); border-radius: 8px; padding: 10px 12px; font-size: 13px; margin-top: 10px; }
+  @media (max-width: 700px) { #tasks .sub, #tasks td:nth-child(3), #tasks td:nth-child(4), #view-team .learn table:first-of-type th:nth-child(3), #view-team .learn table:first-of-type th:nth-child(4) { display: none; } }
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 8px 0 16px; }
   .tile { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
   .tile b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
@@ -234,6 +235,23 @@
   <section id="view-team" class="hidden">
     <div class="cards" id="team"></div>
     <div class="learn">
+      <h3>Tareas automáticas</h3>
+      <p class="note">Encargos que Atlas hace solo, a su hora (de Madrid). Cada ejecución crea una conversación «⏱ …» con el resultado. Solo se ejecutan con la web de los agentes abierta (npm start); si el PC estaba apagado a esa hora, la tarea se hace una vez al arrancar.</p>
+      <table><thead><tr><th>Tarea</th><th>Cuándo</th><th>Próxima</th><th>Última</th><th></th></tr></thead><tbody id="tasks"></tbody></table>
+      <form class="libform" id="taskForm">
+        <input type="text" id="taskName" maxlength="80" placeholder="Nombre de la tarea, p. ej. «Ideas de reels de los viernes»">
+        <textarea id="taskPrompt" rows="3" maxlength="3000" placeholder="Encargo para Atlas, como se lo escribirías en el chat"></textarea>
+        <div class="add">
+          <select id="taskFreq"><option value="semanal">Cada semana</option><option value="mensual">Cada mes</option><option value="diaria">Cada día</option></select>
+          <select id="taskWeekday"><option value="1">lunes</option><option value="2">martes</option><option value="3">miércoles</option><option value="4">jueves</option><option value="5">viernes</option><option value="6">sábado</option><option value="7">domingo</option></select>
+          <label class="sub hidden" id="taskMonthdayLabel" style="display:flex;gap:6px;align-items:center">día <input type="number" id="taskMonthday" min="1" max="28" value="1" style="width:60px"></label>
+          <label class="sub" style="display:flex;gap:6px;align-items:center">a las <input type="time" id="taskTime" value="08:00"></label>
+          <select id="taskBrand"></select>
+          <button class="btn" type="submit" id="taskSave">Crear tarea</button>
+          <button class="btn light hidden" type="button" id="taskCancel">Cancelar edición</button>
+        </div>
+      </form>
+
       <h3>Lo que ha aprendido el equipo</h3>
       <p class="note">Con 👍 una respuesta se guarda como ejemplo y el agente la imita en encargos parecidos. Con 👎 y una nota, la nota se convierte en regla que el agente cumple siempre. Lupa revisa cada respuesta de Atlas con las reglas de Atlas, las de Lupa y las de todos.</p>
       <form class="add" id="ruleForm">
@@ -461,6 +479,85 @@ async function loadLearning() {
         )
       : [h("tr", {}, h("td", { colspan: "3", class: "sub" }, "Aún no hay ejemplos. Dale 👍 a una respuesta o a un informe que te guste."))]),
   );
+}
+
+// ── Tareas automáticas (pestaña Equipo) ──
+let taskEditing = null;
+const when = (iso) => (iso ? new Date(iso).toLocaleString("es-ES", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—");
+function syncTaskFreq() {
+  const f = $("#taskFreq").value;
+  $("#taskWeekday").classList.toggle("hidden", f !== "semanal");
+  $("#taskMonthdayLabel").classList.toggle("hidden", f !== "mensual");
+}
+async function loadTasks() {
+  const tasks = await api("/api/tareas");
+  const bsel = $("#taskBrand");
+  if (!bsel.options.length)
+    bsel.replaceChildren(h("option", { value: "" }, "Marca por defecto"), ...(state.estado?.marcas || []).map((b) => h("option", { value: b.slug }, b.name)));
+  $("#tasks").replaceChildren(
+    ...(tasks.length
+      ? tasks.map((t) =>
+          h("tr", {},
+            h("td", {}, h("b", {}, t.name), h("span", { class: "sub" }, t.prompt.length > 110 ? t.prompt.slice(0, 110) + "…" : t.prompt)),
+            h("td", {}, t.horario, t.enabled ? null : h("span", { class: "tag" }, "pausada")),
+            h("td", {}, t.enabled ? when(t.proxima) : "—"),
+            h("td", {}, t.last_thread_id ? h("a", { href: "#", onclick: (ev) => { ev.preventDefault(); document.querySelector('nav button[data-view="chat"]').click(); openThread(t.last_thread_id); } }, "Ver resultado") : "—"),
+            h("td", { style: "white-space:nowrap" },
+              h("button", { class: "btn light", type: "button", title: "Ejecutar ahora", onclick: () => runTaskNow(t) }, "▶"),
+              " ",
+              h("button", { class: "btn light", type: "button", onclick: () => toggleTask(t) }, t.enabled ? "Pausar" : "Activar"),
+              " ",
+              h("button", { class: "btn light", type: "button", onclick: () => editTask(t) }, "Editar"),
+              h("button", { class: "x", title: "Borrar", onclick: () => removeTask(t) }, "✕"),
+            ),
+          ),
+        )
+      : [h("tr", {}, h("td", { colspan: "5", class: "sub" }, "No hay tareas automáticas."))]),
+  );
+}
+function editTask(t) {
+  taskEditing = t.id;
+  $("#taskName").value = t.name;
+  $("#taskPrompt").value = t.prompt;
+  $("#taskFreq").value = t.frequency;
+  $("#taskWeekday").value = String(t.weekday || 1);
+  $("#taskMonthday").value = String(t.monthday || 1);
+  $("#taskTime").value = t.time;
+  $("#taskBrand").value = t.brand || "";
+  syncTaskFreq();
+  $("#taskSave").textContent = "Guardar cambios";
+  $("#taskCancel").classList.remove("hidden");
+  $("#taskName").focus();
+}
+function resetTaskForm() {
+  taskEditing = null;
+  $("#taskForm").reset();
+  syncTaskFreq();
+  $("#taskSave").textContent = "Crear tarea";
+  $("#taskCancel").classList.add("hidden");
+}
+async function toggleTask(t) {
+  await api(`/api/tareas/${t.id}`, { method: "PUT", body: JSON.stringify({ enabled: !t.enabled }) }).catch((e) => toast(e.message, true));
+  loadTasks();
+}
+async function runTaskNow(t) {
+  if (!confirm(`¿Ejecutar ahora «${t.name}»? Atlas empezará en una conversación nueva.`)) return;
+  try {
+    const r = await api(`/api/tareas/${t.id}/ejecutar`, { method: "POST" });
+    toast("Tarea lanzada: la tienes en Atlas y equipo");
+    document.querySelector('nav button[data-view="chat"]').click();
+    state.threadId = r.threadId;
+    loadThreads();
+    follow(r.threadId, r.runId);
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+async function removeTask(t) {
+  if (!confirm(`¿Borrar la tarea «${t.name}»? Las conversaciones que ya creó se quedan.`)) return;
+  await api(`/api/tareas/${t.id}`, { method: "DELETE" }).catch((e) => toast(e.message, true));
+  if (taskEditing === t.id) resetTaskForm();
+  loadTasks();
 }
 
 // ── Biblioteca de la marca (pestaña Equipo) ──
@@ -765,7 +862,7 @@ document.querySelectorAll("nav button").forEach((b) =>
     if (b.dataset.view === "pieces") loadPieces().catch((e) => toast(e.message, true));
     if (b.dataset.view === "trace") loadTrace().catch((e) => toast(e.message, true));
     if (b.dataset.view === "instagram") loadProfiles().catch((e) => toast(e.message, true));
-    if (b.dataset.view === "team") Promise.all([loadLearning(), loadLibrary()]).catch((e) => toast(e.message, true));
+    if (b.dataset.view === "team") Promise.all([loadTasks(), loadLearning(), loadLibrary()]).catch((e) => toast(e.message, true));
   }),
 );
 $("#ruleForm").addEventListener("submit", async (ev) => {
@@ -793,6 +890,29 @@ $("#libForm").addEventListener("submit", async (ev) => {
   }
 });
 $("#libCancel").addEventListener("click", resetDocForm);
+$("#taskFreq").addEventListener("change", syncTaskFreq);
+$("#taskCancel").addEventListener("click", resetTaskForm);
+$("#taskForm").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const f = $("#taskFreq").value;
+  const payload = {
+    name: $("#taskName").value,
+    prompt: $("#taskPrompt").value,
+    brand: $("#taskBrand").value,
+    frequency: f,
+    weekday: f === "semanal" ? Number($("#taskWeekday").value) : null,
+    monthday: f === "mensual" ? Number($("#taskMonthday").value) : null,
+    time: $("#taskTime").value,
+  };
+  try {
+    await api(taskEditing ? `/api/tareas/${taskEditing}` : "/api/tareas", { method: taskEditing ? "PUT" : "POST", body: JSON.stringify(payload) });
+    toast(taskEditing ? "Tarea actualizada" : "Tarea creada");
+    resetTaskForm();
+    loadTasks();
+  } catch (e) {
+    toast(e.message, true);
+  }
+});
 $("#libImport").addEventListener("click", async (ev) => {
   const btn = ev.currentTarget;
   btn.disabled = true;

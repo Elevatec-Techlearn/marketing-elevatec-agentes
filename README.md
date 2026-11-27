@@ -122,6 +122,15 @@ Pide a Atlas «hazme un carrusel listo para publicar sobre…» y Musa lo diseñ
 - Para reels, Musa de momento entrega el guion (escenas, texto en pantalla y locución); el vídeo aún no se genera solo.
 - Si Chrome no está en su ruta habitual, define `CHROME` con la ruta del ejecutable.
 
+## Tareas automáticas
+
+Encargos que Atlas hace solo, cada día, cada semana o cada mes a una hora de Madrid. Cada ejecución crea una conversación «⏱ nombre · fecha» con el resultado. Vienen dos de ejemplo:
+
+- Resumen semanal de novedades: cada lunes a las 08:00, Radar trae las 5 novedades de la semana y Musa propone 3 ideas.
+- Informe mensual de la cuenta: el día 1 a las 09:00, Cifra compara el mes con el anterior y con los referentes, y el gasto de IA.
+
+Se crean, editan, pausan, lanzan al momento y borran en la pestaña Equipo. Solo se ejecutan con el servidor en marcha (`npm start`): comprueba cada minuto si toca alguna, y si el PC estaba apagado a la hora prevista la hace una vez al arrancar. Se guardan en la tabla `agent_tasks` (`src/schedule.ts` calcula los horarios).
+
 ## Seguimiento
 
 La pestaña Seguimiento muestra cada encargo paso a paso: qué agente pensó, a quién encargó qué, cada herramienta con sus argumentos, su tiempo, su coste y si falló, los informes, la revisión de Lupa y la respuesta. Arriba, el resumen del periodo: encargos, fallidos, coste, valoraciones 👍/👎, respuestas corregidas por Lupa, coste por agente y fallos por herramienta. Se guarda en la tabla `agent_run_events`; los encargos anteriores a esta versión solo tienen totales.

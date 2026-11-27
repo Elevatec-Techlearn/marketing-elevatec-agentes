@@ -11,7 +11,8 @@ import { availableModels } from "./models.ts";
 import { normalizeUsername } from "./instagram-analysis.ts";
 import { DEMO_USERNAMES, isDemoMode } from "./instagram-demo.ts";
 import { purgeDemoData, refreshProfile } from "./instagram.ts";
-import { runToEnd, startTurn } from "./runner.ts";
+import { runToEnd, startTask, startTurn } from "./runner.ts";
+import { DEFAULT_TASKS, describeSchedule, isDue, nextOccurrence, validateTask, type TaskInput } from "./schedule.ts";
 import { SqliteStore } from "./store.ts";
 
 /**
@@ -52,6 +53,45 @@ async function refreshTracked() {
   } finally {
     refreshing = false;
   }
+}
+
+/** Tareas automáticas: se mira cada minuto si toca alguna (y al arrancar, por si el PC estaba apagado). */
+let checkingTasks = false;
+async function runDueTasks() {
+  if (checkingTasks) return;
+  checkingTasks = true;
+  try {
+    const now = new Date();
+    for (const task of await store.listTasks()) {
+      if (!isDue(task, now)) continue;
+      try {
+        const { runId } = await startTask(store, task, now);
+        launch(runId);
+        console.log(`[tareas] «${task.name}» lanzada`);
+      } catch (e) {
+        console.error(`[tareas] «${task.name}»:`, e instanceof Error ? e.message : e);
+      }
+    }
+  } finally {
+    checkingTasks = false;
+  }
+}
+
+function taskInput(b: Record<string, unknown>): TaskInput {
+  const t: TaskInput = {
+    name: String(b.name ?? ""),
+    prompt: String(b.prompt ?? ""),
+    brand: String(b.brand ?? ""),
+    frequency: String(b.frequency ?? "") as TaskInput["frequency"],
+    weekday: b.weekday == null || b.weekday === "" ? null : Number(b.weekday),
+    monthday: b.monthday == null || b.monthday === "" ? null : Number(b.monthday),
+    time: String(b.time ?? ""),
+    enabled: b.enabled !== false,
+  };
+  if (t.brand && !loadBrands().some((x) => x.slug === t.brand)) throw new Error(`No hay ninguna marca ${t.brand}`);
+  const errs = validateTask(t);
+  if (errs.length) throw new Error(errs.join(". "));
+  return t;
 }
 
 async function body(req: IncomingMessage): Promise<Record<string, unknown>> {
@@ -213,6 +253,37 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     }
   }
   if (method === "GET" && (m = path.match(/^\/api\/piezas\/([a-z0-9-]+)$/))) return send(res, 200, listPieces(brandOrThrow(m[1]).slug));
+  // Tareas automáticas.
+  if (method === "GET" && path === "/api/tareas") {
+    const now = new Date();
+    return send(
+      res,
+      200,
+      (await store.listTasks()).map((t) => ({ ...t, horario: describeSchedule(t), proxima: t.enabled ? (nextOccurrence(t, now)?.toISOString() ?? null) : null })),
+    );
+  }
+  if (method === "POST" && path === "/api/tareas") return send(res, 200, await store.createTask(taskInput(await body(req))));
+  if ((m = path.match(/^\/api\/tareas\/([\w-]+)(\/ejecutar)?$/))) {
+    const task = await store.getTask(m[1]);
+    if (!task) return send(res, 404, { error: "Tarea no encontrada" });
+    if (method === "POST" && m[2]) {
+      const r = await startTask(store, task);
+      launch(r.runId);
+      return send(res, 200, r);
+    }
+    if (method === "PUT" && !m[2]) {
+      const b = await body(req);
+      // Solo activar o pausar, o la tarea completa.
+      if (Object.keys(b).length === 1 && typeof b.enabled === "boolean") await store.updateTask(task.id, { enabled: b.enabled, ...(b.enabled ? { last_run_at: new Date().toISOString() } : {}) });
+      // Al cambiar el horario no se lanza en el acto por una cita que ya pasó.
+      else await store.updateTask(task.id, { ...taskInput({ ...task, ...b }), last_run_at: new Date().toISOString() });
+      return send(res, 200, await store.getTask(task.id));
+    }
+    if (method === "DELETE" && !m[2]) {
+      await store.deleteTask(task.id);
+      return send(res, 200, { ok: true });
+    }
+  }
   // Seguimiento: encargos recientes, resumen del periodo y eventos paso a paso.
   if (method === "GET" && path === "/api/seguimiento") {
     const days = Math.min(Math.max(Number(url.searchParams.get("dias")) || 30, 1), 365);
@@ -258,6 +329,10 @@ server.listen(PORT, "127.0.0.1", async () => {
   }
   // Retoma los encargos que quedaron a medias si se cerró el programa.
   for (const run of await store.runningRuns()) launch(run.id);
+  const seeded = await store.seedTasks(DEFAULT_TASKS);
+  if (seeded) console.log(`Creadas ${seeded} tareas automáticas de ejemplo (pestaña Equipo).`);
+  void runDueTasks();
+  setInterval(() => void runDueTasks(), 60_000);
   void refreshTracked();
   setInterval(() => void refreshTracked(), 3_600_000);
 });
