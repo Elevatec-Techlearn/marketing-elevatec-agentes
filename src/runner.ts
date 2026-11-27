@@ -45,7 +45,12 @@ export type StepReport = {
 };
 
 /** Avanza la ejecución una llamada al modelo y guarda lo que haya salido. */
-export async function stepOnce(store: Store, runId: string, chat: ChatFn = modelChat): Promise<StepReport> {
+export type StepOptions = {
+  /** Lupa revisa la respuesta final antes de entregarla (por defecto sí). */
+  review?: boolean;
+};
+
+export async function stepOnce(store: Store, runId: string, chat: ChatFn = modelChat, opts: StepOptions = {}): Promise<StepReport> {
   const run = await store.getRun(runId);
   if (!run) throw new Error("Ejecución no encontrada");
   if (run.status !== "running") return { status: run.status, activity: null, error: run.error ?? undefined, handoffs: [] };
@@ -67,6 +72,8 @@ export async function stepOnce(store: Store, runId: string, chat: ChatFn = model
     chat,
     sources: loadSources(),
     extraCost: 0,
+    learned: { rules: await store.listRules(), examples: await store.listExamples() },
+    review: opts.review ?? true,
   };
   const state = run.state as RunState;
 
@@ -92,7 +99,9 @@ export async function stepOnce(store: Store, runId: string, chat: ChatFn = model
       content: h.content,
       meta: { task: h.task, tools: h.tools },
     })),
-    ...(out.done ? [{ thread_id: run.thread_id, run_id: run.id, role: "assistant" as const, agent: "atlas", content: out.reply ?? "" }] : []),
+    ...(out.done
+      ? [{ thread_id: run.thread_id, run_id: run.id, role: "assistant" as const, agent: "atlas", content: out.reply ?? "", ...(out.review ? { meta: { review: out.review } } : {}) }]
+      : []),
   ]);
   const finished = new Date().toISOString();
   await store.updateRun(run.id, {
@@ -113,10 +122,10 @@ export async function stepOnce(store: Store, runId: string, chat: ChatFn = model
 export async function runToEnd(
   store: Store,
   runId: string,
-  opts: { chat?: ChatFn; onStep?: (r: StepReport) => void } = {},
+  opts: StepOptions & { chat?: ChatFn; onStep?: (r: StepReport) => void } = {},
 ): Promise<StepReport> {
   for (;;) {
-    const r = await stepOnce(store, runId, opts.chat);
+    const r = await stepOnce(store, runId, opts.chat, opts);
     opts.onStep?.(r);
     if (r.status !== "running") return r;
     if (r.activity === "Reintentando…") await sleep(3000);

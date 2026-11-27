@@ -13,6 +13,7 @@ import {
   type ProfileReport,
 } from "./instagram.ts";
 import { DEMO_OWN_ACCOUNT, DEMO_USERNAMES, isDemoMode } from "./instagram-demo.ts";
+import { learnedBlock, reviewReply, rulesFor, type Learned, type Review } from "./learning.ts";
 import { modelCost } from "./models.ts";
 import { fetchNews, type Source } from "./radar.ts";
 import type { Store } from "./store.ts";
@@ -35,6 +36,10 @@ export type RunContext = {
   sources: Source[];
   /** Coste de las herramientas que llaman a modelos; stepRun lo suma al paso. */
   extraCost: number;
+  /** Reglas y ejemplos aprobados por el equipo (se añaden al prompt de cada agente). */
+  learned?: Learned;
+  /** Lupa revisa la respuesta final de Atlas antes de entregarla. */
+  review?: boolean;
 };
 
 export type Frame = {
@@ -51,7 +56,16 @@ export type Frame = {
 };
 
 /** `model`: el modelo que eligió el usuario para este encargo (todos los agentes lo usan). */
-export type RunState = { stack: Frame[]; errors?: number; model?: string };
+export type RunState = {
+  stack: Frame[];
+  errors?: number;
+  model?: string;
+  /** Problemas que encontró Lupa en cada revisión (una devolución como mucho). */
+  reviews?: string[][];
+};
+
+/** Lo que se guarda en el mensaje final sobre la revisión de Lupa. */
+export type ReviewNote = { approved: boolean; corrected: boolean; problems: string[]; skipped?: boolean };
 
 export type Handoff = { agent: AgentSlug; task: string; content: string; tools: string[] };
 
@@ -60,6 +74,8 @@ export type StepOutcome = {
   done: boolean;
   /** Respuesta final de Atlas, cuando done. */
   reply?: string;
+  /** Revisión de Lupa de la respuesta final, cuando done. */
+  review?: ReviewNote;
   /** Informes de especialistas terminados en este paso. */
   handoffs: Handoff[];
   activity: string;
@@ -559,6 +575,7 @@ export function initialState(history: { role: "user" | "assistant"; content: str
       {
         agent: "atlas",
         messages: history.map((m) => ({ role: m.role, content: m.content.slice(0, 4000) })),
+        task: [...history].reverse().find((m) => m.role === "user")?.content.slice(0, 4000),
         rounds: 0,
         queue: [],
         toolsUsed: [],
@@ -576,7 +593,7 @@ export async function stepRun(state: RunState, ctx: RunContext, chat: ChatFn, no
   ctx.extraCost = 0;
   const res = await chat({
     model: state.model ?? rt.model,
-    messages: [{ role: "system", content: rt.system(ctx) }, ...frame.messages],
+    messages: [{ role: "system", content: rt.system(ctx) + learnedBlock(ctx.learned, frame.agent, frame.task ?? "") }, ...frame.messages],
     tools: [...rt.tools.map((t) => t.spec), ...(frame.agent === "atlas" ? [DELEGATE] : [])],
     toolChoice: finalRound ? "none" : "auto",
     maxTokens: rt.maxTokens,
@@ -643,6 +660,30 @@ export async function stepRun(state: RunState, ctx: RunContext, chat: ChatFn, no
 
   // Sin herramientas: el agente ha terminado su respuesta.
   const text = (res.message.content ?? "").trim() || "No he conseguido una respuesta.";
+  if (!frame.callId && ctx.review) {
+    const reviews = (state.reviews ??= []);
+    if (reviews.length === 0) {
+      const review = await lupa(state, frame, ctx, chat, text, res.finishReason === "length");
+      out.cost += modelCost(review.model, review.usage, now);
+      out.usage = { prompt_tokens: out.usage.prompt_tokens + review.usage.prompt_tokens, completion_tokens: out.usage.completion_tokens + review.usage.completion_tokens };
+      reviews.push(review.problems);
+      if (!review.approved) {
+        // Atlas recibe los fallos y reescribe la respuesta en el siguiente paso.
+        frame.messages.push({ role: "assistant", content: text });
+        frame.messages.push({
+          role: "user",
+          content: `Revisión de Lupa (control de calidad), antes de entregar tu respuesta:
+${review.problems.map((p) => `- ${p}`).join("\n")}
+Reescribe la respuesta completa corrigiendo esto. Si un dato no está en los informes, quítalo o pídelo al agente que toque. No menciones la revisión.`,
+        });
+        out.activity = "Lupa ha encontrado fallos y Atlas corrige la respuesta";
+        return out;
+      }
+      out.review = { approved: true, corrected: false, problems: [], ...(review.skipped ? { skipped: true } : {}) };
+    } else {
+      out.review = { approved: true, corrected: true, problems: reviews[0] };
+    }
+  }
   state.stack.pop();
   if (!frame.callId) {
     out.done = true;
@@ -661,4 +702,18 @@ export async function stepRun(state: RunState, ctx: RunContext, chat: ChatFn, no
     out.activity = `${agentName(parent.agent)} revisa el informe de ${agentName(frame.agent)}`;
   }
   return out;
+}
+
+/** Lupa revisa la respuesta de Atlas con los informes que recibió en este encargo. */
+function lupa(state: RunState, frame: Frame, ctx: RunContext, chat: ChatFn, reply: string, truncated: boolean): Promise<Review> {
+  return reviewReply(chat, {
+    model: state.model ?? DEFAULT_MODEL,
+    brand: ctx.brand,
+    today: ctx.today,
+    rules: rulesFor(ctx.learned?.rules ?? [], ["atlas", "lupa"]),
+    request: frame.task ?? "",
+    reports: frame.messages.filter((m) => m.role === "tool").map((m) => String(m.content ?? "")),
+    reply,
+    truncated,
+  });
 }

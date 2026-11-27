@@ -95,7 +95,7 @@ describe("encargo completo en la base local", () => {
     const store = new SqliteStore(":memory:");
     const { chat } = fakeChat([delegate("c1", "pluma", "caption auditoría"), say("Caption: ¿Te recomienda ChatGPT?"), say("Aquí tienes el caption")]);
     const { threadId, runId } = await startTurn(store, { text: "Escríbeme un caption" });
-    const final = await runToEnd(store, runId, { chat });
+    const final = await runToEnd(store, runId, { chat, review: false });
     assert.equal(final.status, "done");
     const msgs = await store.listMessages(threadId);
     assert.deepEqual(msgs.map((m) => `${m.role}:${m.agent}`), ["user:atlas", "handoff:pluma", "assistant:atlas"]);
@@ -111,7 +111,7 @@ describe("encargo completo en la base local", () => {
     const store = new SqliteStore(":memory:");
     const { chat } = fakeChat([new Error("La API key de DeepSeek no es válida")]);
     const { threadId, runId } = await startTurn(store, { text: "hola" });
-    const final = await runToEnd(store, runId, { chat });
+    const final = await runToEnd(store, runId, { chat, review: false });
     assert.equal(final.status, "failed");
     const last = (await store.listMessages(threadId)).at(-1)!;
     assert.match(last.content, /API key de DeepSeek/);
@@ -125,8 +125,8 @@ describe("encargo completo en la base local", () => {
     const steps: string[] = [];
     // Sin esperar los 3 s del reintento: se avanza a mano.
     const { stepOnce } = await import("../src/runner.ts");
-    steps.push((await stepOnce(store, runId, chat)).activity ?? "");
-    steps.push((await stepOnce(store, runId, chat)).status);
+    steps.push((await stepOnce(store, runId, chat, { review: false })).activity ?? "");
+    steps.push((await stepOnce(store, runId, chat, { review: false })).status);
     assert.deepEqual(steps, ["Reintentando…", "done"]);
   });
 });

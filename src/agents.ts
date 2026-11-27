@@ -8,7 +8,10 @@ export const SPECIALISTS = ["lince", "musa", "pluma", "radar", "brujula", "cifra
 export type Specialist = (typeof SPECIALISTS)[number];
 export type AgentSlug = "atlas" | Specialist;
 
-export type AgentCard = { slug: AgentSlug; name: string; role: string; description: string; color: string };
+/** Lupa no recibe encargos: revisa la respuesta final de Atlas antes de entregarla. */
+export type CardSlug = AgentSlug | "lupa";
+
+export type AgentCard = { slug: CardSlug; name: string; role: string; description: string; color: string };
 
 export const AGENT_ROSTER: AgentCard[] = [
   {
@@ -60,7 +63,17 @@ export const AGENT_ROSTER: AgentCard[] = [
     description: "Sigue la evolución de la cuenta de Instagram de la marca, la compara con la competencia y controla el gasto de IA.",
     color: "#64748B",
   },
+  {
+    slug: "lupa",
+    name: "Lupa",
+    role: "Control de calidad",
+    description: "Revisa cada respuesta antes de entregártela: datos que salgan de los informes, reglas de la marca y nada cortado. Si falla, se la devuelve a Atlas.",
+    color: "#DC2626",
+  },
 ];
+
+/** Quién puede tener reglas aprendidas: cualquier agente, Lupa o todos a la vez. */
+export const RULE_TARGETS: string[] = ["todos", "atlas", ...SPECIALISTS, "lupa"];
 
 export function agentCard(slug: string): AgentCard {
   return AGENT_ROSTER.find((a) => a.slug === slug) ?? { slug: "atlas", name: slug, role: "", description: "", color: "#64748B" };

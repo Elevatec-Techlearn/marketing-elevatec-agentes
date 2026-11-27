@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { AGENT_ROSTER } from "./agents.ts";
+import { AGENT_ROSTER, RULE_TARGETS } from "./agents.ts";
 import { loadBrands, ROOT } from "./config.ts";
 import { loadUserEnv } from "./env.ts";
 import { availableEngines } from "./geo.ts";
@@ -64,6 +64,13 @@ async function body(req: IncomingMessage): Promise<Record<string, unknown>> {
 function send(res: ServerResponse, status: number, data: unknown) {
   res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
   res.end(JSON.stringify(data));
+}
+
+/** El encargo al que respondía un mensaje de Atlas: el último mensaje del usuario anterior a él. */
+async function previousUserText(threadId: string, messageId: string): Promise<string> {
+  const msgs = await store.listMessages(threadId);
+  const i = msgs.findIndex((x) => x.id === messageId);
+  return msgs.slice(0, i).reverse().find((x) => x.role === "user")?.content ?? "";
 }
 
 function parseUser(raw: unknown): string {
@@ -130,6 +137,39 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     if (!run) return send(res, 404, { error: "Ejecución no encontrada" });
     if (run.status === "running") launch(run.id);
     return send(res, 200, { status: run.status, activity: run.activity, error: run.error, cost_usd: run.cost_usd, steps: run.steps });
+  }
+  // Aprendizaje: 👍 guarda la respuesta como ejemplo del agente; 👎 con nota la convierte en regla.
+  if (method === "POST" && (m = path.match(/^\/api\/messages\/([\w-]+)\/rating$/))) {
+    const msg = await store.getMessage(m[1]);
+    if (!msg || (msg.role !== "assistant" && msg.role !== "handoff") || msg.meta.error) return send(res, 404, { error: "Mensaje no valorable" });
+    const b = await body(req);
+    if (b.rating === "up") {
+      const task = msg.role === "handoff" ? String(msg.meta.task ?? "") : await previousUserText(msg.thread_id, msg.id);
+      const example = await store.addExample({ agent: msg.agent, task, content: msg.content });
+      await store.updateMessageMeta(msg.id, { rating: "up", example_id: example.id });
+      return send(res, 200, { ok: true, example });
+    }
+    if (b.rating === "down") {
+      const note = String(b.note ?? "").trim().slice(0, 500);
+      const rule = note ? await store.addRule(msg.agent, note) : null;
+      await store.updateMessageMeta(msg.id, { rating: "down", ...(note ? { note, rule_id: rule!.id } : {}) });
+      return send(res, 200, { ok: true, rule });
+    }
+    return send(res, 400, { error: "La valoración tiene que ser up o down" });
+  }
+  if (method === "GET" && path === "/api/learning")
+    return send(res, 200, { rules: await store.listRules(), examples: await store.listExamples(), targets: RULE_TARGETS });
+  if (method === "POST" && path === "/api/rules") {
+    const b = await body(req);
+    const agent = String(b.agent ?? "");
+    const rule = String(b.rule ?? "").trim();
+    if (!RULE_TARGETS.includes(agent)) return send(res, 400, { error: "Agente no válido" });
+    if (!rule || rule.length > 500) return send(res, 400, { error: "La regla tiene que tener entre 1 y 500 caracteres" });
+    return send(res, 200, await store.addRule(agent, rule));
+  }
+  if (method === "DELETE" && (m = path.match(/^\/api\/(rules|examples)\/([\w-]+)$/))) {
+    await (m[1] === "rules" ? store.deleteRule(m[2]) : store.deleteExample(m[2]));
+    return send(res, 200, { ok: true });
   }
   if (method === "GET" && path === "/api/profiles") return send(res, 200, await store.listProfiles());
   if (method === "POST" && path === "/api/profiles") {

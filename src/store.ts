@@ -96,6 +96,10 @@ export type NewsRow = {
   summary: string;
 };
 
+/** Lo que el usuario enseña a cada agente: textos aprobados y correcciones convertidas en reglas. */
+export type Example = { id: string; agent: string; task: string; content: string; created_at: string };
+export type Rule = { id: string; agent: string; rule: string; created_at: string };
+
 export type Spend = { runs: number; cost_usd: number; input_tokens: number; output_tokens: number };
 
 export interface Store {
@@ -133,6 +137,16 @@ export interface Store {
   saveNews(items: NewsRow[]): Promise<void>;
   /** Borra perfiles, publicaciones e histórico cuyo usuario o id empieza por `prefix`. Devuelve los perfiles borrados. */
   deleteIgByPrefix(prefix: string): Promise<number>;
+
+  getMessage(id: string): Promise<Message | null>;
+  /** Mezcla `patch` en el meta del mensaje (valoración, revisión…). */
+  updateMessageMeta(id: string, patch: Record<string, unknown>): Promise<void>;
+  addExample(e: { agent: string; task: string; content: string }): Promise<Example>;
+  listExamples(agent?: string): Promise<Example[]>;
+  deleteExample(id: string): Promise<void>;
+  addRule(agent: string, rule: string): Promise<Rule>;
+  listRules(agent?: string): Promise<Rule[]>;
+  deleteRule(id: string): Promise<void>;
 }
 
 const SCHEMA = `
@@ -173,6 +187,12 @@ CREATE TABLE IF NOT EXISTS ig_profile_snapshots (
 CREATE TABLE IF NOT EXISTS ig_hashtag_searches (
   hashtag TEXT PRIMARY KEY, hashtag_id TEXT NOT NULL,
   first_searched_at TEXT NOT NULL, last_searched_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS agent_examples (
+  id TEXT PRIMARY KEY, agent TEXT NOT NULL, task TEXT NOT NULL, content TEXT NOT NULL, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS agent_rules (
+  id TEXT PRIMARY KEY, agent TEXT NOT NULL, rule TEXT NOT NULL, created_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS radar_news (
   link TEXT PRIMARY KEY, title TEXT NOT NULL, source TEXT NOT NULL, published_at TEXT,
@@ -403,6 +423,41 @@ export class SqliteStore implements Store {
     this.run("DELETE FROM ig_posts WHERE substr(id, 1, ?) = ? OR substr(username, 1, ?) = ?", n, prefix, n, prefix);
     this.run("DELETE FROM ig_profile_snapshots WHERE substr(username, 1, ?) = ?", n, prefix);
     return this.run("DELETE FROM ig_profiles WHERE substr(username, 1, ?) = ?", n, prefix);
+  }
+  async getMessage(id: string) {
+    const r = this.get("SELECT * FROM agent_messages WHERE id = ?", id);
+    return r ? toMessage(r) : null;
+  }
+  async updateMessageMeta(id: string, patch: Record<string, unknown>) {
+    const m = await this.getMessage(id);
+    if (!m) throw new Error("Mensaje no encontrado");
+    this.run("UPDATE agent_messages SET meta = ? WHERE id = ?", JSON.stringify({ ...m.meta, ...patch }), id);
+  }
+  async addExample(e: { agent: string; task: string; content: string }): Promise<Example> {
+    const row: Example = { id: randomUUID(), agent: e.agent, task: e.task, content: e.content, created_at: now() };
+    this.run("INSERT INTO agent_examples VALUES (?,?,?,?,?)", row.id, row.agent, row.task, row.content, row.created_at);
+    return row;
+  }
+  async listExamples(agent?: string) {
+    return (agent
+      ? this.all("SELECT * FROM agent_examples WHERE agent = ? ORDER BY created_at DESC", agent)
+      : this.all("SELECT * FROM agent_examples ORDER BY created_at DESC")) as Example[];
+  }
+  async deleteExample(id: string) {
+    this.run("DELETE FROM agent_examples WHERE id = ?", id);
+  }
+  async addRule(agent: string, rule: string): Promise<Rule> {
+    const row: Rule = { id: randomUUID(), agent, rule, created_at: now() };
+    this.run("INSERT INTO agent_rules VALUES (?,?,?,?)", row.id, row.agent, row.rule, row.created_at);
+    return row;
+  }
+  async listRules(agent?: string) {
+    return (agent
+      ? this.all("SELECT * FROM agent_rules WHERE agent = ? ORDER BY created_at", agent)
+      : this.all("SELECT * FROM agent_rules ORDER BY created_at")) as Rule[];
+  }
+  async deleteRule(id: string) {
+    this.run("DELETE FROM agent_rules WHERE id = ?", id);
   }
   async saveNews(items: NewsRow[]) {
     const stmt = this.db.prepare("INSERT INTO radar_news VALUES (?,?,?,?,?,?) ON CONFLICT(link) DO NOTHING");
