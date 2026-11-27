@@ -131,6 +131,8 @@ export interface Store {
   /** Alta del hashtag o, si ya existe, actualiza la fecha de la última consulta. */
   saveHashtag(tag: string, hashtagId: string): Promise<void>;
   saveNews(items: NewsRow[]): Promise<void>;
+  /** Borra perfiles, publicaciones e histórico cuyo usuario o id empieza por `prefix`. Devuelve los perfiles borrados. */
+  deleteIgByPrefix(prefix: string): Promise<number>;
 }
 
 const SCHEMA = `
@@ -395,6 +397,12 @@ export class SqliteStore implements Store {
       now(),
       now(),
     );
+  }
+  async deleteIgByPrefix(prefix: string) {
+    const n = prefix.length;
+    this.run("DELETE FROM ig_posts WHERE substr(id, 1, ?) = ? OR substr(username, 1, ?) = ?", n, prefix, n, prefix);
+    this.run("DELETE FROM ig_profile_snapshots WHERE substr(username, 1, ?) = ?", n, prefix);
+    return this.run("DELETE FROM ig_profiles WHERE substr(username, 1, ?) = ?", n, prefix);
   }
   async saveNews(items: NewsRow[]) {
     const stmt = this.db.prepare("INSERT INTO radar_news VALUES (?,?,?,?,?,?) ON CONFLICT(link) DO NOTHING");

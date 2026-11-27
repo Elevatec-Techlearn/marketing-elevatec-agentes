@@ -6,7 +6,8 @@ import { loadBrands, ROOT } from "./config.ts";
 import { loadUserEnv } from "./env.ts";
 import { availableEngines } from "./geo.ts";
 import { normalizeUsername } from "./instagram-analysis.ts";
-import { refreshProfile } from "./instagram.ts";
+import { DEMO_USERNAMES, isDemoMode } from "./instagram-demo.ts";
+import { purgeDemoData, refreshProfile } from "./instagram.ts";
 import { runToEnd, startTurn } from "./runner.ts";
 import { SqliteStore } from "./store.ts";
 
@@ -97,6 +98,8 @@ async function route(req: IncomingMessage, res: ServerResponse) {
         deepseek: !!process.env.DEEPSEEK_API_KEY,
         meta: !!(process.env.META_IG_ACCESS_TOKEN && process.env.META_IG_USER_ID),
       },
+      instagram_demo: isDemoMode(),
+      cuentas_demo: isDemoMode() ? DEMO_USERNAMES : [],
       motores_geo: availableEngines(),
       agentes: AGENT_ROSTER,
       marcas: loadBrands().map((b) => ({ slug: b.slug, name: b.name, interna: b.interna })),
@@ -150,8 +153,12 @@ const server = createServer((req, res) => {
 server.listen(PORT, "127.0.0.1", async () => {
   console.log(`Agentes de Elevatec en http://localhost:${PORT}`);
   if (!process.env.DEEPSEEK_API_KEY) console.log("Aviso: falta DEEPSEEK_API_KEY; los agentes no podrán responder.");
-  if (!process.env.META_IG_ACCESS_TOKEN || !process.env.META_IG_USER_ID)
-    console.log("Aviso: faltan META_IG_ACCESS_TOKEN y META_IG_USER_ID; Lince y Cifra no podrán leer Instagram.");
+  if (isDemoMode())
+    console.log("Instagram en modo demo (cuentas de ejemplo) hasta que guardes META_IG_ACCESS_TOKEN y META_IG_USER_ID.");
+  else {
+    const purged = await purgeDemoData(store);
+    if (purged) console.log(`Token de Meta encontrado: borrados ${purged} perfiles de ejemplo del modo demo.`);
+  }
   // Retoma los encargos que quedaron a medias si se cerró el programa.
   for (const run of await store.runningRuns()) launch(run.id);
   void refreshTracked();

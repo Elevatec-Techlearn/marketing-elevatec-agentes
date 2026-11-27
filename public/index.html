@@ -21,6 +21,8 @@
   .chip { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: var(--bg); border: 1px solid var(--border); color: var(--slate); }
   .chip.ok { background: #E9F7EF; border-color: #BFE5CD; color: #1E7A43; }
   .chip.bad { background: #FDECEC; border-color: #F5C2C2; color: var(--red); }
+  .chip.warn { background: #FFF6E0; border-color: #F2D589; color: #8A6100; }
+  .demo { background: #FFF6E0; border: 1px solid #F2D589; color: #8A6100; border-radius: 8px; padding: 8px 12px; margin: 0 0 14px; font-size: 13px; }
   nav { display: flex; gap: 4px; padding: 0 24px; background: var(--card); border-bottom: 1px solid var(--border); }
   nav button { border: 0; background: none; padding: 10px 12px; cursor: pointer; color: var(--grey); border-bottom: 2px solid transparent; margin-bottom: -1px; }
   nav button.on { color: var(--ink); font-weight: 600; border-color: var(--blue); }
@@ -116,6 +118,7 @@
       <label class="sub" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="follow" checked /> Seguir cada semana</label>
       <button class="btn" type="submit" id="addBtn">Analizar</button>
     </form>
+    <p class="demo hidden" id="demoNote"></p>
     <p class="note">Solo cuentas business o creator públicas (API oficial de Meta). Los perfiles en seguimiento se actualizan solos cuando sus datos tienen más de 7 días y la web está abierta.</p>
     <div id="profiles"></div>
   </section>
@@ -178,10 +181,15 @@ async function loadEstado() {
   const e = state.estado;
   $("#chips").replaceChildren(
     h("span", { class: "chip " + (e.claves.deepseek ? "ok" : "bad") }, e.claves.deepseek ? "DeepSeek conectado" : "Falta la clave de DeepSeek"),
-    h("span", { class: "chip " + (e.claves.meta ? "ok" : "bad") }, e.claves.meta ? "Instagram conectado" : "Falta el token de Meta"),
+    h("span", { class: "chip " + (e.claves.meta ? "ok" : "warn") }, e.claves.meta ? "Instagram conectado" : "Instagram en modo demo"),
     h("span", { class: "chip" }, "Motores GEO: " + e.motores_geo.join(", ")),
     h("span", { class: "chip" }, `Gasto IA este mes: ${e.gasto_mes.cost_usd.toFixed(3)} $ (${e.gasto_mes.runs} encargos)`),
   );
+  const note = $("#demoNote");
+  note.classList.toggle("hidden", !e.instagram_demo);
+  note.textContent = e.instagram_demo
+    ? "Modo demo: aún no hay token de Meta, así que Lince y Cifra trabajan con cuentas de ejemplo inventadas (" + e.cuentas_demo.map((u) => "@" + u).join(", ") + "). Sirven para probar, no para sacar conclusiones. Con el token, pasan solos a datos reales y estas se borran."
+    : "";
   const sel = $("#brand");
   sel.replaceChildren(...e.marcas.map((b) => h("option", { value: b.slug }, b.name)));
   if (!state.brand) state.brand = (e.marcas.find((b) => b.interna) || e.marcas[0] || {}).slug || "";
@@ -209,7 +217,7 @@ async function loadThreads() {
 }
 
 const STARTERS = [
-  "Analiza @hubspot y @semrush: qué publican, qué formato les funciona y qué podemos aprender",
+  "Compara las cuentas de Instagram que tenemos (o las de ejemplo) y dime qué formato funciona mejor",
   "Busca 5 perfiles de agencias de IA en español que funcionen bien en Instagram y dame ideas para nosotros",
   "Novedades de IA de esta semana que nos sirvan para contenido, con 3 ideas de reels",
   "Audita elevatectechlearn.com y mira si ChatGPT o DeepSeek nos recomiendan",

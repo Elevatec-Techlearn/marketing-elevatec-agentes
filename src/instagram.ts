@@ -5,6 +5,7 @@ import {
   type HashtagStats,
   type ProfileStats,
 } from "./instagram-analysis.ts";
+import { DEMO_PREFIX, demoBusinessDiscovery, demoHashtagTop, demoSnapshots, isDemoMode } from "./instagram-demo.ts";
 import { businessDiscovery, hashtagId, hashtagTopMedia } from "./instagram-graph.ts";
 import type { IgProfile, Snapshot, Store } from "./store.ts";
 
@@ -48,9 +49,10 @@ function toReport(p: IgProfile): ProfileReport {
 
 /** Consulta el perfil en Meta, lo guarda y devuelve el análisis de sus últimas publicaciones. */
 export async function refreshProfile(store: Store, username: string, limit = 25): Promise<ProfileReport> {
+  const demo = isDemoMode();
   let data: Awaited<ReturnType<typeof businessDiscovery>>;
   try {
-    data = await businessDiscovery(username, limit);
+    data = demo ? demoBusinessDiscovery(username, limit) : await businessDiscovery(username, limit);
   } catch (e) {
     await store.setProfileError(username, e instanceof Error ? e.message : "error");
     throw e;
@@ -97,7 +99,13 @@ export async function refreshProfile(store: Store, username: string, limit = 25)
     media_count: profile.media_count,
     avg_engagement: stats.avg_engagement,
   });
+  if (demo) for (const s of demoSnapshots(username)) await store.saveSnapshot(s);
   return toReport(saved);
+}
+
+/** Borra los datos de las cuentas de ejemplo (al pasar a la API real). */
+export async function purgeDemoData(store: Store): Promise<number> {
+  return store.deleteIgByPrefix(DEMO_PREFIX);
 }
 
 /** Perfil ya guardado (sin llamar a Meta), o null si nunca se ha consultado. */
@@ -117,6 +125,8 @@ export type HashtagReport = { hashtag: string; stats: HashtagStats; hashtags_thi
 
 /** Top de un hashtag. Lleva la cuenta del límite semanal antes de gastar uno nuevo. */
 export async function hashtagReport(store: Store, tag: string): Promise<HashtagReport> {
+  // En modo demo no se gasta del límite semanal de Meta ni se guarda nada.
+  if (isDemoMode()) return { hashtag: tag, stats: analyzeHashtag(tag, demoHashtagTop(tag)), hashtags_this_week: 0 };
   const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
   const known = await store.getHashtag(tag);
   const used = await store.countHashtagsSince(weekAgo);

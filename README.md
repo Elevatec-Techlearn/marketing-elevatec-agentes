@@ -40,6 +40,43 @@ La web y la línea de comandos las leen de las variables de usuario de Windows, 
 
 El token de Meta sale de una app de Meta con Facebook Login, vinculada a la cuenta profesional de Instagram de Elevatec y a su página de Facebook, con los permisos `instagram_basic`, `instagram_manage_insights` y `pages_read_engagement`. Para los hashtags hace falta además la función "Instagram Public Content Access". Lo más cómodo es un token de usuario del sistema de Business Manager, que no caduca.
 
+## Conseguir el token de Meta (Lince y Cifra)
+
+Meta va cambiando los nombres de los menús; si alguno no coincide, busca el más parecido.
+
+**Antes de empezar.** La cuenta de Instagram de la marca tiene que ser profesional (empresa o creador) y estar vinculada a una página de Facebook en la que tengas control total. Se comprueba en Instagram, en Configuración → Tipo de cuenta y herramientas, y en la página de Facebook, en Configuración → Cuentas vinculadas.
+
+**1. Crear la app** (solo la primera vez):
+- Entra en [developers.facebook.com/apps](https://developers.facebook.com/apps) con tu Facebook y pulsa **Crear app**.
+- Si te pide un caso de uso, elige **Otro** y el tipo **Empresa** (Business).
+- Dentro de la app, añade el producto **Instagram** con la opción de configurar la API **con inicio de sesión de Facebook**.
+- No hace falta revisión de Meta: la app solo lee vuestra propia cuenta.
+
+**2. Sacar un token** en el [Explorador de la Graph API](https://developers.facebook.com/tools/explorer):
+- En "Meta App", elige tu app. En "Usuario o página", elige **Obtener token de acceso de usuario**.
+- Marca los permisos `instagram_basic`, `instagram_manage_insights`, `pages_read_engagement` y `pages_show_list`.
+- Pulsa **Generate Access Token** y, en la ventana de Facebook, elige la página y la cuenta de Instagram de la marca.
+
+**3. Alargarlo a 60 días:**
+- Copia el token en el [Depurador de tokens](https://developers.facebook.com/tools/debug/accesstoken), pulsa **Depurar** y abajo **Ampliar token de acceso** (Extend Access Token).
+- El token nuevo dura unos 60 días. Cuando caduque, los agentes dirán "El token de Meta ha caducado" y se repiten los pasos 2 y 3.
+
+**4. El id de la cuenta de Instagram.** En el explorador, con el token puesto, haz la consulta `me/accounts?fields=name,instagram_business_account` y pulsa Enviar. El número que aparece en `instagram_business_account → id`, junto a la página de la marca, es el `META_IG_USER_ID`.
+
+**5. Guardarlos** en una terminal:
+
+```bash
+setx META_IG_ACCESS_TOKEN "el-token-de-60-dias"
+setx META_IG_USER_ID "el-id-del-paso-4"
+```
+
+**Sin caducidad (opcional).** Si la página y la cuenta de Instagram están en el portfolio de empresa de Meta, se puede crear un usuario del sistema y generar un token que no caduca:
+- Configuración del negocio → Usuarios del sistema → Añadir.
+- Asígnale la app, la página y la cuenta de Instagram.
+- Genera el token con los mismos cuatro permisos y sin caducidad.
+
+Meta recomienda renovarlo igualmente cada 60 días.
+
 ## Uso
 
 ```bash

@@ -12,6 +12,7 @@ import {
   storedProfile,
   type ProfileReport,
 } from "./instagram.ts";
+import { DEMO_OWN_ACCOUNT, DEMO_USERNAMES, isDemoMode } from "./instagram-demo.ts";
 import { fetchNews, type Source } from "./radar.ts";
 import type { Store } from "./store.ts";
 import { auditSite, fetchHtml, pageText } from "./web.ts";
@@ -388,7 +389,7 @@ const CIFRA_TOOLS: ToolDef[] = [
     ),
     activity: (a) => `Cifra revisa las métricas de @${ig(a.usuario) ?? "la marca"}`,
     run: async (ctx, a) => {
-      const u = ig(a.usuario) ?? ctx.brand.instagram;
+      const u = ig(a.usuario) ?? (isDemoMode() ? DEMO_OWN_ACCOUNT : ctx.brand.instagram);
       if (!u) return { error: "La marca no tiene Instagram configurado: indica un usuario" };
       let perfil: ReturnType<typeof compactProfile> | { error: string };
       try {
@@ -424,6 +425,13 @@ function brandLine(ctx: RunContext): string {
 }
 
 const PLAIN = "Escribe en texto plano: sin markdown, sin asteriscos ni almohadillas; listas con guiones.";
+
+/** Aviso para los agentes que tocan Instagram mientras no hay token de Meta. */
+function igDemoNote(): string {
+  if (!isDemoMode()) return "";
+  return `
+MODO DEMO DE INSTAGRAM: todavía no hay token de Meta. Solo existen las cuentas de ejemplo ${DEMO_USERNAMES.map((u) => "@" + u).join(", ")} (@${DEMO_OWN_ACCOUNT} hace de la propia marca), con datos inventados y sin enlaces. Si usas datos de Instagram, empieza avisando de que son de ejemplo y no saques conclusiones reales de ellos.`;
+}
 const NO_INVENT = "Nunca inventes datos, cifras, cuentas, noticias ni fechas. Si una herramienta falla, dilo en el informe.";
 
 type Runtime = { model: string; maxTokens: number; temperature: number; tools: ToolDef[]; system: (ctx: RunContext) => string };
@@ -449,11 +457,11 @@ Cómo trabajas:
 4. Responde en español, tuteando, breve y concreto: cifras reales, enlaces cuando los haya y, al final, 1-3 siguientes pasos. Si un agente no consigue los datos, dilo.
 5. No puedes publicar, enviar mensajes ni gastar dinero. Si te lo piden, deja el contenido preparado y di que lo publique una persona.
 6. No pidas ni compartas datos personales de clientes, leads ni menores.
-${PLAIN}`,
+${PLAIN}${igDemoNote()}`,
   },
   lince: {
     model: DEFAULT_MODEL,
-    maxTokens: 2500,
+    maxTokens: 4000,
     temperature: 0.3,
     tools: LINCE_TOOLS,
     system: (ctx) => `Eres Lince, el analista de Instagram del equipo de marketing. Hoy es ${ctx.today}. ${brandLine(ctx)}
@@ -465,7 +473,8 @@ Tu informe, en español:
 - Las 3-5 publicaciones que más funcionan, con su enlace y por qué (gancho, formato, tema).
 - Patrones: ganchos, longitud del texto, hashtags, días y franjas (hora de Madrid).
 - 3 conclusiones accionables para la marca.
-${NO_INVENT} ${PLAIN}`,
+Sé conciso: como mucho unas 700 palabras; con muchas cuentas, resume las que menos aportan.
+${NO_INVENT} ${PLAIN}${igDemoNote()}`,
   },
   musa: {
     model: DEFAULT_MODEL,
@@ -481,7 +490,7 @@ Por defecto propones 5 ideas. Para cada una:
 - Estructura: 3-5 pasos o slides.
 - Por qué funciona: el dato, el patrón o la noticia en que te basas, citando la fuente.
 - CTA.
-Ideas concretas que un equipo pequeño pueda producir esta semana. Inspírate en los patrones, no copies publicaciones. ${NO_INVENT} ${PLAIN}`,
+Ideas concretas que un equipo pequeño pueda producir esta semana. Inspírate en los patrones, no copies publicaciones. ${NO_INVENT} ${PLAIN}${igDemoNote()}`,
   },
   pluma: {
     model: DEFAULT_MODEL,
@@ -525,7 +534,7 @@ Tu informe: qué está bien, qué falla (priorizado por impacto) y 3-5 acciones 
     tools: CIFRA_TOOLS,
     system: (ctx) => `Eres Cifra, el analista de métricas del equipo de marketing. Hoy es ${ctx.today}. ${brandLine(ctx)}
 Usa metricas_cuenta para la cuenta de Instagram de la marca (análisis y evolución con las fotos guardadas), perfiles_guardados para compararla con los referentes que sigue Lince y gasto_ia para lo que han costado los agentes.
-Tu informe: cifras clave con su variación (seguidores, engagement medio, publicaciones por semana), comparación con los referentes, qué publicaciones han ido mejor y 3 recomendaciones. La evolución solo existe desde que se empezó a guardar: si hay pocas fotos, dilo. No tienes alcance ni impresiones: no los des. ${NO_INVENT} ${PLAIN}`,
+Tu informe: cifras clave con su variación (seguidores, engagement medio, publicaciones por semana), comparación con los referentes, qué publicaciones han ido mejor y 3 recomendaciones. La evolución solo existe desde que se empezó a guardar: si hay pocas fotos, dilo. No tienes alcance ni impresiones: no los des. ${NO_INVENT} ${PLAIN}${igDemoNote()}`,
   },
 };
 
