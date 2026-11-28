@@ -134,7 +134,7 @@ Pide a Atlas «hazme un carrusel listo para publicar sobre…» y Musa lo diseñ
 
 - Cada pieza queda en `piezas/<marca>/<fecha>-<título>/`: un PNG y un HTML por slide, `CAPTION.txt` y `pieza.json`. No se sube a git.
 - La pestaña Piezas las muestra; desde ahí se descarga cada PNG y se copia el caption. Los enlaces que da Musa (`http://localhost:4321/#pieza/...`) abren la pieza.
-- Reels: pide «hazme un reel sobre…» y Musa lo produce con `crear_reel` (`src/reels.ts`). Cada escena es como una slide del carrusel, en vertical (1080×1920) y con su frase de locución; el texto aparece por partes mientras habla la voz cedar de OpenAI (castellano), con zoom lento, fundidos y una base musical de tonos puros que baja cuando habla la voz, al volumen de Instagram. Duración ≈ caracteres de locución / 15 + 0,5 s por escena; más de 60 s se rechaza antes de generar. Tarda en torno a un minuto y cuesta menos de un céntimo de voz. Sin `OPENAI_API_KEY` sale solo con música. Necesita ffmpeg y Chrome o Edge.
+- Reels: pide «hazme un reel sobre…» y Musa lo produce con `crear_reel` (`src/reels.ts`). Cada escena es como una slide del carrusel, en vertical (1080×1920) y con su frase de locución; el texto aparece por partes mientras habla la voz cedar de OpenAI (castellano), con la imagen quieta, fundidos entre escenas y una base musical de tonos puros que baja cuando habla la voz, al volumen de Instagram. Duración ≈ caracteres de locución / 15 + 0,5 s por escena; más de 60 s se rechaza antes de generar. Tarda en torno a un minuto y cuesta menos de un céntimo de voz. Sin `OPENAI_API_KEY` sale solo con música. Necesita ffmpeg y Chrome o Edge.
 - Si Chrome no está en su ruta habitual, define `CHROME` con la ruta del ejecutable.
 
 ## La oficina

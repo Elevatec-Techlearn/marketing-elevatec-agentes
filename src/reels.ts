@@ -7,7 +7,7 @@ import { checkCarousel, ORBIT, piecesDir, plain, screenshotAt, slideBody, slug, 
 /**
  * Reels automáticos: Musa escribe las escenas (los mismos tipos que las slides del carrusel) y la
  * frase que se oye en cada una. Cada escena se pinta en vertical (1080×1920) en varios estados para
- * que el texto aparezca por partes mientras habla la voz; ffmpeg lo monta con un zoom lento,
+ * que el texto aparezca por partes mientras habla la voz; ffmpeg lo monta con la imagen quieta,
  * fundidos, la voz cedar de OpenAI y una base musical de tonos puros (sin derechos de terceros).
  * Sin OPENAI_API_KEY sale solo con música. Resultado: piezas/<marca>/<fecha>-<título>/reel.mp4.
  */
@@ -250,7 +250,7 @@ export async function createReel(
     })();
     const [voiceDurs] = await Promise.all([voices, images]);
 
-    // 3. Un clip por escena: las partes aparecen con un fundido y la imagen se acerca despacio.
+    // 3. Un clip por escena: la imagen queda quieta y las partes aparecen con un fundido (sin zoom).
     const { scenes, total } = planTimeline(states, voiceDurs);
     for (let i = 0; i < scenes.length; i++) {
       const sc = scenes[i];
@@ -260,7 +260,7 @@ export async function createReel(
       for (let k = 1; k < states[i]; k++)
         graph += `[${k}:v]format=rgba,fade=t=in:st=${sc.reveals[k - 1]}:d=0.35:alpha=1[s${k}];[b${k - 1}][s${k}]overlay=shortest=1[b${k}];`;
       const last = `b${states[i] - 1}`;
-      graph += `[${last}]scale=w='2*trunc(${W}*(1+0.035*t/${sc.dur.toFixed(2)})/2)':h=-2:eval=frame:flags=bicubic,crop=${W}:${H},fps=${FPS},format=yuv420p[v]`;
+      graph += `[${last}]fps=${FPS},format=yuv420p[v]`;
       await run("ffmpeg", [...inputs, "-filter_complex", graph, "-map", "[v]", "-t", sc.dur.toFixed(2), "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", join(work, `clip${i}.mp4`)]);
     }
 
