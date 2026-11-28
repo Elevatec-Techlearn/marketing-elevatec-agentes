@@ -101,7 +101,7 @@ Para que la web (y las tareas automáticas) esté siempre en marcha sin abrir un
 powershell -ExecutionPolicy Bypass -File scriptsrranque-windows.ps1
 ```
 
-Crea el acceso directo «Agentes Elevatec» en la carpeta Inicio del usuario: al iniciar sesión arranca el servidor sin ventana (`scripts/arranque-windows.vbs`) y su salida va a `datos/servidor.log`. Para quitarlo, el mismo comando con `-Quitar`. Con el arranque automático puesto no hace falta `npm start`; si lo lanzas igualmente, el segundo se cierra porque el puerto ya está ocupado. Tras actualizar el código, cierra el proceso `node.exe` de `server.ts` (o reinicia la sesión) para que cargue la versión nueva.
+Crea la tarea programada «Agentes Elevatec» (no necesita permisos de administrador): al iniciar sesión arranca el servidor sin ventana (`scripts/arranque-windows.vbs`) y su salida va a `datos/servidor.log`. Se usa una tarea programada y no la carpeta Inicio porque Windows retrasa los programas de esa carpeta uno o dos minutos tras entrar. Para quitarla, el mismo comando con `-Quitar`. Con el arranque automático puesto no hace falta `npm start`; si lo lanzas igualmente, el segundo se cierra porque el puerto ya está ocupado. Tras actualizar el código, cierra el proceso `node.exe` del servidor y lanza la tarea (`Start-ScheduledTask 'Agentes Elevatec'`) o reinicia la sesión para que cargue la versión nueva.
 
 ## Aprendizaje y control de calidad
 
