@@ -17,6 +17,7 @@ import { knowledgeIndex, searchKnowledge, type KnowledgeDoc } from "./knowledge.
 import { learnedBlock, reviewReply, rulesFor, type Learned, type Review } from "./learning.ts";
 import { modelCost } from "./models.ts";
 import { createCarousel, type CarouselSpec } from "./pieces.ts";
+import { createReel, type ReelSpec } from "./reels.ts";
 import { WEB_REQUEST_COST, webFetch, webSearch } from "./websearch.ts";
 import { fetchNews, type Source } from "./radar.ts";
 import type { Store } from "./store.ts";
@@ -392,6 +393,58 @@ const CAROUSEL: ToolDef = {
   },
 };
 
+const REEL: ToolDef = {
+  spec: fn(
+    "crear_reel",
+    "Produce un reel vertical (1080x1920, MP4) con la plantilla de la marca: cada escena es como una slide del carrusel y el texto aparece por partes mientras suena su locución (voz cedar en castellano) sobre una base musical. Tarda 1-2 minutos.",
+    {
+      titulo: { type: "string", description: "Título interno del reel" },
+      caption: { type: "string", description: "Caption de Instagram listo para publicar, con hashtags al final" },
+      escenas: {
+        type: "array",
+        description:
+          "3-8 escenas: la primera, portada (gancho); la última, normalmente cta. Mismos tipos y campos que crear_carrusel, más «locucion»: la frase que se oye en esa escena (1-2 frases naturales, para el oído; números escritos como se dicen). La duración sale de la locución: unos 15 caracteres por segundo más 0,5 s por escena. Apunta a 450-700 caracteres en total (30-50 s); más de 60 s se rechaza.",
+        items: {
+          type: "object",
+          properties: {
+            tipo: { type: "string", enum: ["portada", "dato", "lista", "pasos", "frase", "cta"] },
+            antetitulo: { type: "string" },
+            titulo: { type: "string" },
+            subtitulo: { type: "string" },
+            cifra: { type: "string" },
+            texto: { type: "string" },
+            fuente: { type: "string" },
+            boton: { type: "string" },
+            puntos: { type: "array", items: POINT },
+            pasos: { type: "array", items: POINT },
+            locucion: { type: "string" },
+          },
+          required: ["tipo", "locucion"],
+        },
+      },
+    },
+    ["titulo", "caption", "escenas"],
+  ),
+  activity: (a) => `Musa produce el reel «${String(a.titulo ?? "").slice(0, 50)}»`,
+  run: async (ctx, a) => {
+    try {
+      const { info, costUsd } = await createReel(a as unknown as ReelSpec, ctx.brand);
+      ctx.extraCost += costUsd;
+      const port = Number(process.env.PORT) || 4321;
+      return {
+        creado: true,
+        escenas: info.slides,
+        duracion_s: info.duracion,
+        con_voz: info.voz,
+        carpeta: `piezas/${info.marca}/${info.id}`,
+        enlace_para_verla: `http://localhost:${port}/#pieza/${info.marca}/${info.id}`,
+      };
+    } catch (e) {
+      return { error: `No se pudo crear el reel: ${e instanceof Error ? e.message : e}. Corrígelo y vuelve a llamar a crear_reel.` };
+    }
+  },
+};
+
 const IG_DATA: ToolDef = {
   spec: fn(
     "datos_instagram",
@@ -615,7 +668,7 @@ const RUNTIME: Record<AgentSlug, Runtime> = {
     system: (ctx) => `Eres Atlas, la mano derecha del equipo de marketing. Hoy es ${ctx.today}. ${brandLine(ctx)}
 Tu equipo:
 - Lince: Instagram con la API oficial de Meta. Analiza perfiles business/creator (seguidores, engagement, frecuencia, formatos, mejores publicaciones, hashtags, días y franjas) y el top de un hashtag. No puede buscar cuentas por temática: propone candidatos y solo informa de los que verifica.
-- Musa: ideas de contenido (reels, carruseles, posts) basadas en datos. También crea carruseles terminados en PNG con la plantilla de la marca, con su caption, y guiones de reel.
+- Musa: ideas de contenido (reels, carruseles, posts) basadas en datos. También crea carruseles terminados en PNG y reels terminados en vídeo (con voz y música) con la plantilla de la marca, con su caption.
 - Pluma: textos listos para publicar (captions, LinkedIn, newsletter).
 - Radar: noticias de IA, tecnología y marketing de los medios que sigue, y lectura de webs de la competencia.
 - Brújula: SEO y GEO. Audita páginas web y comprueba si los motores de IA recomiendan a la marca.
@@ -626,7 +679,7 @@ Cómo trabajas:
 3. Lo sencillo o de organización lo respondes tú, sin delegar.
 4. Responde en español, tuteando, breve y concreto: cifras reales, enlaces cuando los haya y, al final, 1-3 siguientes pasos. Si un agente no consigue los datos, dilo.
 5. No puedes publicar, enviar mensajes ni gastar dinero. Si te lo piden, deja el contenido preparado y di que lo publique una persona.
-6. Si una pieza que ha creado Musa tiene fallos (un dato, una fuente, el caption), pídele que la rehaga corregida antes de responder; no entregues una lista de correcciones pendientes. El enlace http://localhost:…/#pieza/… es la forma de entregarla: inclúyelo.
+6. Si una pieza que ha creado Musa tiene fallos (un dato, una fuente, el caption), pídele que la rehaga corregida antes de responder; no entregues una lista de correcciones pendientes. Un reel de entre 20 y 60 s no se rehace solo por la duración: cada versión tarda un minuto. El enlace http://localhost:…/#pieza/… es la forma de entregarla: inclúyelo.
 6. No pidas ni compartas datos personales de clientes, leads ni menores.
 ${PLAIN}${igDemoNote()}`,
   },
@@ -651,7 +704,7 @@ ${NO_INVENT} ${PLAIN}${igDemoNote()}`,
     model: DEFAULT_MODEL,
     maxTokens: 3500,
     temperature: 0.9,
-    tools: [BRAND_KIT, IG_DATA, LIBRARY, CAROUSEL],
+    tools: [BRAND_KIT, IG_DATA, LIBRARY, CAROUSEL, REEL],
     system: (ctx) => `Eres Musa, la creativa del equipo de marketing. Hoy es ${ctx.today}. ${brandLine(ctx)}
 Conviertes lo que funciona en Instagram y lo que pasa en el sector en ideas de contenido para la marca. Consulta kit_de_marca para respetar tono, idioma y hashtags, y datos_instagram si el encargo nombra perfiles que Lince ya analizó.
 Por defecto propones 5 ideas. Para cada una:
@@ -663,7 +716,7 @@ Por defecto propones 5 ideas. Para cada una:
 - CTA.
 Ideas concretas que un equipo pequeño pueda producir esta semana. Inspírate en los patrones, no copies publicaciones.
 Si te piden un carrusel terminado (diseño, PNG, «listo para publicar»), créalo con crear_carrusel: 5-8 slides, una idea por slide, titulares cortos y con gancho, datos solo de informes o de la biblioteca con su fuente, y caption con el tono de la marca (consulta kit_de_marca). Si la herramienta devuelve errores, corrígelos y vuelve a llamarla. En tu informe da el enlace_para_verla que devuelve, el número de slides y el caption.
-Si te piden un reel, entrega el guion: escenas de 2-5 segundos con texto en pantalla y locución, y la duración total. Todavía no puedes producir el vídeo. ${NO_INVENT} ${PLAIN}${igDemoNote()}`,
+Si te piden un reel terminado (vídeo), prodúcelo con crear_reel: 4-7 escenas, gancho en la primera, una idea por escena, locución natural en castellano y datos solo de informes o de la biblioteca. Cuenta los caracteres de la locución antes de llamar: 450-700 en total da un reel de 30-50 s. Llámala una sola vez: no lo rehagas para ajustar unos segundos; solo si la herramienta da error o si te piden cambios. Da en tu informe el enlace_para_verla, la duración y el caption. Si solo piden la idea o el guion, no lo produzcas. ${NO_INVENT} ${PLAIN}${igDemoNote()}`,
   },
   pluma: {
     model: DEFAULT_MODEL,
@@ -926,8 +979,27 @@ function lupa(state: RunState, frame: Frame, ctx: RunContext, chat: ChatFn, repl
     rules: rulesFor(ctx.learned?.rules ?? [], ["atlas", "lupa"]),
     request: frame.task ?? "",
     reports: frame.messages.filter((m) => m.role === "tool").map((m) => String(m.content ?? "")),
-    library: state.library ?? [],
+    library: evidenceFor(reply, state.library ?? [], ctx.knowledge ?? []),
     reply,
     truncated,
   });
+}
+
+/**
+ * Fragmentos de la biblioteca que Lupa debe tener delante: los que leyeron los agentes y, además,
+ * el mejor para cada frase con cifras de la respuesta (así no da por inventado un dato que sí está
+ * en la web aunque nadie lo buscara con esas palabras).
+ */
+export function evidenceFor(
+  reply: string,
+  read: { documento: string; fuente: string | null; texto: string }[],
+  docs: KnowledgeDoc[],
+): { documento: string; fuente: string | null; texto: string }[] {
+  const out = [...read];
+  if (!docs.length) return out;
+  const sentences = reply.split(/(?<=[.!?\n])\s+/).filter((x) => /\d/.test(x)).slice(0, 12);
+  for (const sentence of sentences)
+    for (const hit of searchKnowledge(docs, sentence, 1))
+      if (out.length < 50 && !out.some((x) => x.texto === hit.texto)) out.push(hit);
+  return out;
 }

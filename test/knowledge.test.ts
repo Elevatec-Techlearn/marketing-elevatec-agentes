@@ -89,6 +89,19 @@ describe("biblioteca de conocimiento", () => {
     }
   });
 
+  it("Lupa recibe la fuente de cada cifra de la respuesta aunque nadie la buscara", async () => {
+    const { evidenceFor } = await import("../src/engine.ts");
+    const docs = [
+      doc("web-clinicas.md", "IA para clínicas", "Texto general sobre recepcionistas.\n\nEn nuestro estudio, 37 de 77 clínicas auditadas no aparecían en ninguna respuesta."),
+      doc("web-precios.md", "Precios", "Auditoría GEO: 490 €."),
+    ];
+    const read = [{ documento: "Precios", fuente: null, texto: "Auditoría GEO: 490 €." }];
+    const ev = evidenceFor("Dato: 37 de 77 clínicas auditadas no salen en la IA. Pide tu auditoría.", read, docs);
+    assert.ok(ev.some((x) => x.texto.includes("37 de 77")));
+    assert.equal(ev.filter((x) => x.texto === "Auditoría GEO: 490 €.").length, 1, "no repite lo ya leído");
+    assert.deepEqual(evidenceFor("Sin cifras aquí.", read, docs), read);
+  });
+
   it("los agentes con biblioteca ven su índice y pueden consultarla", async () => {
     const calls: Parameters<ChatFn>[0][] = [];
     const replies: DsResult["message"][] = [

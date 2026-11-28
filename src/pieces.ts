@@ -25,8 +25,13 @@ export type PieceInfo = {
   id: string;
   marca: string;
   titulo: string;
-  tipo: "carrusel";
+  tipo: "carrusel" | "reel";
   slides: number;
+  /** Reels: el vídeo y su duración en segundos. */
+  video?: string;
+  duracion?: number;
+  /** Reels: si lleva locución (sin clave de OpenAI va solo con música). */
+  voz?: boolean;
   /** Avisos de longitud (no impiden crearlo). */
   avisos?: string[];
   creada: string;
@@ -99,10 +104,10 @@ export function checkCarousel(spec: CarouselSpec): { errors: string[]; warnings:
   return { errors: errs, warnings: warns };
 }
 
-const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+export const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 /** Texto escapado; lo que va entre *asteriscos* sale resaltado en azul. */
-const rich = (t = "") => esc(t).replace(/\*([^*]+)\*/g, '<span class="hl">$1</span>');
-const plain = (t = "") => t.replace(/\*/g, "");
+export const rich = (t = "") => esc(t).replace(/\*([^*]+)\*/g, '<span class="hl">$1</span>');
+export const plain = (t = "") => t.replace(/\*/g, "");
 
 /** Tamaño del titular según su longitud, para que quepa sin desbordar. */
 function titleSize(t: string, big: number): number {
@@ -110,10 +115,10 @@ function titleSize(t: string, big: number): number {
   return n <= 30 ? big : n <= 50 ? Math.round(big * 0.85) : n <= 70 ? Math.round(big * 0.72) : Math.round(big * 0.62);
 }
 
-const ORBIT =
+export const ORBIT =
   '<svg class="orbit" style="right:-300px;bottom:-260px" width="980" height="980" viewBox="0 0 980 980"><g fill="none" stroke="#1e90ff" stroke-width="2"><ellipse cx="490" cy="490" rx="460" ry="260" transform="rotate(-24 490 490)" opacity=".35"/><ellipse cx="490" cy="490" rx="360" ry="200" transform="rotate(-24 490 490)" opacity=".22"/></g><circle cx="300" cy="700" r="13" fill="#1e90ff"/></svg>';
 
-function slideBody(s: Slide): string {
+export function slideBody(s: Slide): string {
   const kicker = s.antetitulo ? `<p class="kicker">${esc(s.antetitulo)}</p>` : "";
   switch (s.tipo) {
     case "portada":
@@ -177,7 +182,7 @@ document.body.dataset.overflow = body.scrollHeight > body.clientHeight + 2 ? "1"
 </body></html>`;
 }
 
-function slug(text: string): string {
+export function slug(text: string): string {
   return (
     plain(text)
       .toLowerCase()
@@ -208,7 +213,10 @@ export function findChrome(): string {
 export type Screenshot = (htmlPath: string, pngPath: string) => Promise<void>;
 
 /** Captura con Chrome sin ventana, dejando tiempo a que carguen las fuentes. */
-export const chromeScreenshot: Screenshot = (htmlPath, pngPath) =>
+export const chromeScreenshot: Screenshot = (htmlPath, pngPath) => screenshotAt(htmlPath, pngPath, 1080, 1350);
+
+/** Captura a un tamaño concreto (los reels van a 1080×1920). */
+export const screenshotAt = (htmlPath: string, pngPath: string, width: number, height: number): Promise<void> =>
   new Promise((resolve, reject) => {
     const p = spawn(
       findChrome(),
@@ -218,7 +226,7 @@ export const chromeScreenshot: Screenshot = (htmlPath, pngPath) =>
         "--hide-scrollbars",
         "--no-first-run",
         "--force-device-scale-factor=1",
-        "--window-size=1080,1350",
+        `--window-size=${width},${height}`,
         "--virtual-time-budget=8000",
         `--screenshot=${pngPath}`,
         pathToFileURL(htmlPath).href,
@@ -297,7 +305,7 @@ export function listPieces(brand: string, root?: string): PieceInfo[] {
 
 /** Ruta segura de un archivo de una pieza, o null si no es válida. */
 export function pieceFile(brand: string, id: string, file: string, root?: string): string | null {
-  if (!/^[a-z0-9-]+$/.test(brand) || !/^[\w-]+$/.test(id) || !/^[\w-]+\.(png|html|txt|json)$/.test(file)) return null;
+  if (!/^[a-z0-9-]+$/.test(brand) || !/^[\w-]+$/.test(id) || !/^[\w-]+\.(png|html|txt|json|mp4)$/.test(file)) return null;
   const p = join(piecesDir(root), brand, id, file);
   return existsSync(p) ? p : null;
 }

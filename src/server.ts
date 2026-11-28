@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { readFileSync } from "node:fs";
+import { createReadStream, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { AGENT_ROSTER, RULE_TARGETS } from "./agents.ts";
 import { loadBrands, ROOT, type Brand } from "./config.ts";
@@ -137,13 +137,27 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
     return res.end(readFileSync(join(ROOT, "public", "index.html")));
   }
-  // Archivos de las piezas creadas por los agentes (PNG, HTML, caption).
+  // Archivos de las piezas creadas por los agentes (PNG, HTML, caption, vídeo).
   if (method === "GET" && (m = path.match(/^\/piezas\/([a-z0-9-]+)\/([\w-]+)\/([\w.-]+)$/))) {
     const file = pieceFile(m[1], m[2], m[3]);
     if (!file) return send(res, 404, { error: "No encontrado" });
-    const types: Record<string, string> = { png: "image/png", html: "text/html; charset=utf-8", txt: "text/plain; charset=utf-8", json: "application/json; charset=utf-8" };
-    res.writeHead(200, { "Content-Type": types[file.split(".").pop()!] ?? "application/octet-stream", "Cache-Control": "no-cache" });
-    return res.end(readFileSync(file));
+    const types: Record<string, string> = { png: "image/png", html: "text/html; charset=utf-8", txt: "text/plain; charset=utf-8", json: "application/json; charset=utf-8", mp4: "video/mp4" };
+    const type = types[file.split(".").pop()!] ?? "application/octet-stream";
+    const size = statSync(file).size;
+    // Los vídeos se sirven por trozos (Range) para poder avanzar y retroceder en el reproductor.
+    const range = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? ""));
+    if (range && (range[1] || range[2])) {
+      const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+      const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+      if (start >= size || start > end) {
+        res.writeHead(416, { "Content-Range": `bytes */${size}` });
+        return res.end();
+      }
+      res.writeHead(206, { "Content-Type": type, "Content-Range": `bytes ${start}-${end}/${size}`, "Accept-Ranges": "bytes", "Content-Length": end - start + 1, "Cache-Control": "no-cache" });
+      return void createReadStream(file, { start, end }).pipe(res);
+    }
+    res.writeHead(200, { "Content-Type": type, "Content-Length": size, "Accept-Ranges": "bytes", "Cache-Control": "no-cache" });
+    return void createReadStream(file).pipe(res);
   }
   if (!path.startsWith("/api/")) return send(res, 404, { error: "No encontrado" });
 

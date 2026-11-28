@@ -128,14 +128,18 @@ npm run biblioteca -- listar
 npm run biblioteca -- buscar "precio auditoría GEO"
 ```
 
-## Piezas: carruseles listos para publicar
+## Piezas: carruseles y reels listos para publicar
 
 Pide a Atlas «hazme un carrusel listo para publicar sobre…» y Musa lo diseña: describe cada slide (portada, dato, lista, pasos, frase o llamada a la acción) y `src/pieces.ts` lo pinta con la plantilla de la marca (`assets/carrusel.css`, la de los carruseles de Elevatec) y lo pasa a PNG 1080×1350 con Chrome o Edge sin ventana. El modelo no escribe HTML: todo el texto se escapa, y si algo no cabe la plantilla reduce la letra.
 
 - Cada pieza queda en `piezas/<marca>/<fecha>-<título>/`: un PNG y un HTML por slide, `CAPTION.txt` y `pieza.json`. No se sube a git.
 - La pestaña Piezas las muestra; desde ahí se descarga cada PNG y se copia el caption. Los enlaces que da Musa (`http://localhost:4321/#pieza/...`) abren la pieza.
-- Para reels, Musa de momento entrega el guion (escenas, texto en pantalla y locución); el vídeo aún no se genera solo.
+- Reels: pide «hazme un reel sobre…» y Musa lo produce con `crear_reel` (`src/reels.ts`). Cada escena es como una slide del carrusel, en vertical (1080×1920) y con su frase de locución; el texto aparece por partes mientras habla la voz cedar de OpenAI (castellano), con zoom lento, fundidos y una base musical de tonos puros que baja cuando habla la voz, al volumen de Instagram. Duración ≈ caracteres de locución / 15 + 0,5 s por escena; más de 60 s se rechaza antes de generar. Tarda en torno a un minuto y cuesta menos de un céntimo de voz. Sin `OPENAI_API_KEY` sale solo con música. Necesita ffmpeg y Chrome o Edge.
 - Si Chrome no está en su ruta habitual, define `CHROME` con la ruta del ejecutable.
+
+## La oficina
+
+Arriba de la pestaña Equipo hay un panel tipo sala de control con todo el equipo: tú arriba, Atlas en el centro como jefe, Lupa en la salida hacia ti, los especialistas alrededor y los recursos que consultan en el borde (Web, Instagram, Biblioteca, Motores IA y Piezas). Cuando hay un encargo en marcha, sea del chat o de una tarea automática, reproduce sus eventos reales con partículas por las líneas: órdenes en azul, consultas en turquesa, informes en el color del agente y la respuesta y las piezas en ámbar; el agente que trabaja gira con un anillo y dice qué hace. En reposo hay un flujo suave de ambiente, y «Reproducir el último encargo» lo repite como animación.
 
 ## Tareas automáticas
 

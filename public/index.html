@@ -248,7 +248,19 @@
   .pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
   .pcard { background: var(--card); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; cursor: pointer; text-align: left; padding: 0; color: inherit; font: inherit; box-shadow: var(--shadow); transition: transform 0.2s, border-color 0.2s; }
   .pcard:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--bright) 40%, var(--border)); }
+  .pcard .thumb { position: relative; display: block; }
   .pcard img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; display: block; background: var(--soft); }
+  .pcard.reel img { aspect-ratio: 4 / 5; object-position: center 30%; }
+  .pcard .play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: rgba(10, 16, 32, 0.55); color: #fff; font-size: 20px; padding-left: 4px; backdrop-filter: blur(6px); transition: transform 0.2s; }
+  .pcard:hover .play { transform: translate(-50%, -50%) scale(1.08); }
+  .pcard .dur { position: absolute; right: 8px; bottom: 8px; font-size: 11px; font-weight: 600; color: #fff; background: rgba(10, 16, 32, 0.6); padding: 2px 7px; border-radius: 999px; }
+  .reelview { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 18px; align-items: start; }
+  .reelview video { width: 100%; aspect-ratio: 9 / 16; border-radius: 16px; background: #000; box-shadow: var(--shadow); }
+  .reelside { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .reelside .capbox { margin-top: 4px; }
+  .scenes { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+  .scenes img { width: 72px; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); flex: none; }
+  @media (max-width: 700px) { .reelview { grid-template-columns: 1fr; } .reelview video { max-height: 70vh; } }
   .pcard div { padding: 10px 12px; font-size: 13px; }
   .pcard b { display: block; font-weight: 600; }
   #pieceDetail, #traceDetail { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 16px 18px; margin-bottom: 18px; box-shadow: var(--shadow); animation: rise 0.3s ease both; }
@@ -260,6 +272,53 @@
   .strip figcaption { font-size: 12px; display: flex; justify-content: space-between; margin-top: 6px; color: var(--grey); }
   .capbox { white-space: pre-wrap; background: var(--soft); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; font-size: 13px; margin-top: 12px; }
   @media (max-width: 700px) { #tasks .sub, #tasks td:nth-child(3), #tasks td:nth-child(4), #view-team .learn table:first-of-type th:nth-child(3), #view-team .learn table:first-of-type th:nth-child(4) { display: none; } }
+
+  /* La oficina: panel tipo sala de control (oscuro también en modo claro, como la pantalla del coche) */
+  .office { position: relative; border-radius: 22px; overflow: hidden; margin-bottom: 22px; color: #DCE6F7;
+    background: radial-gradient(900px 420px at 50% 42%, rgba(30, 110, 255, 0.22), transparent 70%), linear-gradient(180deg, #06101F 0%, #040A15 100%);
+    border: 1px solid rgba(120, 170, 255, 0.16); box-shadow: var(--shadow-lg), inset 0 1px 0 rgba(255, 255, 255, 0.04); }
+  .ohead { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 18px 0; position: relative; z-index: 1; }
+  .ohead b { display: block; font-size: 16px; color: #fff; letter-spacing: -0.01em; }
+  .ohead .sub { color: #8FA3C4; }
+  .ohead .btn.light { background: rgba(255, 255, 255, 0.06); color: #DCE6F7; border-color: rgba(140, 180, 255, 0.22); }
+  .ohead .btn.light:hover { background: rgba(77, 163, 255, 0.16); }
+  .ostate { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: #A9BBD9; padding: 5px 12px; border-radius: 999px; border: 1px solid rgba(140, 180, 255, 0.2); background: rgba(255, 255, 255, 0.04); max-width: 46%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ostate i { width: 7px; height: 7px; border-radius: 50%; background: #5B6B86; flex: none; }
+  .ostate.live { color: #fff; border-color: rgba(77, 163, 255, 0.5); }
+  .ostate.live i { background: #2DD4BF; box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.25); animation: blink 1.2s infinite ease-in-out; }
+  .ostage { padding: 0 8px; }
+  .office-svg { display: block; width: 100%; height: auto; max-height: 64vh; }
+  .office-svg .olink { fill: none; stroke: rgba(120, 170, 255, 0.16); stroke-width: 2; }
+  .office-svg .olink.main { stroke: rgba(255, 194, 75, 0.18); }
+  .office-svg .olink.src { stroke: rgba(45, 212, 191, 0.12); stroke-dasharray: 2 6; }
+  .office-svg .oflow { fill: none; stroke: #4DA3FF; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 10 14; opacity: 0; transition: opacity 0.5s; filter: url(#oglow); }
+  .office-svg .oflow.hot { opacity: 0.85; animation: oflow 0.9s linear infinite; }
+  @keyframes oflow { to { stroke-dashoffset: -48; } }
+  .office-svg .oring { fill: none; stroke: rgba(120, 170, 255, 0.12); stroke-width: 1.2; stroke-dasharray: 3 9; }
+  .office-svg .orbit-ring { transform-origin: 500px 308px; animation: drift 120s linear infinite; }
+  .office-svg .ocorehalo { animation: breathe 5s ease-in-out infinite; transform-origin: 500px 268px; }
+  @keyframes breathe { 50% { opacity: 0.55; transform: scale(0.94); } }
+  .office-svg .onode .obody { fill: color-mix(in srgb, var(--c, #4DA3FF) 22%, #0A1630); stroke: var(--c, #4DA3FF); stroke-width: 2; }
+  .office-svg .onode.you .obody { fill: rgba(255, 194, 75, 0.14); stroke: #FFC24B; }
+  .office-svg .onode .oring2 { fill: none; stroke: var(--c, #4DA3FF); stroke-width: 1.5; opacity: 0.22; }
+  .office-svg .onode.boss .oring2 { opacity: 0.45; stroke-dasharray: 4 6; animation: spin 18s linear infinite; transform-box: fill-box; transform-origin: center; }
+  .office-svg .onode.busy .oring2 { opacity: 1; stroke-width: 2.5; stroke-dasharray: 22 12; animation: spin 1.4s linear infinite; transform-box: fill-box; transform-origin: center; filter: url(#oglow); }
+  .office-svg .onode.busy .obody { filter: url(#oglow); }
+  .office-svg .onode.ping .obody, .office-svg .osrc.ping rect { animation: ping 0.7s ease-out; }
+  @keyframes ping { 0% { filter: url(#oglow) brightness(1.8); } 100% { filter: none; } }
+  .office-svg .oinit { fill: #fff; font-size: 15px; font-weight: 700; letter-spacing: -0.02em; }
+  .office-svg .oinit.big { font-size: 20px; }
+  .office-svg .oname { fill: #E6EEFB; font-size: 13px; font-weight: 600; }
+  .office-svg .olabel { fill: #A9BBD9; font-size: 12px; font-weight: 500; }
+  .office-svg .ostatus { fill: #7FD8FF; font-size: 11px; }
+  .office-svg .osrc rect { fill: rgba(255, 255, 255, 0.04); stroke: rgba(140, 180, 255, 0.22); stroke-width: 1; }
+  .office-svg .osrc foreignObject { color: #7FD8FF; }
+  .office-svg .osrc foreignObject .ico { width: 22px; height: 22px; }
+  .olegend { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; padding: 0 16px 14px; font-size: 12px; color: #A9BBD9; }
+  .olegend span { display: inline-flex; align-items: center; gap: 7px; }
+  .olegend i { width: 18px; height: 4px; border-radius: 2px; display: inline-block; }
+  .olegend i.multi { background: linear-gradient(90deg, #E1306C, #8B5CF6, #F59E0B, #14B8A6, #10B981); }
+  @media (max-width: 700px) { .ostate { max-width: 100%; margin-left: 0; order: 3; } .office-svg .ostatus { display: none; } }
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; margin: 4px 0 18px; }
   .tile { position: relative; overflow: hidden; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px 16px; box-shadow: var(--shadow); }
   .tile::after { content: ""; position: absolute; right: -30px; top: -30px; width: 90px; height: 90px; border-radius: 50%; border: 1px solid var(--orbit); }
@@ -376,7 +435,7 @@
   </section>
 
   <section id="view-pieces" class="hidden">
-    <p class="note" id="piecesNote">Carruseles que ha diseñado Musa con la plantilla de la marca. Pídeselos a Atlas: «Hazme un carrusel sobre…».</p>
+    <p class="note" id="piecesNote">Carruseles y reels que ha creado Musa con la plantilla de la marca. Pídeselos a Atlas: «Hazme un carrusel sobre…» o «Hazme un reel sobre…».</p>
     <div id="pieceDetail" class="hidden"></div>
     <div class="pgrid" id="pieces"></div>
   </section>
@@ -399,6 +458,7 @@
   </section>
 
   <section id="view-team" class="hidden">
+    <div id="office"></div>
     <div class="cards" id="team"></div>
     <div class="learn">
       <h3>Tareas automáticas</h3>
@@ -972,39 +1032,56 @@ async function removeDoc(d) {
 
 // ── Piezas ──
 const pieceUrl = (p, file) => `/piezas/${p.marca}/${p.id}/${file}`;
+const mmss = (secs) => `${Math.floor(secs / 60)}:${String(Math.round(secs % 60)).padStart(2, "0")}`;
 async function loadPieces() {
   const list = await api(`/api/piezas/${state.brand}`);
   state.pieces = list;
   $("#pieces").replaceChildren(
     ...(list.length
-      ? list.map((p) =>
-          h("button", { class: "pcard", type: "button", onclick: () => showPiece(p) },
-            h("img", { src: pieceUrl(p, p.imagenes[0]), alt: "", loading: "lazy" }),
-            h("div", {}, h("b", {}, p.titulo), h("span", { class: "sub" }, `${new Date(p.creada).toLocaleDateString("es-ES")} · ${p.slides} slides`)),
-          ),
-        )
-      : [h("p", { class: "sub" }, "Todavía no hay piezas.")]),
+      ? list.map((p) => {
+          const reel = p.tipo === "reel";
+          return h("button", { class: "pcard" + (reel ? " reel" : ""), type: "button", onclick: () => showPiece(p) },
+            h("span", { class: "thumb" },
+              h("img", { src: pieceUrl(p, p.imagenes[0]), alt: "", loading: "lazy" }),
+              reel ? h("span", { class: "play" }, "▶") : null,
+              reel && p.duracion ? h("span", { class: "dur" }, mmss(p.duracion)) : null,
+            ),
+            h("div", {}, h("b", {}, p.titulo), h("span", { class: "sub" }, `${new Date(p.creada).toLocaleDateString("es-ES")} · ${reel ? `reel · ${p.slides} escenas${p.voz ? " · con voz" : ""}` : `${p.slides} slides`}`)),
+          );
+        })
+      : [h("p", { class: "sub" }, "Todavía no hay piezas. Pídeselas a Atlas: «Hazme un carrusel sobre…» o «Hazme un reel sobre…».")]),
   );
 }
 function showPiece(p) {
   const box = $("#pieceDetail");
+  const reel = p.tipo === "reel";
   box.classList.remove("hidden");
   box.replaceChildren(
     h("div", { class: "head" },
       h("b", {}, p.titulo),
-      h("span", { class: "sub" }, `${p.slides} slides · carpeta piezas/${p.marca}/${p.id}`),
+      h("span", { class: "sub" }, `${reel ? `Reel de ${mmss(p.duracion || 0)} · ${p.slides} escenas${p.voz ? " · voz cedar" : " · solo música"}` : `${p.slides} slides`} · carpeta piezas/${p.marca}/${p.id}`),
+      reel ? h("a", { class: "btn", href: pieceUrl(p, p.video), download: `${p.id}.mp4` }, "Descargar vídeo") : null,
       h("button", { class: "btn light", type: "button", onclick: () => navigator.clipboard.writeText(p.caption).then(() => toast("Caption copiado"), () => toast("No se pudo copiar", true)) }, "Copiar caption"),
-      h("button", { class: "btn light", type: "button", onclick: () => box.classList.add("hidden") }, "Cerrar"),
+      h("button", { class: "btn light", type: "button", onclick: () => { box.querySelector("video")?.pause(); box.classList.add("hidden"); } }, "Cerrar"),
     ),
-    h("div", { class: "strip" },
-      ...p.imagenes.map((img, i) =>
-        h("figure", {},
-          h("a", { href: pieceUrl(p, img), target: "_blank", rel: "noreferrer" }, h("img", { src: pieceUrl(p, img), alt: `Slide ${i + 1}` })),
-          h("figcaption", {}, h("span", {}, `${i + 1} / ${p.slides}`), h("a", { href: pieceUrl(p, img), download: `${p.id}_${img}` }, "Descargar")),
+    reel
+      ? h("div", { class: "reelview" },
+          h("video", { src: pieceUrl(p, p.video), poster: pieceUrl(p, p.imagenes[0]), controls: true, playsinline: true, preload: "metadata" }),
+          h("div", { class: "reelside" },
+            h("div", { class: "sub" }, "Escenas"),
+            h("div", { class: "scenes" }, ...p.imagenes.map((img, i) => h("img", { src: pieceUrl(p, img), alt: `Escena ${i + 1}`, title: `Escena ${i + 1}` }))),
+            h("div", { class: "capbox" }, p.caption),
+          ),
+        )
+      : h("div", { class: "strip" },
+          ...p.imagenes.map((img, i) =>
+            h("figure", {},
+              h("a", { href: pieceUrl(p, img), target: "_blank", rel: "noreferrer" }, h("img", { src: pieceUrl(p, img), alt: `Slide ${i + 1}` })),
+              h("figcaption", {}, h("span", {}, `${i + 1} / ${p.slides}`), h("a", { href: pieceUrl(p, img), download: `${p.id}_${img}` }, "Descargar")),
+            ),
+          ),
         ),
-      ),
-    ),
-    h("div", { class: "capbox" }, p.caption),
+    reel ? null : h("div", { class: "capbox" }, p.caption),
   );
   box.scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -1020,6 +1097,311 @@ async function openPieceFromHash() {
   else toast("No encuentro esa pieza", true);
 }
 window.addEventListener("hashchange", () => openPieceFromHash().catch((e) => toast(e.message, true)));
+
+// ── La oficina: flujo animado de órdenes, consultas, informes y respuestas (pestaña Equipo) ──
+const Office = (() => {
+  const NS = "http://www.w3.org/2000/svg";
+  const W = 1000, H = 650;
+  const COLORS = { order: "#4DA3FF", consult: "#2DD4BF", reply: "#FFC24B" };
+  // Posiciones: tú arriba, Atlas en el centro, los especialistas alrededor y los recursos en el borde.
+  const POS = {
+    you: [500, 54], lupa: [668, 158], atlas: [500, 268],
+    lince: [150, 318], musa: [268, 446], pluma: [418, 512], radar: [582, 512], brujula: [732, 446], cifra: [850, 318],
+    instagram: [70, 500], piezas: [118, 136], biblioteca: [500, 612], web: [930, 500], motores: [882, 136],
+  };
+  const SOURCES = {
+    web: { label: "Web", icon: "search" },
+    instagram: { label: "Instagram", icon: "insta" },
+    biblioteca: { label: "Biblioteca", icon: "layers" },
+    motores: { label: "Motores IA", icon: "spark" },
+    piezas: { label: "Piezas", icon: "image" },
+  };
+  const SPECIALISTS = ["lince", "musa", "pluma", "radar", "brujula", "cifra"];
+  // Qué recursos usa cada agente (líneas fijas de la oficina).
+  const USES = {
+    atlas: ["biblioteca"], lince: ["instagram", "web"], musa: ["biblioteca", "piezas", "instagram"], pluma: ["biblioteca"],
+    radar: ["web"], brujula: ["web", "motores", "biblioteca"], cifra: ["instagram", "biblioteca"],
+  };
+  const TOOL_SOURCE = {
+    buscar_en_web: "web", leer_pagina: "web", noticias: "web", fuentes: "web", auditar_web: "web",
+    consultar_biblioteca: "biblioteca", kit_de_marca: "biblioteca", gasto_ia: "biblioteca",
+    visibilidad_ia: "motores", crear_carrusel: "piezas", crear_reel: "piezas",
+  };
+  const sourceFor = (agent, tool) => TOOL_SOURCE[tool] || (agent === "lince" || agent === "cifra" || /perfil|instagram|hashtag|cuenta/.test(tool || "") ? "instagram" : "biblioteca");
+
+  let root = null, svgEl = null, links = {}, nodes = {}, timers = [], ambient = null, poll = null;
+  let watched = null, seen = 0, queue = [], playing = false, statusEl = null, lastRun = null;
+
+  function el(tag, attrs = {}, ...kids) {
+    const n = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) if (v != null) n.setAttribute(k, v);
+    for (const k of kids) if (k != null) n.append(k);
+    return n;
+  }
+  /** Curva suave entre dos puntos (se arquea hacia fuera del centro). */
+  function curve(a, b, bend = 0.18) {
+    const [x1, y1] = POS[a], [x2, y2] = POS[b];
+    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+    const dx = x2 - x1, dy = y2 - y1;
+    const cx = mx - dy * bend, cy = my + dx * bend;
+    return `M${x1},${y1} Q${cx},${cy} ${x2},${y2}`;
+  }
+  function addLink(a, b, bend, cls) {
+    const id = `${a}-${b}`;
+    const d = curve(a, b, bend);
+    const base = el("path", { d, class: "olink " + (cls || "") });
+    const flow = el("path", { d, class: "oflow" });
+    svgEl.querySelector(".links").append(base, flow);
+    links[id] = { d, base, flow };
+  }
+  /** Busca la línea entre dos puntos en cualquier sentido. */
+  function link(a, b) {
+    if (links[`${a}-${b}`]) return { ...links[`${a}-${b}`], reverse: false };
+    if (links[`${b}-${a}`]) return { ...links[`${b}-${a}`], reverse: true };
+    return null;
+  }
+
+  function build() {
+    svgEl = el("svg", { viewBox: `0 0 ${W} ${H}`, class: "office-svg", role: "img", "aria-label": "Oficina del equipo: flujo de órdenes, consultas, informes y respuestas" },
+      el("defs", {},
+        el("filter", { id: "oglow", x: "-80%", y: "-80%", width: "260%", height: "260%" },
+          el("feGaussianBlur", { stdDeviation: "4", result: "b" }),
+          el("feMerge", {}, el("feMergeNode", { in: "b" }), el("feMergeNode", { in: "SourceGraphic" }))),
+        el("radialGradient", { id: "ocore" }, el("stop", { offset: "0", "stop-color": "#4DA3FF", "stop-opacity": ".55" }), el("stop", { offset: "1", "stop-color": "#4DA3FF", "stop-opacity": "0" })),
+        el("pattern", { id: "ogrid", width: "40", height: "40", patternUnits: "userSpaceOnUse" }, el("path", { d: "M40 0H0V40", fill: "none", stroke: "rgba(120,170,255,.06)", "stroke-width": "1" })),
+      ),
+      el("rect", { width: W, height: H, fill: "url(#ogrid)" }),
+      el("circle", { cx: POS.atlas[0], cy: POS.atlas[1], r: "170", fill: "url(#ocore)", class: "ocorehalo" }),
+      el("g", { class: "orbit-ring" }, el("ellipse", { cx: POS.atlas[0], cy: POS.atlas[1] + 40, rx: "390", ry: "215", class: "oring" })),
+      el("g", { class: "links" }),
+      el("g", { class: "parts" }),
+      el("g", { class: "nodes" }),
+    );
+    // Líneas: tú → Atlas (órdenes), Atlas → Lupa → tú (respuesta), Atlas ↔ especialistas, especialistas ↔ recursos.
+    addLink("you", "atlas", -0.32, "main");
+    addLink("atlas", "lupa", -0.16, "main");
+    addLink("lupa", "you", -0.16, "main");
+    for (const s of SPECIALISTS) addLink("atlas", s, 0.08, "team");
+    for (const [agent, srcs] of Object.entries(USES)) for (const src of srcs) if (!link(agent, src)) addLink(agent, src, 0.14, "src");
+
+    const g = svgEl.querySelector(".nodes");
+    // Recursos
+    for (const [k, s] of Object.entries(SOURCES)) {
+      const [x, y] = POS[k];
+      const ic = el("foreignObject", { x: x - 11, y: y - 21, width: 22, height: 22 });
+      ic.append(icon(s.icon));
+      const n = el("g", { class: "osrc", "data-id": k },
+        el("rect", { x: x - 52, y: y - 30, width: 104, height: 52, rx: 14 }),
+        ic,
+        el("text", { x, y: y + 14, "text-anchor": "middle", class: "olabel" }, s.label));
+      g.append(n);
+      nodes[k] = { g: n };
+    }
+    // Tú
+    const [ux, uy] = POS.you;
+    nodes.you = { g: el("g", { class: "onode you", "data-id": "you" }, el("circle", { cx: ux, cy: uy, r: 26, class: "obody" }), el("text", { x: ux, y: uy + 5, "text-anchor": "middle", class: "oinit" }, "Tú"), el("text", { x: ux + 40, y: uy + 5, class: "olabel left" }, "Tú, desde el chat")) };
+    g.append(nodes.you.g);
+    // Agentes (Atlas más grande, Lupa en la salida)
+    for (const slug of ["atlas", "lupa", ...SPECIALISTS]) {
+      const a = agentOf(slug);
+      const [x, y] = POS[slug];
+      const r = slug === "atlas" ? 44 : slug === "lupa" ? 24 : 30;
+      const status = el("text", { x, y: y + r + 34, "text-anchor": "middle", class: "ostatus" }, "");
+      const n = el("g", { class: "onode" + (slug === "atlas" ? " boss" : ""), "data-id": slug, style: `--c:${a.color}` },
+        el("circle", { cx: x, cy: y, r: r + 9, class: "oring2" }),
+        el("circle", { cx: x, cy: y, r, class: "obody" }),
+        el("text", { x, y: y + (slug === "atlas" ? 7 : 5), "text-anchor": "middle", class: "oinit" + (slug === "atlas" ? " big" : "") }, initials(a.name)),
+        el("text", { x, y: y + r + 19, "text-anchor": "middle", class: "oname" }, slug === "atlas" ? "Atlas · jefe" : a.name),
+        status,
+        el("title", {}, `${a.name} · ${a.role}`));
+      g.append(n);
+      nodes[slug] = { g: n, status };
+    }
+  }
+
+  /** Lanza una partícula (con estela) por una línea; tarda ~1 s. */
+  function particle(a, b, color, opts = {}) {
+    const l = link(a, b);
+    if (!l || !svgEl) return;
+    const dur = opts.dur || 1.1;
+    const parts = svgEl.querySelector(".parts");
+    const n = opts.faint ? 1 : 4;
+    for (let i = 0; i < n; i++) {
+      const c = el("circle", { r: opts.faint ? 2.2 : 4.2 - i * 0.8, fill: color, opacity: opts.faint ? 0.45 : 1 - i * 0.2, filter: opts.faint ? null : "url(#oglow)" });
+      const m = el("animateMotion", { dur: dur + "s", begin: "indefinite", fill: "freeze", path: l.d, keyPoints: l.reverse ? "1;0" : "0;1", keyTimes: "0;1", calcMode: "linear" });
+      c.append(m);
+      parts.append(c);
+      timers.push(setTimeout(() => { try { m.beginElement(); } catch {} }, i * 70));
+      timers.push(setTimeout(() => c.remove(), (dur + 0.3) * 1000 + i * 70));
+    }
+    if (!opts.faint) {
+      l.flow.style.stroke = color;
+      l.flow.classList.add("hot");
+      timers.push(setTimeout(() => l.flow.classList.remove("hot"), dur * 1000 + 400));
+    }
+  }
+  function setBusy(slug, text) {
+    // Solo lleva texto quien trabaja ahora; al terminar se limpia todo.
+    for (const [k, n] of Object.entries(nodes)) {
+      if (n.status === undefined && k !== "you") continue;
+      n.g.classList.toggle("busy", k === slug);
+      if (n.status && k !== slug) n.status.textContent = "";
+    }
+    if (slug && nodes[slug]?.status) nodes[slug].status.textContent = text ? (text.length > 34 ? text.slice(0, 34) + "…" : text) : "";
+  }
+  function pulse(id) {
+    const n = nodes[id]?.g;
+    if (!n) return;
+    n.classList.remove("ping");
+    void n.getBBox();
+    n.classList.add("ping");
+  }
+
+  /** Anima un evento real del encargo. */
+  function animate(ev) {
+    const who = ev.agent;
+    if (ev.kind === "encargo") {
+      particle("atlas", ev.name, COLORS.order);
+      setBusy(ev.name, "recibe el encargo");
+      pulse(ev.name);
+    } else if (ev.kind === "herramienta") {
+      const src = sourceFor(who, ev.name);
+      const color = ev.ok === false ? "#FF6B6B" : COLORS.consult;
+      const d = describeEvent(ev);
+      setBusy(who, d ? d.text.replace(agentOf(who).name + " ", "") : ev.name);
+      if (src === "piezas") particle(who, src, COLORS.reply);
+      else {
+        // Ida a la fuente y vuelta con lo encontrado.
+        particle(who, src, color, { dur: 0.8 });
+        timers.push(setTimeout(() => { pulse(src); particle(src, who, color, { dur: 0.8 }); }, 650));
+      }
+    } else if (ev.kind === "informe") {
+      particle(who, "atlas", agentOf(who).color);
+      setBusy("atlas", `revisa el informe de ${agentOf(who).name}`);
+      timers.push(setTimeout(() => pulse("atlas"), 1000));
+    } else if (ev.kind === "revision") {
+      particle("atlas", "lupa", COLORS.reply);
+      setBusy("lupa", ev.ok === false ? "pide correcciones" : "revisa la respuesta");
+      timers.push(setTimeout(() => pulse("lupa"), 1000));
+    } else if (ev.kind === "respuesta") {
+      particle("lupa", "you", COLORS.reply, { dur: 1.2 });
+      setBusy(null);
+      timers.push(setTimeout(() => pulse("you"), 1200));
+    } else if (ev.kind === "modelo" && who === "atlas" && !seenAtlasStart) {
+      seenAtlasStart = true;
+      particle("you", "atlas", COLORS.order);
+      setBusy("atlas", "lee tu encargo");
+    }
+  }
+  let seenAtlasStart = false;
+
+  /** Cola: los eventos se animan de uno en uno, con un respiro entre ellos. */
+  function enqueue(events) {
+    queue.push(...events);
+    if (!playing) next();
+  }
+  function next() {
+    const ev = queue.shift();
+    if (!ev) { playing = false; return; }
+    playing = true;
+    animate(ev);
+    const gap = ev.kind === "herramienta" ? 700 : ev.kind === "modelo" ? 120 : 1100;
+    timers.push(setTimeout(next, queue.length > 12 ? 250 : gap));
+  }
+
+  function setStatus(text, live) {
+    if (!statusEl) return;
+    statusEl.className = "ostate" + (live ? " live" : "");
+    statusEl.replaceChildren(h("i"), text);
+  }
+
+  /** Flujo de ambiente cuando nadie trabaja. */
+  function startAmbient() {
+    stopAmbient();
+    const all = Object.keys(links);
+    ambient = setInterval(() => {
+      if (playing) return;
+      const [a, b] = all[Math.floor(Math.random() * all.length)].split("-");
+      const color = a === "atlas" || b === "atlas" ? COLORS.order : COLORS.consult;
+      particle(Math.random() < 0.5 ? a : b, Math.random() < 0.5 ? b : a, color, { faint: true, dur: 1.8 });
+    }, 650);
+  }
+  function stopAmbient() { if (ambient) clearInterval(ambient); ambient = null; }
+
+  /** Busca un encargo en marcha (del chat o de una tarea automática) y lo sigue. */
+  async function tick() {
+    try {
+      const data = await api("/api/seguimiento?dias=2");
+      const running = data.encargos.find((e) => e.status === "running");
+      lastRun = data.encargos.find((e) => e.status === "done") || null;
+      if (running) {
+        if (watched !== running.id) { watched = running.id; seen = 0; seenAtlasStart = false; queue = []; setBusy(null); }
+        setStatus(`Trabajando: ${running.title}`, true);
+        const { eventos } = await api(`/api/runs/${running.id}/eventos`);
+        if (eventos.length > seen) { enqueue(eventos.slice(seen)); seen = eventos.length; }
+      } else {
+        if (watched) {
+          // Termina lo que quedaba del encargo que seguíamos.
+          const { eventos } = await api(`/api/runs/${watched}/eventos`).catch(() => ({ eventos: [] }));
+          if (eventos.length > seen) enqueue(eventos.slice(seen));
+          watched = null;
+        }
+        if (!playing) { setBusy(null); setStatus("En reposo · el equipo espera tu próximo encargo", false); }
+      }
+    } catch {
+      // sin conexión: se reintenta en el siguiente ciclo
+    }
+  }
+
+  /** Reproduce como animación el último encargo terminado. */
+  async function replay() {
+    if (!lastRun) return toast("Todavía no hay encargos que reproducir");
+    const { eventos } = await api(`/api/runs/${lastRun.id}/eventos`);
+    if (!eventos.length) return toast("Ese encargo es anterior al seguimiento: no tiene pasos guardados");
+    queue = [];
+    seenAtlasStart = false;
+    setStatus(`Repetición: ${lastRun.title}`, true);
+    enqueue(eventos);
+  }
+
+  function mount(container) {
+    if (!root) {
+      root = h("div", { class: "office" },
+        h("div", { class: "ohead" },
+          h("div", {}, h("b", {}, "La oficina"), h("span", { class: "sub" }, "Atlas dirige; las líneas se encienden con cada orden, consulta, informe y respuesta.")),
+          (statusEl = h("span", { class: "ostate" }, h("i"), "Conectando…")),
+          h("button", { class: "btn light", type: "button", onclick: () => replay().catch((e) => toast(e.message, true)) }, icon("pulse"), "Reproducir el último encargo"),
+        ),
+        h("div", { class: "ostage" }),
+        h("div", { class: "olegend" },
+          h("span", {}, h("i", { style: `background:${COLORS.order}` }), "Órdenes"),
+          h("span", {}, h("i", { style: `background:${COLORS.consult}` }), "Consultas"),
+          h("span", {}, h("i", { class: "multi" }), "Informes"),
+          h("span", {}, h("i", { style: `background:${COLORS.reply}` }), "Respuesta y piezas"),
+        ),
+      );
+    }
+    if (!root.isConnected) container.replaceChildren(root);
+    if (!svgEl) { build(); root.querySelector(".ostage").append(svgEl); }
+    startAmbient();
+    tick();
+    if (poll) clearInterval(poll);
+    poll = setInterval(tick, 2000);
+  }
+  function stop() {
+    stopAmbient();
+    if (poll) clearInterval(poll);
+    poll = null;
+    timers.forEach(clearTimeout);
+    timers = [];
+    queue = [];
+    playing = false;
+    svgEl?.querySelector(".parts")?.replaceChildren();
+  }
+  /** Al cambiar los datos del equipo (colores), se reconstruye. */
+  function reset() { if (svgEl) { svgEl.remove(); svgEl = null; links = {}; nodes = {}; } }
+  return { mount, stop, reset, replay };
+})();
 
 // ── Seguimiento ──
 const usd = (n) => (n == null ? "—" : n.toLocaleString("es-ES", { minimumFractionDigits: 3, maximumFractionDigits: 4 }) + " $");
@@ -1223,7 +1605,7 @@ async function loadProfiles() {
 // ── Eventos ──
 const VIEWS = {
   chat: { label: "Chat", icon: "chat", title: "Atlas y equipo", sub: "Pide lo que necesites: Atlas reparte el trabajo entre el equipo." },
-  pieces: { label: "Piezas", icon: "image", title: "Piezas", sub: "Carruseles listos para publicar que ha diseñado Musa." },
+  pieces: { label: "Piezas", icon: "image", title: "Piezas", sub: "Carruseles y reels listos para publicar que ha creado Musa." },
   instagram: { label: "Instagram", icon: "insta", title: "Perfiles de Instagram", sub: "Las cuentas que analiza Lince con la API oficial de Meta." },
   team: { label: "Equipo", icon: "team", title: "Equipo", sub: "Quién hace qué, tareas automáticas, lo aprendido y la biblioteca." },
   trace: { label: "Seguimiento", icon: "pulse", title: "Seguimiento", sub: "Cada encargo paso a paso: agentes, herramientas, tiempo y coste." },
@@ -1237,6 +1619,8 @@ function showView(view) {
   if (view === "trace") loadTrace().catch((e) => toast(e.message, true));
   if (view === "instagram") loadProfiles().catch((e) => toast(e.message, true));
   if (view === "team") Promise.all([loadTasks(), loadLearning(), loadLibrary()]).catch((e) => toast(e.message, true));
+  if (view === "team") Office.mount($("#office"));
+  else Office.stop();
 }
 document.querySelectorAll("nav button").forEach((b) => {
   const v = VIEWS[b.dataset.view];
