@@ -82,7 +82,7 @@ describe("Lupa, control de calidad", () => {
     const store = new SqliteStore(":memory:");
     const { chat, calls } = fakeChat([say("Tienes 12.000 seguidores"), verdict(false, ["La cifra de 12.000 seguidores no sale de ningún informe"]), say("No tengo datos de seguidores todavía")]);
     const { threadId, runId } = await startTurn(store, { text: "¿Cuántos seguidores tengo?" });
-    const final = await runToEnd(store, runId, { chat });
+    const final = await runToEnd(store, runId, { chat, suggest: false });
     assert.equal(final.reply, "No tengo datos de seguidores todavía");
     assert.match(String(calls[1].messages[0].content), /Eres Lupa/);
     assert.match(String(calls[2].messages.at(-1)!.content), /12\.000 seguidores no sale/);
@@ -95,7 +95,7 @@ describe("Lupa, control de calidad", () => {
     const store = new SqliteStore(":memory:");
     const { chat, calls } = fakeChat([say("Hola, ¿en qué te ayudo?"), verdict(true)]);
     const { runId } = await startTurn(store, { text: "hola" });
-    const final = await runToEnd(store, runId, { chat });
+    const final = await runToEnd(store, runId, { chat, suggest: false });
     assert.equal(final.reply, "Hola, ¿en qué te ayudo?");
     assert.equal(calls.length, 2);
   });

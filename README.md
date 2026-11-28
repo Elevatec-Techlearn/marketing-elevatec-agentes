@@ -103,6 +103,11 @@ powershell -ExecutionPolicy Bypass -File scriptsrranque-windows.ps1
 
 Crea la tarea programada «Agentes Elevatec» (no necesita permisos de administrador): al iniciar sesión arranca el servidor sin ventana (`scripts/arranque-windows.vbs`) y su salida va a `datos/servidor.log`. Se usa una tarea programada y no la carpeta Inicio porque Windows retrasa los programas de esa carpeta uno o dos minutos tras entrar. Para quitarla, el mismo comando con `-Quitar`. Con el arranque automático puesto no hace falta `npm start`; si lo lanzas igualmente, el segundo se cierra porque el puerto ya está ocupado. Tras actualizar el código, cierra el proceso `node.exe` del servidor y lanza la tarea (`Start-ScheduledTask 'Agentes Elevatec'`) o reinicia la sesión para que cargue la versión nueva.
 
+### Mientras trabajan y al terminar
+
+- Mientras el equipo trabaja, el chat enseña quién está trabajando (y se ilumina en la barra lateral) y un desglose de sus 3 últimos pasos: qué busca, qué lee, a quién encarga. Solo se actualiza lo que cambia, sin redibujar la conversación.
+- Al terminar, DeepSeek Flash propone 2-3 respuestas para seguir («Sí, pide a Pluma la versión de LinkedIn»; `src/suggest.ts`, unos céntimos de céntimo). La primera aparece en la caja de escritura: Tab la rellena y otro Tab pasa a la siguiente. También salen como botones encima de la caja.
+
 ## Aprendizaje y control de calidad
 
 - Cada respuesta e informe tiene 👍 y 👎. 👍 la guarda como ejemplo: el agente ve hasta 2 ejemplos parecidos al encargo y los imita. 👎 con una nota la convierte en regla fija del agente.

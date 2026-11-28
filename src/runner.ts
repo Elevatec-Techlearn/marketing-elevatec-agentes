@@ -1,7 +1,8 @@
 import { brandBySlug, loadSources } from "./config.ts";
 import { loadKnowledge } from "./knowledge.ts";
-import type { ChatFn } from "./deepseek.ts";
-import { availableModels, modelChat } from "./models.ts";
+import { DEFAULT_MODEL, type ChatFn } from "./deepseek.ts";
+import { suggestReplies } from "./suggest.ts";
+import { availableModels, modelChat, modelCost } from "./models.ts";
 import { initialState, MAX_STEPS, stepRun, type Handoff, type RunContext, type RunState } from "./engine.ts";
 import type { RunStatus, Store } from "./store.ts";
 import { TZ, type Task } from "./schedule.ts";
@@ -50,6 +51,8 @@ export type StepReport = {
 export type StepOptions = {
   /** Lupa revisa la respuesta final antes de entregarla (por defecto sí). */
   review?: boolean;
+  /** Al terminar, propone 2-3 respuestas para seguir (por defecto sí). */
+  suggest?: boolean;
 };
 
 export async function stepOnce(store: Store, runId: string, chat: ChatFn = modelChat, opts: StepOptions = {}): Promise<StepReport> {
@@ -112,6 +115,21 @@ export async function stepOnce(store: Store, runId: string, chat: ChatFn = model
       cost_usd: e.cost_usd ?? null,
     })),
   );
+  // Sugerencias de respuesta para seguir la conversación (si fallan, no hay y ya está).
+  let suggestions: string[] = [];
+  let suggestCost = 0;
+  if (out.done && opts.suggest !== false && out.reply) {
+    try {
+      const request = [...(await store.listMessages(run.thread_id))].reverse().find((m) => m.role === "user")?.content ?? "";
+      const model = process.env.DEEPSEEK_API_KEY ? DEFAULT_MODEL : (state.model ?? DEFAULT_MODEL);
+      const sug = await suggestReplies(chat, { model, request, reply: out.reply });
+      suggestions = sug.replies;
+      suggestCost = modelCost(sug.model, sug.usage);
+    } catch {
+      // sin sugerencias
+    }
+  }
+  const finalMeta = { ...(out.review ? { review: out.review } : {}), ...(suggestions.length ? { suggestions } : {}) };
   await store.addMessages([
     ...out.handoffs.map((h) => ({
       thread_id: run.thread_id,
@@ -122,7 +140,7 @@ export async function stepOnce(store: Store, runId: string, chat: ChatFn = model
       meta: { task: h.task, tools: h.tools },
     })),
     ...(out.done
-      ? [{ thread_id: run.thread_id, run_id: run.id, role: "assistant" as const, agent: "atlas", content: out.reply ?? "", ...(out.review ? { meta: { review: out.review } } : {}) }]
+      ? [{ thread_id: run.thread_id, run_id: run.id, role: "assistant" as const, agent: "atlas", content: out.reply ?? "", ...(Object.keys(finalMeta).length ? { meta: finalMeta } : {}) }]
       : []),
   ]);
   const finished = new Date().toISOString();
@@ -132,7 +150,7 @@ export async function stepOnce(store: Store, runId: string, chat: ChatFn = model
     steps: run.steps + 1,
     input_tokens: run.input_tokens + (out.usage.prompt_tokens ?? 0),
     output_tokens: run.output_tokens + (out.usage.completion_tokens ?? 0),
-    cost_usd: run.cost_usd + out.cost,
+    cost_usd: run.cost_usd + out.cost + suggestCost,
     model: out.model,
     ...(out.done ? { status: "done" as const, completed_at: finished } : {}),
   });

@@ -132,19 +132,20 @@
   .panel-head label { margin-left: auto; font-size: 12px; color: var(--grey); display: flex; gap: 8px; align-items: center; }
   .msgs { flex: 1; min-height: 0; overflow: auto; padding: 24px max(20px, calc((100% - 880px) / 2)); display: flex; flex-direction: column; gap: 16px; scroll-behavior: smooth; }
   .msgs > * { flex-shrink: 0; }
-  .msg { display: flex; gap: 12px; align-items: flex-start; min-width: 0; animation: rise 0.35s ease both; }
+  .msg { display: flex; gap: 12px; align-items: flex-start; min-width: 0; }
+  .appear { animation: rise 0.35s ease both; }
   .msg .bodywrap { flex: 1; min-width: 0; }
   .msg .meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--grey); margin: 2px 0 6px; }
   .msg .meta b { color: var(--ink); font-size: 13px; }
   .bubble { padding: 12px 16px; border-radius: 6px 18px 18px 18px; white-space: pre-wrap; overflow-wrap: anywhere; word-break: normal; line-height: 1.6; }
   .atlas { background: var(--card); border: 1px solid var(--border); box-shadow: var(--shadow); }
-  .user { align-self: flex-end; max-width: min(78%, 640px); background: var(--grad); color: #fff; border-radius: 18px 18px 6px 18px; box-shadow: 0 8px 22px rgba(30, 144, 255, 0.25); animation: rise 0.3s ease both; }
+  .user { align-self: flex-end; max-width: min(78%, 640px); background: var(--grad); color: #fff; border-radius: 18px 18px 6px 18px; box-shadow: 0 8px 22px rgba(30, 144, 255, 0.25); }
   .user a { color: #fff; }
   .error { background: var(--bad-bg); border: 1px solid var(--bad-bd); color: var(--red); }
   .badge { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 999px; background: var(--soft); border: 1px solid var(--border); color: var(--slate); }
   .badge.ok { background: var(--ok-bg); border-color: var(--ok-bd); color: var(--ok-fg); }
   .badge.fix { background: var(--warn-bg); border-color: var(--warn-bd); color: var(--warn-fg); }
-  details.handoff { margin-left: 50px; border: 1px solid var(--border); border-radius: 14px; background: color-mix(in srgb, var(--card) 70%, transparent); animation: rise 0.35s ease both; overflow: hidden; }
+  details.handoff { margin-left: 50px; border: 1px solid var(--border); border-radius: 14px; background: color-mix(in srgb, var(--card) 70%, transparent); overflow: hidden; }
   details.handoff summary { cursor: pointer; padding: 9px 12px; display: flex; gap: 10px; align-items: center; list-style: none; }
   details.handoff summary::-webkit-details-marker { display: none; }
   details.handoff summary b { font-size: 13px; white-space: nowrap; }
@@ -153,7 +154,18 @@
   details.handoff[open] summary .chev { transform: rotate(180deg); }
   details.handoff:hover { border-color: color-mix(in srgb, var(--bright) 35%, var(--border)); }
   details.handoff .body { padding: 12px 16px; border-top: 1px solid var(--border); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.6; }
-  .live { align-self: flex-start; display: inline-flex; align-items: center; gap: 10px; padding: 8px 14px 8px 8px; border-radius: 999px; background: var(--card); border: 1px solid color-mix(in srgb, var(--bright) 35%, var(--border)); box-shadow: 0 0 0 4px color-mix(in srgb, var(--bright) 8%, transparent); color: var(--slate); font-size: 13px; animation: rise 0.3s ease both; max-width: 100%; }
+  .live { align-self: flex-start; display: inline-flex; align-items: center; gap: 10px; padding: 8px 14px 8px 8px; border-radius: 999px; background: var(--card); border: 1px solid color-mix(in srgb, var(--bright) 35%, var(--border)); box-shadow: 0 0 0 4px color-mix(in srgb, var(--bright) 8%, transparent); color: var(--slate); font-size: 13px; max-width: 100%; }
+  .livebox { align-self: flex-start; display: flex; flex-direction: column; gap: 6px; max-width: 100%; min-width: 0; }
+  .steps-live { display: flex; flex-direction: column; gap: 3px; padding-left: 14px; border-left: 2px solid color-mix(in srgb, var(--bright) 30%, var(--border)); margin-left: 18px; }
+  .step-line { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--slate); min-width: 0; transition: opacity 0.4s; }
+  .step-line span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .step-line.old { opacity: 0.55; }
+  .step-line.bad { color: var(--red); }
+  .step-line .dotc { width: 6px; height: 6px; border-radius: 50%; flex: none; }
+  .sugs { display: flex; gap: 8px; flex-wrap: wrap; width: min(880px, calc(100% - 32px)); margin: 0 auto 8px; }
+  .sug { display: inline-flex; align-items: center; gap: 6px; border: 1px solid color-mix(in srgb, var(--bright) 35%, var(--border)); background: var(--card); color: var(--ink); border-radius: 999px; padding: 6px 12px; font-size: 12.5px; cursor: pointer; transition: background 0.15s, transform 0.15s; max-width: 100%; text-align: left; }
+  .sug:hover { background: var(--tint); transform: translateY(-1px); }
+  .sug .ico { color: var(--bright); }
   .live .chain { display: flex; align-items: center; gap: 4px; color: var(--grey); }
   .live .text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .live .dots { display: inline-flex; gap: 3px; }
@@ -166,7 +178,7 @@
   .fb .rev { margin-left: 2px; }
 
   /* Bienvenida */
-  .hero { margin: auto; text-align: center; max-width: 720px; padding: 10px 0 20px; animation: fade 0.5s ease both; }
+  .hero { margin: auto; text-align: center; max-width: 720px; padding: 10px 0 20px; }
   .hero .orb { width: 150px; height: 110px; margin: 0 auto 6px; }
   .hero .orb ellipse { fill: none; stroke: var(--orbit); stroke-width: 1.6; }
   .hero .orb .o1 { animation: drift 24s linear infinite; transform-origin: 75px 55px; }
@@ -339,6 +351,7 @@
         <label>Marca <select id="brand"></select></label>
       </div>
       <div class="msgs" id="msgs"></div>
+      <div class="sugs hidden" id="sugs"></div>
       <form class="send" id="sendForm">
         <textarea id="draft" rows="2" placeholder="Pídele algo a Atlas…"></textarea>
         <div class="tools">
@@ -593,9 +606,18 @@ function markBusy(slugs) {
   });
 }
 
-function renderMessages(messages, activity) {
+function renderMessages(messages, activity, events) {
   const box = $("#msgs");
-  const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 120;
+  const key = `${state.threadId}:${messages.length}:${messages.at(-1)?.id ?? ""}`;
+  // Mismos mensajes que ya están en pantalla: solo se actualiza la caja de actividad (sin parpadeo).
+  if (key === state.renderKey && box.children.length) {
+    updateLive(activity, events);
+    return;
+  }
+  const isNewThread = !state.renderKey || state.renderKey.split(":")[0] !== String(state.threadId);
+  state.renderKey = key;
+  if (isNewThread) state.seen = new Set();
+  const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 160;
   const nodes = [];
   if (!messages.length && !activity) {
     const brand = (state.estado?.marcas || []).find((b) => b.slug === state.brand);
@@ -604,7 +626,7 @@ function renderMessages(messages, activity) {
     // SVG fijo y decorativo.
     orb.innerHTML = '<svg viewBox="0 0 150 110" width="150" height="110"><g class="o1"><ellipse cx="75" cy="55" rx="68" ry="30" transform="rotate(-20 75 55)"/><circle cx="18" cy="72" r="4" fill="#1E90FF"/></g><g class="o2"><ellipse cx="75" cy="55" rx="44" ry="20" transform="rotate(25 75 55)"/><circle cx="114" cy="62" r="3" fill="#0A5BD6"/></g><circle cx="75" cy="55" r="11" fill="url(#g)"/><defs><linearGradient id="g" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#0A5BD6"/><stop offset="1" stop-color="#1E90FF"/></linearGradient></defs></svg>';
     nodes.push(
-      h("div", { class: "hero" },
+      h("div", { class: "hero appear" },
         orb,
         h("h2", {}, "¿Qué hacemos hoy por ", h("span", {}, brand ? brand.name : "la marca"), "?"),
         h("p", {}, "Atlas reparte el trabajo: Lince analiza Instagram, Musa propone ideas y diseña carruseles, Pluma escribe, Radar vigila las novedades, Brújula el SEO y la visibilidad en IA, y Cifra las métricas."),
@@ -615,21 +637,23 @@ function renderMessages(messages, activity) {
     );
   }
   for (const m of messages) {
+    const fresh = !isNewThread && !state.seen.has(m.id) ? " appear" : "";
+    state.seen.add(m.id);
     if (m.role === "handoff") {
       const a = agentOf(m.agent);
       nodes.push(
-        h("details", { class: "handoff" },
+        h("details", { class: "handoff" + fresh },
           h("summary", {}, avatar(m.agent, "xs"), h("b", {}, "Informe de " + a.name), h("span", { class: "task" }, m.meta?.task || ""), h("span", { class: "badge" }, wordCount(m.content) + " palabras"), h("span", { class: "chev" }, icon("chevron"))),
           h("div", { class: "body" }, m.meta?.task ? h("div", { class: "sub", style: "margin-bottom:8px" }, "Encargo de Atlas: " + m.meta.task) : null, linkify(m.content), feedbackBar(m)),
         ),
       );
     } else if (m.role === "user") {
-      nodes.push(h("div", { class: "bubble user" }, linkify(m.content)));
+      nodes.push(h("div", { class: "bubble user" + fresh }, linkify(m.content)));
     } else {
       const a = agentOf(m.agent || "atlas");
       const isError = !!m.meta?.error;
       nodes.push(
-        h("div", { class: "msg" },
+        h("div", { class: "msg" + fresh },
           avatar(m.agent || "atlas"),
           h("div", { class: "bodywrap" },
             h("div", { class: "meta" }, h("b", {}, a.name), reviewBadge(m)),
@@ -640,24 +664,107 @@ function renderMessages(messages, activity) {
       );
     }
   }
-  if (activity) {
-    const busy = agentsIn(activity);
-    if (busy.length) state.liveAgents = busy;
-    const chain = ["atlas", ...(state.liveAgents || []).filter((s) => s !== "atlas")];
-    markBusy(chain);
-    nodes.push(
-      h("div", { class: "live" },
-        h("span", { class: "chain" }, ...chain.flatMap((s, i) => (i ? [icon("chevron"), avatar(s, "xs")] : [avatar(s, "xs")]))),
-        h("span", { class: "text" }, activity),
-        h("span", { class: "dots" }, h("i"), h("i"), h("i")),
-      ),
-    );
-  } else {
+  state.liveEl = null;
+  box.replaceChildren(...nodes);
+  updateLive(activity, events);
+  // Sugerencias para seguir: las de la última respuesta, si es lo último de la conversación.
+  const last = messages.at(-1);
+  setSuggestions(!activity && last?.role === "assistant" && !last.meta?.error ? last.meta?.suggestions || [] : []);
+  if (nearBottom || activity || isNewThread) box.scrollTop = box.scrollHeight;
+}
+
+/** Nombre corto de lo que hace cada herramienta, para el desglose en vivo. */
+const TOOL_LABEL = {
+  buscar_en_web: "busca en la web", leer_pagina: "lee", consultar_biblioteca: "consulta la biblioteca", noticias: "repasa las noticias",
+  fuentes: "repasa sus fuentes", auditar_web: "audita", visibilidad_ia: "pregunta a los motores de IA", kit_de_marca: "revisa el kit de marca",
+  datos_instagram: "mira los datos de Instagram", crear_carrusel: "diseña el carrusel", crear_reel: "produce el reel",
+  perfiles_guardados: "repasa los perfiles", gasto_ia: "calcula el gasto de IA",
+};
+/** Una línea del desglose a partir de un evento del encargo, o null si no aporta. */
+function describeEvent(ev) {
+  const who = agentOf(ev.agent).name;
+  const arg = (() => {
+    try {
+      const o = JSON.parse((ev.detail || "").split(" → ")[0]);
+      // Solo lo que dice algo (qué busca, qué lee); los filtros como «días» no aportan.
+      const v = o.consulta ?? o.url ?? o.tema ?? o.titulo ?? o.usuario ?? o.usuarios ?? o.hashtag ?? o.preguntas;
+      return Array.isArray(v) ? v.join(", ") : v == null ? "" : String(v);
+    } catch {
+      return "";
+    }
+  })();
+  const short = (t, n = 70) => (t.length > n ? t.slice(0, n) + "…" : t);
+  if (ev.kind === "herramienta") return { agent: ev.agent, bad: ev.ok === false, text: `${who} ${TOOL_LABEL[ev.name] || ev.name}${arg ? ": " + short(arg.replace(/^https?:\/\/(www\.)?/, "")) : ""}${ev.ok === false ? " (falló)" : ""}` };
+  if (ev.kind === "encargo") return { agent: ev.agent, text: `${who} encarga a ${agentOf(ev.name).name}: ${short(ev.detail || "", 60)}` };
+  if (ev.kind === "informe") return { agent: ev.agent, text: `${who} entrega su informe a ${agentOf(ev.name).name}` };
+  if (ev.kind === "revision") return { agent: "lupa", bad: ev.ok === false, text: ev.ok === false ? "Lupa pide correcciones a Atlas" : "Lupa revisa la respuesta" };
+  if (ev.kind === "reintento") return { agent: ev.agent, text: `${who} rehace su informe` };
+  return null;
+}
+
+/** Caja de actividad: se crea una vez y se actualiza en su sitio. */
+function updateLive(activity, events) {
+  const box = $("#msgs");
+  if (!activity) {
+    if (state.liveEl) state.liveEl.remove();
+    state.liveEl = null;
     state.liveAgents = [];
     markBusy([]);
+    return;
   }
-  box.replaceChildren(...nodes);
-  if (nearBottom || activity) box.scrollTop = box.scrollHeight;
+  const busy = agentsIn(activity);
+  // Si la actividad no nombra a nadie («Busca en la web: …»), trabaja quien hizo el último paso.
+  const lastAgent = (events || []).filter((e) => e.kind !== "encargo").at(-1)?.agent;
+  if (busy.length) state.liveAgents = busy;
+  else if (lastAgent && lastAgent !== "atlas") state.liveAgents = [lastAgent];
+  const chain = ["atlas", ...(state.liveAgents || []).filter((x) => x !== "atlas")];
+  markBusy(chain);
+  if (!state.liveEl) {
+    state.liveEl = h("div", { class: "livebox appear" },
+      h("div", { class: "live" }, h("span", { class: "chain" }), h("span", { class: "text" }), h("span", { class: "dots" }, h("i"), h("i"), h("i"))),
+      h("div", { class: "steps-live" }),
+    );
+    box.append(state.liveEl);
+    box.scrollTop = box.scrollHeight;
+  }
+  const chainEl = state.liveEl.querySelector(".chain");
+  const chainKey = chain.join(">");
+  if (chainEl.dataset.key !== chainKey) {
+    chainEl.dataset.key = chainKey;
+    chainEl.replaceChildren(...chain.flatMap((x, i) => (i ? [icon("chevron"), avatar(x, "xs")] : [avatar(x, "xs")])));
+  }
+  // La pastilla dice quién trabaja; el detalle de qué hace va en el desglose de debajo.
+  const worker = agentOf(chain.at(-1)).name;
+  const label = busy.length ? activity : `${worker} está trabajando`;
+  const textEl = state.liveEl.querySelector(".text");
+  if (textEl.textContent !== label) textEl.textContent = label;
+  // Las 3 últimas cosas que han hecho los agentes; solo entran las nuevas.
+  const lines = (events || []).map(describeEvent).filter(Boolean).slice(-3);
+  const stepsEl = state.liveEl.querySelector(".steps-live");
+  const now = lines.map((l) => l.text).join("\n");
+  if (stepsEl.dataset.key !== now) {
+    const before = new Set((stepsEl.dataset.key || "").split("\n"));
+    stepsEl.dataset.key = now;
+    stepsEl.replaceChildren(
+      ...lines.map((l, i) =>
+        h("div", { class: "step-line" + (before.has(l.text) ? "" : " appear") + (l.bad ? " bad" : "") + (i < lines.length - 1 ? " old" : "") },
+          h("span", { class: "dotc", style: `background:${agentOf(l.agent).color}` }), h("span", {}, l.text)),
+      ),
+    );
+  }
+}
+
+/** Sugerencias para seguir: en la caja de escritura (Tab las rellena) y como botones encima. */
+function setSuggestions(list) {
+  state.suggestions = list;
+  const draft = $("#draft");
+  draft.placeholder = list.length ? `${list[0]}   ·   Tab para usarla` : "Pídele algo a Atlas…";
+  $("#sugs").replaceChildren(
+    ...list.map((sug) =>
+      h("button", { type: "button", class: "sug appear", title: "Usar esta respuesta", onclick: () => { draft.value = sug; autoGrow(); draft.focus(); } }, icon("spark"), sug),
+    ),
+  );
+  $("#sugs").classList.toggle("hidden", !list.length);
 }
 
 /** Sello de la revisión de Lupa junto al nombre. */
@@ -1024,10 +1131,9 @@ async function follow(threadId, runId) {
   let activity = "Atlas lee tu encargo";
   try {
     for (;;) {
-      const run = await api("/api/runs/" + runId);
-      const data = await api("/api/threads/" + threadId);
+      const [run, data, trace] = await Promise.all([api("/api/runs/" + runId), api("/api/threads/" + threadId), api(`/api/runs/${runId}/eventos`).catch(() => ({ eventos: [] }))]);
       activity = run.status === "running" ? run.activity || "Trabajando…" : null;
-      if (state.threadId === threadId) renderMessages(data.messages, activity);
+      if (state.threadId === threadId) renderMessages(data.messages, activity, trace.eventos);
       if (run.status !== "running") {
         if (run.status === "failed" && run.error) toast(run.error, true);
         break;
@@ -1048,6 +1154,8 @@ async function send() {
   const text = $("#draft").value.trim();
   if (!text || state.polling) return;
   $("#draft").value = "";
+  autoGrow();
+  setSuggestions([]);
   try {
     const r = await api("/api/turn", { method: "POST", body: JSON.stringify({ threadId: state.threadId, brand: state.brand, text, model: $("#model").value || null }) });
     state.threadId = r.threadId;
@@ -1221,7 +1329,7 @@ $("#newThread").addEventListener("click", () => {
   setBusy(false);
   loadThreads();
 });
-$("#brand").addEventListener("change", (e) => { state.brand = e.target.value; if (!state.threadId) renderMessages([], null); });
+$("#brand").addEventListener("change", (e) => { state.brand = e.target.value; state.renderKey = null; if (!state.threadId) renderMessages([], null); });
 $("#theme").value = document.documentElement.dataset.theme || "auto";
 $("#theme").addEventListener("change", (e) => {
   const t = e.target.value;
@@ -1264,7 +1372,20 @@ $("#micBtn").addEventListener("click", () => {
   $("#micBtn").classList.add("on");
   $("#micBtn").title = "Escuchando… pulsa para parar";
 });
-$("#draft").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
+$("#draft").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); return; }
+  // Tab: con la caja vacía pone la primera sugerencia; si ya hay una, pasa a la siguiente.
+  const sugs = state.suggestions || [];
+  if (e.key === "Tab" && !e.shiftKey && sugs.length) {
+    const v = e.target.value.trim();
+    const i = sugs.indexOf(v);
+    if (!v || i >= 0) {
+      e.preventDefault();
+      e.target.value = sugs[(i + 1) % sugs.length];
+      autoGrow();
+    }
+  }
+});
 $("#addProfile").addEventListener("submit", async (e) => {
   e.preventDefault();
   const username = $("#handle").value.trim();
