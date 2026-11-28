@@ -131,7 +131,7 @@
 
   /* Chat */
   #view-chat { height: 100%; display: flex; }
-  .panel { flex: 1; display: flex; flex-direction: column; min-height: 0; background: var(--glass); border: 1px solid var(--glass-bd); border-radius: 22px; box-shadow: var(--shadow-lg); backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%); overflow: hidden; }
+  .panel { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; background: var(--glass); border: 1px solid var(--glass-bd); border-radius: 22px; box-shadow: var(--shadow-lg); backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%); overflow: hidden; }
   .panel-head { display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-bottom: 1px solid var(--glass-bd); flex-wrap: wrap; }
   .panel-head .who b { display: block; font-size: 14px; }
   .panel-head .who span { font-size: 12px; color: var(--grey); }
@@ -526,6 +526,19 @@
   .tip-meta { margin-top: 4px; font-size: 12px; color: var(--grey); line-height: 1.4; }
   .caret { display: inline-block; width: 2px; height: 1em; margin-left: 2px; vertical-align: -2px; background: var(--bright); animation: caret 0.8s steps(1) infinite; }
   @keyframes caret { 50% { opacity: 0; } }
+
+  /* Sistema solar detrás del chat: a pleno en la bienvenida, tenue con conversación */
+  .panel > canvas.cosmos { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; opacity: 0.22; transition: opacity 0.9s ease; }
+  .panel.cosmos-full > canvas.cosmos { opacity: 1; }
+  .panel > *:not(canvas) { position: relative; z-index: 1; }
+  .panel-head { background: color-mix(in srgb, var(--card) 55%, transparent); }
+  .hero { position: relative; }
+  .hero .orbspace { height: clamp(200px, 33vh, 420px); }
+  .hero { max-width: 1000px; }
+  .hero .starters { grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); }
+  .hero h2 { text-shadow: 0 2px 18px color-mix(in srgb, var(--bg) 80%, transparent); }
+  .hero p { text-shadow: 0 1px 10px var(--bg); }
+  .starters button { background: color-mix(in srgb, var(--card) 88%, transparent); backdrop-filter: blur(6px); }
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; margin: 4px 0 18px; }
   .tile { position: relative; overflow: hidden; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px 16px; box-shadow: var(--shadow); }
   .tile::after { content: ""; position: absolute; right: -30px; top: -30px; width: 90px; height: 90px; border-radius: 50%; border: 1px solid var(--orbit); }
@@ -1013,6 +1026,247 @@ document.addEventListener("pointerout", (e) => {
   if (el && !el.contains(e.relatedTarget)) { el.style.removeProperty("--rx"); el.style.removeProperty("--ry"); }
 });
 
+
+// ── Cosmos: sistema solar 3D detrás del chat (Atlas es el sol; los agentes, los planetas) ──
+const Cosmos = (() => {
+  let cv = null, ctx = null, raf = null, host = null, w = 0, hpx = 0, dpr = 1, last = 0, t = 0;
+  let stars = [], belt = [], wind = [], shoot = null, faces = {}, mouse = { x: 0, y: 0, tx: 0, ty: 0 };
+  const PLANETS = [
+    { slug: "lince", r: 0.30, speed: 0.33, size: 11, phase: 0.2 },
+    { slug: "musa", r: 0.40, speed: 0.26, size: 13, phase: 2.1, moon: true },
+    { slug: "pluma", r: 0.50, speed: 0.21, size: 11.5, phase: 4.0 },
+    { slug: "radar", r: 0.62, speed: 0.17, size: 13, phase: 1.1 },
+    { slug: "brujula", r: 0.74, speed: 0.14, size: 12, phase: 3.3, moon: true },
+    { slug: "cifra", r: 0.86, speed: 0.115, size: 11, phase: 5.2 },
+    { slug: "lupa", r: 0.98, speed: 0.095, size: 10, phase: 0.9 },
+  ];
+  const dark = () => getComputedStyle(document.documentElement).colorScheme === "dark";
+  const rgba = (hex, a) => {
+    const n = parseInt(hex.slice(1), 16);
+    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+  };
+
+  /** Las caras de los muñecos, como imágenes para dibujarlas dentro de cada planeta. */
+  function loadFaces() {
+    for (const p of PLANETS) {
+      if (faces[p.slug] || !MII[p.slug]) continue;
+      const img = new Image();
+      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(miiSvg(p.slug).replace("<svg ", '<svg width="96" height="96" '));
+      faces[p.slug] = img;
+    }
+  }
+  function size() {
+    const r = host.getBoundingClientRect();
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    w = Math.max(1, r.width); hpx = Math.max(1, r.height);
+    cv.width = w * dpr; cv.height = hpx * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    stars = Array.from({ length: Math.round((w * hpx) / 3200) }, () => ({ x: Math.random() * w, y: Math.random() * hpx, z: Math.random(), t: Math.random() * 6.28 }));
+    belt = Array.from({ length: 160 }, () => ({ a: Math.random() * 6.283, r: 0.55 + Math.random() * 0.05, s: 0.12 + Math.random() * 0.05, z: Math.random() }));
+  }
+  /** Centro del sistema: encima del título de bienvenida, o en el centro del panel si hay conversación. */
+  function center() {
+    const slot = host.querySelector(".hero .orbspace");
+    const hr = host.getBoundingClientRect();
+    if (slot) {
+      const r = slot.getBoundingClientRect();
+      // El radio se ajusta al hueco: las órbitas, inclinadas, ocupan en alto ~1 radio.
+      if (r.height) return { x: r.left - hr.left + r.width / 2, y: r.top - hr.top + r.height / 2, R: Math.min(w * 0.42, r.height * 0.92, 440), full: true };
+    }
+    return { x: w * 0.5, y: hpx * 0.48, R: Math.min(w, hpx) * 0.55, full: false };
+  }
+
+  function frame(now) {
+    raf = requestAnimationFrame(frame);
+    if (document.hidden || !host.offsetParent) { last = now; return; }
+    const dt = Math.min(50, now - (last || now));
+    last = now;
+    t += dt / 1000;
+    const isDark = dark();
+    const c = center();
+    host.classList.toggle("cosmos-full", c.full);
+    mouse.x += (mouse.tx - mouse.x) * 0.05;
+    mouse.y += (mouse.ty - mouse.y) * 0.05;
+    const cx = c.x + mouse.x * 18, cy = c.y + mouse.y * 12;
+    const R = c.R;
+    const tilt = 1.18 + Math.sin(t * 0.07) * 0.05 + mouse.y * 0.06; // inclinación del plano de las órbitas
+    const spin = t * 0.02 + mouse.x * 0.12; // giro lento del sistema entero
+    ctx.clearRect(0, 0, w, hpx);
+
+    // Estrellas que titilan
+    for (const st of stars) {
+      st.t += dt * 0.0016;
+      st.x -= (0.002 + st.z * 0.01) * dt;
+      if (st.x < -2) { st.x = w + 2; st.y = Math.random() * hpx; }
+      const a = (isDark ? 0.25 : 0.12) + (isDark ? 0.55 : 0.25) * st.z * (0.55 + 0.45 * Math.sin(st.t * (1 + st.z * 2)));
+      ctx.fillStyle = isDark ? `rgba(220,235,255,${a})` : `rgba(10,60,140,${a})`;
+      ctx.beginPath(); ctx.arc(st.x + mouse.x * st.z * 8, st.y + mouse.y * st.z * 6, 0.3 + st.z * 1.2, 0, 6.283); ctx.fill();
+    }
+    // Estrella fugaz de vez en cuando
+    if (!shoot && Math.random() < dt / 9000) shoot = { x: w * (0.5 + Math.random() * 0.5), y: hpx * Math.random() * 0.4, life: 0 };
+    if (shoot) {
+      shoot.life += dt;
+      const k = shoot.life / 1000, x = shoot.x - k * 420, y = shoot.y + k * 170;
+      const g = ctx.createLinearGradient(x, y, x + 110, y - 45);
+      g.addColorStop(0, isDark ? `rgba(255,255,255,${0.9 * (1 - k)})` : `rgba(10,91,214,${0.6 * (1 - k)})`);
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.strokeStyle = g; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 110, y - 45); ctx.stroke();
+      if (k >= 1) shoot = null;
+    }
+
+    // Punto de una órbita (radio rr, ángulo a) proyectado con perspectiva; z > 0 es delante del sol.
+    const proj = (rr, a) => {
+      const x3 = Math.cos(a + spin) * rr, y3 = Math.sin(a + spin) * rr;
+      const y = y3 * Math.cos(tilt), z = y3 * Math.sin(tilt);
+      const s = 1 + (z / R) * 0.35;
+      return { x: cx + x3 * s, y: cy + y * s, z, s };
+    };
+
+    // Viento solar: partículas que salen del sol en espiral y recorren el panel
+    const windRate = c.full ? 2.2 : 0.9;
+    for (let i = 0; i < windRate * dt / 16; i++)
+      wind.push({ a: Math.random() * 6.283, r: 20, v: 0.05 + Math.random() * 0.09, curl: (Math.random() < 0.5 ? -1 : 1) * (0.0008 + Math.random() * 0.0012), life: 0, hue: Math.random() });
+    wind = wind.filter((p) => p.life < 1);
+    for (const p of wind) {
+      p.r += p.v * dt * (1 + p.r / 400);
+      p.a += p.curl * dt;
+      p.life = p.r / Math.max(w, hpx);
+      const x = cx + Math.cos(p.a) * p.r * 1.35, y = cy + Math.sin(p.a) * p.r * 0.8;
+      const fade = Math.sin(Math.min(1, p.life) * Math.PI);
+      ctx.fillStyle = p.hue < 0.7 ? (isDark ? `rgba(110,190,255,${0.55 * fade})` : `rgba(30,120,230,${0.35 * fade})`) : isDark ? `rgba(45,212,191,${0.5 * fade})` : `rgba(15,150,140,${0.3 * fade})`;
+      ctx.beginPath(); ctx.arc(x, y, 0.6 + fade * 1.6, 0, 6.283); ctx.fill();
+    }
+
+    // Órbitas (más brillantes por delante)
+    const orbitLine = (rr, alpha) => {
+      for (let k = 0; k < 96; k++) {
+        const p1 = proj(rr, (k / 96) * 6.283), p2 = proj(rr, ((k + 1) / 96) * 6.283);
+        const front = (p1.z / rr + 1) / 2;
+        ctx.strokeStyle = isDark ? `rgba(120,190,255,${alpha * (0.25 + 0.75 * front)})` : `rgba(10,91,214,${alpha * 0.8 * (0.25 + 0.75 * front)})`;
+        ctx.lineWidth = 0.6 + front * 0.8;
+        ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+      }
+    };
+    // Planetas: posición actual
+    const planets = PLANETS.map((pl) => {
+      const a = pl.phase + t * pl.speed;
+      return { ...pl, a, p: proj(pl.r * R, a), color: agentOf(pl.slug).color };
+    });
+    // Lo de detrás primero
+    const drawPlanet = (pl) => {
+      const { p } = pl;
+      const rad = pl.size * p.s * (c.full ? 1.15 : 0.9);
+      // estela por la órbita
+      for (let k = 1; k <= 14; k++) {
+        const q = proj(pl.r * R, pl.a - k * 0.035);
+        ctx.fillStyle = rgba(pl.color, (0.32 - k * 0.022) * (isDark ? 1 : 0.8));
+        ctx.beginPath(); ctx.arc(q.x, q.y, Math.max(0.6, rad * (0.55 - k * 0.032)), 0, 6.283); ctx.fill();
+      }
+      // halo
+      const g = ctx.createRadialGradient(p.x, p.y, rad * 0.4, p.x, p.y, rad * 2.6);
+      g.addColorStop(0, rgba(pl.color, isDark ? 0.55 : 0.35)); g.addColorStop(1, rgba(pl.color, 0));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, rad * 2.6, 0, 6.283); ctx.fill();
+      // cuerpo con la cara del muñeco
+      ctx.save();
+      ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, 6.283); ctx.closePath();
+      ctx.fillStyle = rgba(pl.color, 1); ctx.fill();
+      ctx.clip();
+      const img = faces[pl.slug];
+      if (img?.complete && img.naturalWidth) ctx.drawImage(img, p.x - rad, p.y - rad, rad * 2, rad * 2);
+      // sombra del lado opuesto al sol (le da volumen)
+      const sh = ctx.createLinearGradient(p.x - (p.x - cx) * 0.02 - rad, p.y, p.x + rad, p.y);
+      const toRight = p.x > cx;
+      sh.addColorStop(toRight ? 0 : 1, "rgba(0,0,0,0)"); sh.addColorStop(toRight ? 1 : 0, "rgba(0,0,0,0.38)");
+      ctx.fillStyle = sh; ctx.fillRect(p.x - rad, p.y - rad, rad * 2, rad * 2);
+      ctx.restore();
+      ctx.strokeStyle = rgba(pl.color, 0.9); ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, 6.283); ctx.stroke();
+      // luna
+      if (pl.moon) {
+        const ma = t * 1.6 + pl.phase;
+        const mx = p.x + Math.cos(ma) * rad * 2.1, my = p.y + Math.sin(ma) * rad * 0.9;
+        ctx.fillStyle = isDark ? "rgba(220,230,250,.85)" : "rgba(90,110,140,.7)";
+        ctx.beginPath(); ctx.arc(mx, my, Math.max(1.4, rad * 0.22), 0, 6.283); ctx.fill();
+      }
+      // nombre cuando pasa por delante
+      if (p.z > 0 && c.full) {
+        const alpha = Math.min(1, p.z / (pl.r * R) * 1.6);
+        ctx.font = `600 ${Math.round(11 + p.s * 2)}px Fredoka, Nunito, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.fillStyle = isDark ? `rgba(230,240,255,${alpha})` : `rgba(11,16,32,${alpha * 0.85})`;
+        ctx.fillText(agentOf(pl.slug).name, p.x, p.y + rad + 16);
+      }
+    };
+
+    for (const pl of PLANETS) orbitLine(pl.r * R, c.full ? 0.32 : 0.18);
+    // Cinturón de asteroides
+    for (const b of belt) {
+      b.a += b.s * dt / 1000 * 0.6;
+      const p = proj(b.r * R + (b.z - 0.5) * 14, b.a);
+      ctx.fillStyle = isDark ? `rgba(170,200,240,${0.25 + b.z * 0.35})` : `rgba(60,90,140,${0.18 + b.z * 0.25})`;
+      ctx.fillRect(p.x, p.y, 1.1 + b.z, 1.1 + b.z);
+    }
+    planets.filter((pl) => pl.p.z <= 0).sort((a, b) => a.p.z - b.p.z).forEach(drawPlanet);
+
+    // Sol: Atlas
+    const pulse = 1 + Math.sin(t * 1.6) * 0.06;
+    const sunR = (c.full ? 30 : 24) * pulse;
+    const halo = ctx.createRadialGradient(cx, cy, sunR * 0.3, cx, cy, sunR * 6);
+    halo.addColorStop(0, isDark ? "rgba(77,163,255,.55)" : "rgba(30,144,255,.35)");
+    halo.addColorStop(0.35, isDark ? "rgba(30,110,255,.18)" : "rgba(30,144,255,.10)");
+    halo.addColorStop(1, "rgba(30,110,255,0)");
+    ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(cx, cy, sunR * 6, 0, 6.283); ctx.fill();
+    // corona de rayos que gira
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(t * 0.25);
+    for (let k = 0; k < 18; k++) {
+      ctx.rotate(6.283 / 18);
+      const len = sunR * (1.7 + 0.35 * Math.sin(t * 2 + k));
+      const gr = ctx.createLinearGradient(0, 0, len, 0);
+      gr.addColorStop(0, isDark ? "rgba(127,216,255,.5)" : "rgba(30,144,255,.4)"); gr.addColorStop(1, "rgba(127,216,255,0)");
+      ctx.strokeStyle = gr; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(sunR * 0.9, 0); ctx.lineTo(len, 0); ctx.stroke();
+    }
+    ctx.restore();
+    const core = ctx.createRadialGradient(cx - sunR * 0.3, cy - sunR * 0.3, sunR * 0.1, cx, cy, sunR);
+    core.addColorStop(0, "#E6F4FF"); core.addColorStop(0.35, "#4DA3FF"); core.addColorStop(1, "#0A5BD6");
+    ctx.fillStyle = core; ctx.beginPath(); ctx.arc(cx, cy, sunR, 0, 6.283); ctx.fill();
+    // Atlas en el centro del sol
+    const atlasImg = faces.atlas;
+    if (atlasImg?.complete && atlasImg.naturalWidth && c.full) {
+      ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, sunR * 0.78, 0, 6.283); ctx.clip();
+      ctx.globalAlpha = 0.92; ctx.drawImage(atlasImg, cx - sunR * 0.78, cy - sunR * 0.78, sunR * 1.56, sunR * 1.56);
+      ctx.restore();
+    }
+    planets.filter((pl) => pl.p.z > 0).sort((a, b) => a.p.z - b.p.z).forEach(drawPlanet);
+  }
+
+  function start(panel) {
+    if (host === panel && raf) return;
+    host = panel;
+    if (!faces.atlas && MII.atlas) {
+      const img = new Image();
+      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(miiSvg("atlas").replace("<svg ", '<svg width="120" height="120" '));
+      faces.atlas = img;
+    }
+    loadFaces();
+    cv = panel.querySelector("canvas.cosmos");
+    if (!cv) { cv = document.createElement("canvas"); cv.className = "cosmos"; cv.setAttribute("aria-hidden", "true"); panel.prepend(cv); }
+    ctx = cv.getContext("2d");
+    size();
+    new ResizeObserver(size).observe(panel);
+    panel.addEventListener("pointermove", (e) => {
+      const r = panel.getBoundingClientRect();
+      mouse.tx = (e.clientX - r.left) / r.width - 0.5;
+      mouse.ty = (e.clientY - r.top) / r.height - 0.5;
+    });
+    panel.addEventListener("pointerleave", () => { mouse.tx = 0; mouse.ty = 0; });
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { frame(performance.now()); cancelAnimationFrame(raf); raf = null; return; }
+    raf = requestAnimationFrame(frame);
+  }
+  return { start };
+})();
+
 // ── Estado general ──
 async function loadEstado() {
   state.estado = await api("/api/estado");
@@ -1108,13 +1362,9 @@ function renderMessages(messages, activity, events) {
   const nodes = [];
   if (!messages.length && !activity) {
     const brand = (state.estado?.marcas || []).find((b) => b.slug === state.brand);
-    const orb = document.createElement("div");
-    orb.className = "orb";
-    // SVG fijo y decorativo.
-    orb.innerHTML = '<svg viewBox="0 0 150 110" width="150" height="110"><g class="o1"><ellipse cx="75" cy="55" rx="68" ry="30" transform="rotate(-20 75 55)"/><circle cx="18" cy="72" r="4" fill="#1E90FF"/></g><g class="o2"><ellipse cx="75" cy="55" rx="44" ry="20" transform="rotate(25 75 55)"/><circle cx="114" cy="62" r="3" fill="#0A5BD6"/></g><circle cx="75" cy="55" r="11" fill="url(#g)"/><defs><linearGradient id="g" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#0A5BD6"/><stop offset="1" stop-color="#1E90FF"/></linearGradient></defs></svg>';
     nodes.push(
       h("div", { class: "hero appear" },
-        orb,
+        h("div", { class: "orbspace", "aria-hidden": "true" }),
         h("h2", {}, "¿Qué hacemos hoy por ", h("span", {}, brand ? brand.name : "la marca"), "?"),
         h("p", {}, "Atlas reparte el trabajo: Lince analiza Instagram, Musa propone ideas y diseña carruseles, Pluma escribe, Radar vigila las novedades, Brújula el SEO y la visibilidad en IA, y Cifra las métricas."),
         h("div", { class: "starters" },
@@ -1157,7 +1407,9 @@ function renderMessages(messages, activity, events) {
   // Sugerencias para seguir: las de la última respuesta, si es lo último de la conversación.
   const last = messages.at(-1);
   setSuggestions(!activity && last?.role === "assistant" && !last.meta?.error ? last.meta?.suggestions || [] : []);
-  if (nearBottom || activity || isNewThread) box.scrollTop = box.scrollHeight;
+  // La bienvenida empieza arriba (se ve el sistema solar); una conversación, abajo del todo.
+  if (!messages.length && !activity) box.scrollTop = 0;
+  else if (nearBottom || activity || isNewThread) box.scrollTop = box.scrollHeight;
 }
 
 /** Nombre corto de lo que hace cada herramienta, para el desglose en vivo. */
@@ -2672,6 +2924,7 @@ $("#addProfile").addEventListener("submit", async (e) => {
 loadEstado()
   .then(async () => {
     renderMessages([], null);
+    Cosmos.start(document.querySelector("#view-chat .panel"));
     await routeFromHash(0);
     return loadThreads();
   })
