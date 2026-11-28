@@ -181,7 +181,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
       motores_geo: availableEngines(),
       modelos: availableModels(),
       agentes: AGENT_ROSTER,
-      marcas: loadBrands().map((b) => ({ slug: b.slug, name: b.name, interna: b.interna })),
+      marcas: loadBrands().map((b) => ({ slug: b.slug, name: b.name, interna: b.interna, instagram: b.instagram })),
       gasto_mes: await store.spend(month.toISOString()),
     });
   }
