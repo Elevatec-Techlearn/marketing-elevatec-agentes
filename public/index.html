@@ -436,9 +436,9 @@
   #pieceDetail .head .backbtn { width: 34px; height: 34px; border-radius: 10px; }
 
   /* La oficina, más viva: estrellas, radar, órbitas, corriente continua, hologramas y bocadillos */
-  .ostage { position: relative; perspective: 1300px; }
+  .ostage { position: relative; }
   .ostage .ostars { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-  .office-svg { position: relative; transition: transform 0.35s ease-out; transform-style: preserve-3d; }
+  .office-svg { position: relative; transition: transform 0.5s ease-out; shape-rendering: geometricPrecision; text-rendering: geometricPrecision; }
   .office-svg .oamb { fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-dasharray: 1.5 16; animation: oamb 4s linear infinite; opacity: 0.55; }
   .office-svg .oamb.team { stroke: #4DA3FF; }
   .office-svg .oamb.main { stroke: #FFC24B; }
@@ -539,6 +539,55 @@
   .hero h2 { text-shadow: 0 2px 18px color-mix(in srgb, var(--bg) 80%, transparent); }
   .hero p { text-shadow: 0 1px 10px var(--bg); }
   .starters button { background: color-mix(in srgb, var(--card) 88%, transparent); backdrop-filter: blur(6px); }
+
+  /* Oficina: crecer al pasar el ratón y ficha del agente */
+  .office { position: relative; }
+  .office-svg .onode { cursor: pointer; }
+  .office-svg .ohit { fill: transparent; }
+  .office-svg .ozoom { transform-box: view-box; transition: transform 0.45s cubic-bezier(0.3, 1.6, 0.5, 1); }
+  .office-svg .onode.hover .ozoom { transform: scale(1.24); }
+  .office-svg .onode.hover .opad { opacity: 1; filter: url(#oglow); }
+  .office-svg .onode.hover .oring3 { opacity: 1; animation-duration: 1.6s; }
+  .office-svg .onode.hover .oname { fill: #fff; font-size: 15px; }
+  .ocard { position: absolute; z-index: 5; width: 270px; padding: 14px; border-radius: 18px; color: #E6EEFB; pointer-events: none;
+    background: linear-gradient(160deg, color-mix(in srgb, var(--c) 30%, #0A1428) 0%, #081120 70%); border: 1.5px solid color-mix(in srgb, var(--c) 70%, transparent);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5), 0 0 0 4px color-mix(in srgb, var(--c) 15%, transparent); opacity: 0; transform: translateY(8px) scale(0.92); transition: opacity 0.2s, transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1); }
+  .ocard.show { opacity: 1; transform: none; }
+  .ocard-top { display: flex; align-items: center; gap: 10px; }
+  .ocard-top b { display: block; font-family: Fredoka, sans-serif; font-size: 17px; color: #fff; }
+  .ocard-top span { font-size: 12px; color: #A9BBD9; }
+  .ocard p { margin: 10px 0; font-size: 12.5px; line-height: 1.45; color: #C9D6EE; }
+  .ocard-state { display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 700; }
+  .ocard-state i { width: 8px; height: 8px; border-radius: 50%; background: #5B6B86; }
+  .ocard-state.busy i { background: #2DD4BF; box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.3); animation: blink 1.2s infinite; }
+  .ocard-stats { margin-top: 6px; font-size: 12px; color: #A9BBD9; }
+  .ocard-cta { margin-top: 10px; font-family: Fredoka, sans-serif; font-size: 13px; font-weight: 600; color: color-mix(in srgb, var(--c) 60%, #fff); }
+
+  /* Sistema solar: el ratón sobre un planeta */
+  .panel.cosmos-hover .msgs { cursor: pointer; }
+
+  /* Tarjetas de bienvenida: cada una con su agente */
+  .hero .starters { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+  .starter { position: relative; display: flex !important; flex-direction: column; gap: 6px; align-items: stretch !important; text-align: left; padding: 14px 16px 16px !important; border-radius: 18px !important; overflow: hidden; isolation: isolate;
+    background: linear-gradient(155deg, color-mix(in srgb, var(--c) 16%, var(--card)) 0%, var(--card) 62%) !important; border: 1px solid color-mix(in srgb, var(--c) 28%, var(--border)) !important;
+    animation: starterIn 0.6s cubic-bezier(0.3, 1.4, 0.5, 1) both; animation-delay: calc(var(--i) * 70ms); }
+  @keyframes starterIn { from { opacity: 0; transform: translateY(16px) scale(0.96); } }
+  .starter::after { content: ""; position: absolute; inset: -2px; z-index: -1; border-radius: inherit; padding: 2px; opacity: 0; transition: opacity 0.3s;
+    background: conic-gradient(from var(--ang, 0deg), var(--c), transparent 30%, transparent 70%, var(--c)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: spinang 2.4s linear infinite; }
+  @property --ang { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+  @keyframes spinang { to { --ang: 360deg; } }
+  .starter:hover::after { opacity: 1; }
+  .starter:hover { box-shadow: 0 16px 36px color-mix(in srgb, var(--c) 28%, transparent) !important; }
+  .st-top { display: flex; align-items: center; gap: 9px; }
+  .st-top .av.sm { width: 34px; height: 34px; transition: transform 0.4s cubic-bezier(0.3, 1.6, 0.5, 1); }
+  .starter:hover .st-top .av.sm { transform: rotate(-8deg) scale(1.12); }
+  .st-who { display: flex; flex-direction: column; line-height: 1.15; }
+  .st-who b { font-family: Fredoka, sans-serif; font-size: 13px; color: color-mix(in srgb, var(--c) 75%, var(--ink)); }
+  .st-who small { font-size: 11px; color: var(--grey); }
+  .st-title { font-family: Fredoka, sans-serif; font-size: 16px; font-weight: 600; color: var(--ink); letter-spacing: -0.01em; margin-top: 4px; }
+  .st-text { font-size: 12.5px; line-height: 1.45; color: var(--grey); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .st-go { margin-top: 4px; font-family: Fredoka, sans-serif; font-size: 13px; font-weight: 600; color: color-mix(in srgb, var(--c) 80%, var(--ink)); opacity: 0; transform: translateX(-8px); transition: opacity 0.25s, transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1); }
+  .starter:hover .st-go { opacity: 1; transform: none; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; margin: 4px 0 18px; }
   .tile { position: relative; overflow: hidden; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px 16px; box-shadow: var(--shadow); }
   .tile::after { content: ""; position: absolute; right: -30px; top: -30px; width: 90px; height: 90px; border-radius: 50%; border: 1px solid var(--orbit); }
@@ -1031,6 +1080,8 @@ document.addEventListener("pointerout", (e) => {
 const Cosmos = (() => {
   let cv = null, ctx = null, raf = null, host = null, w = 0, hpx = 0, dpr = 1, last = 0, t = 0;
   let stars = [], belt = [], wind = [], shoot = null, faces = {}, mouse = { x: 0, y: 0, tx: 0, ty: 0 };
+  // Interacción: planeta bajo el ratón, cámara lenta, crecimiento suave y explosiones al hacer clic.
+  let hovered = null, timeScale = 1, grow = {}, hits = [], bursts = [], full = false;
   const PLANETS = [
     { slug: "lince", r: 0.30, speed: 0.33, size: 11, phase: 0.2 },
     { slug: "musa", r: 0.40, speed: 0.26, size: 13, phase: 2.1, moon: true },
@@ -1081,10 +1132,16 @@ const Cosmos = (() => {
     if (document.hidden || !host.offsetParent) { last = now; return; }
     const dt = Math.min(50, now - (last || now));
     last = now;
-    t += dt / 1000;
     const isDark = dark();
     const c = center();
+    full = c.full;
+    if (!full) hovered = null;
     host.classList.toggle("cosmos-full", c.full);
+    host.classList.toggle("cosmos-hover", !!hovered);
+    timeScale += ((hovered ? 0.15 : 1) - timeScale) * 0.06;
+    t += (dt / 1000) * timeScale;
+    for (const k of ["atlas", ...PLANETS.map((p) => p.slug)]) grow[k] = (grow[k] || 0) + ((hovered === k ? 1 : 0) - (grow[k] || 0)) * 0.12;
+    const nextHits = [];
     mouse.x += (mouse.tx - mouse.x) * 0.05;
     mouse.y += (mouse.ty - mouse.y) * 0.05;
     const cx = c.x + mouse.x * 18, cy = c.y + mouse.y * 12;
@@ -1139,12 +1196,13 @@ const Cosmos = (() => {
     }
 
     // Órbitas (más brillantes por delante)
-    const orbitLine = (rr, alpha) => {
+    const orbitLine = (rr, alpha, color, boost = 0) => {
       for (let k = 0; k < 96; k++) {
         const p1 = proj(rr, (k / 96) * 6.283), p2 = proj(rr, ((k + 1) / 96) * 6.283);
         const front = (p1.z / rr + 1) / 2;
-        ctx.strokeStyle = isDark ? `rgba(120,190,255,${alpha * (0.25 + 0.75 * front)})` : `rgba(10,91,214,${alpha * 0.8 * (0.25 + 0.75 * front)})`;
-        ctx.lineWidth = 0.6 + front * 0.8;
+        const al = Math.min(1, alpha * (0.25 + 0.75 * front) + boost * 0.7);
+        ctx.strokeStyle = boost > 0.02 ? rgba(color, al) : isDark ? `rgba(120,190,255,${al})` : `rgba(10,91,214,${al * 0.8})`;
+        ctx.lineWidth = 0.6 + front * 0.8 + boost * 1.6;
         ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
       }
     };
@@ -1156,7 +1214,11 @@ const Cosmos = (() => {
     // Lo de detrás primero
     const drawPlanet = (pl) => {
       const { p } = pl;
-      const rad = pl.size * p.s * (c.full ? 1.15 : 0.9);
+      const gr = grow[pl.slug] || 0;
+      const rad = pl.size * p.s * (c.full ? 1.15 : 0.9) * (1 + gr * 1.1);
+      // Con un planeta señalado, los demás se apagan un poco.
+      ctx.globalAlpha = hovered && hovered !== pl.slug && hovered !== "atlas" ? 0.38 : 1;
+      nextHits.push({ slug: pl.slug, x: p.x, y: p.y, r: rad, z: p.z });
       // estela por la órbita
       for (let k = 1; k <= 14; k++) {
         const q = proj(pl.r * R, pl.a - k * 0.035);
@@ -1189,8 +1251,9 @@ const Cosmos = (() => {
         ctx.fillStyle = isDark ? "rgba(220,230,250,.85)" : "rgba(90,110,140,.7)";
         ctx.beginPath(); ctx.arc(mx, my, Math.max(1.4, rad * 0.22), 0, 6.283); ctx.fill();
       }
+      ctx.globalAlpha = 1;
       // nombre cuando pasa por delante
-      if (p.z > 0 && c.full) {
+      if (p.z > 0 && c.full && hovered !== pl.slug) {
         const alpha = Math.min(1, p.z / (pl.r * R) * 1.6);
         ctx.font = `600 ${Math.round(11 + p.s * 2)}px Fredoka, Nunito, sans-serif`;
         ctx.textAlign = "center";
@@ -1199,7 +1262,7 @@ const Cosmos = (() => {
       }
     };
 
-    for (const pl of PLANETS) orbitLine(pl.r * R, c.full ? 0.32 : 0.18);
+    for (const pl of PLANETS) orbitLine(pl.r * R, c.full ? 0.32 : 0.18, agentOf(pl.slug).color, grow[pl.slug] || 0);
     // Cinturón de asteroides
     for (const b of belt) {
       b.a += b.s * dt / 1000 * 0.6;
@@ -1211,7 +1274,8 @@ const Cosmos = (() => {
 
     // Sol: Atlas
     const pulse = 1 + Math.sin(t * 1.6) * 0.06;
-    const sunR = (c.full ? 30 : 24) * pulse;
+    const sunR = (c.full ? 30 : 24) * pulse * (1 + (grow.atlas || 0) * 0.35);
+    nextHits.push({ slug: "atlas", x: cx, y: cy, r: sunR * 1.15, z: 0 });
     const halo = ctx.createRadialGradient(cx, cy, sunR * 0.3, cx, cy, sunR * 6);
     halo.addColorStop(0, isDark ? "rgba(77,163,255,.55)" : "rgba(30,144,255,.35)");
     halo.addColorStop(0.35, isDark ? "rgba(30,110,255,.18)" : "rgba(30,144,255,.10)");
@@ -1239,6 +1303,41 @@ const Cosmos = (() => {
       ctx.restore();
     }
     planets.filter((pl) => pl.p.z > 0).sort((a, b) => a.p.z - b.p.z).forEach(drawPlanet);
+    hits = nextHits;
+
+    // Explosiones al hacer clic
+    bursts = bursts.filter((b) => b.life < 1);
+    for (const b of bursts) {
+      b.life += dt / 900;
+      b.x += b.vx * dt; b.y += b.vy * dt; b.vx *= 0.985; b.vy *= 0.985;
+      ctx.fillStyle = rgba(b.color, (1 - b.life) * 0.9);
+      ctx.beginPath(); ctx.arc(b.x, b.y, 1 + (1 - b.life) * 2.6, 0, 6.283); ctx.fill();
+    }
+    // Etiqueta del planeta señalado
+    const hh = hovered && hits.find((x) => x.slug === hovered);
+    if (hh) {
+      const a = agentOf(hovered);
+      const title = hovered === "atlas" ? "Atlas · tu mano derecha" : `${a.name} · ${a.role}`;
+      const sub = hovered === "atlas" ? "Clic para escribirle" : "Clic para pedirle algo";
+      ctx.font = "600 15px Fredoka, Nunito, sans-serif";
+      const tw = Math.max(ctx.measureText(title).width, 120) + 28;
+      let bx = hh.x + hh.r + 16, by = hh.y - 30;
+      if (bx + tw > w - 8) bx = hh.x - hh.r - 16 - tw;
+      ctx.fillStyle = isDark ? "rgba(10,18,34,.92)" : "rgba(255,255,255,.95)";
+      ctx.strokeStyle = rgba(a.color, 0.9); ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(bx, by, tw, 54, 14); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = isDark ? "#fff" : "#0B1020"; ctx.textAlign = "left";
+      ctx.fillText(title, bx + 14, by + 23);
+      ctx.font = "600 12px Nunito, sans-serif";
+      ctx.fillStyle = rgba(a.color, 1);
+      ctx.fillText(sub + " →", bx + 14, by + 42);
+    }
+  }
+  function burst(x, y, color) {
+    for (let i = 0; i < 46; i++) {
+      const ang = Math.random() * 6.283, sp = 0.08 + Math.random() * 0.28;
+      bursts.push({ x, y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, life: Math.random() * 0.2, color });
+    }
   }
 
   function start(panel) {
@@ -1259,13 +1358,42 @@ const Cosmos = (() => {
       const r = panel.getBoundingClientRect();
       mouse.tx = (e.clientX - r.left) / r.width - 0.5;
       mouse.ty = (e.clientY - r.top) / r.height - 0.5;
+      // Qué planeta hay bajo el ratón (solo en la bienvenida y fuera de botones y textos).
+      if (!full || e.target.closest("button, a, textarea, select, input, form, .panel-head, .starters, .msg, details, .bubble")) { hovered = null; return; }
+      const x = e.clientX - r.left, y = e.clientY - r.top;
+      let best = null;
+      for (const hh of hits) {
+        const d = Math.hypot(hh.x - x, hh.y - y);
+        if (d < hh.r + 10 && (!best || hh.z > best.z)) best = hh;
+      }
+      hovered = best ? best.slug : null;
     });
-    panel.addEventListener("pointerleave", () => { mouse.tx = 0; mouse.ty = 0; });
+    panel.addEventListener("pointerleave", () => { mouse.tx = 0; mouse.ty = 0; hovered = null; });
+    panel.addEventListener("click", (e) => {
+      if (!hovered || e.target.closest("button, a, textarea, select, input, form")) return;
+      const hh = hits.find((x) => x.slug === hovered);
+      if (hh) burst(hh.x, hh.y, agentOf(hovered).color);
+      const who = hovered;
+      setTimeout(() => askAgent(who), 260);
+    });
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) { frame(performance.now()); cancelAnimationFrame(raf); raf = null; return; }
     raf = requestAnimationFrame(frame);
   }
-  return { start };
+  return { start, hits: () => hits };
 })();
+
+/** Lleva al chat con el encargo empezado para ese agente. */
+function askAgent(slug) {
+  const a = agentOf(slug);
+  const text = slug === "atlas" ? "" : slug === "lupa" ? "Pide a Lupa que revise " : `Pide a ${a.name} que `;
+  showView("chat");
+  const d = $("#draft");
+  d.value = text;
+  autoGrow();
+  d.focus();
+  d.setSelectionRange(text.length, text.length);
+  toast(slug === "atlas" ? "Escríbele a Atlas" : `Escribe el encargo para ${a.name}; Atlas se lo pasa`);
+}
 
 // ── Estado general ──
 async function loadEstado() {
@@ -1323,11 +1451,12 @@ async function loadThreads() {
 }
 
 const STARTERS = [
-  "Compara las cuentas de Instagram que tenemos (o las de ejemplo) y dime qué formato funciona mejor",
-  "Busca 5 perfiles de agencias de IA en español que funcionen bien en Instagram y dame ideas para nosotros",
-  "Novedades de IA de esta semana que nos sirvan para contenido, con 3 ideas de reels",
-  "Audita elevatectechlearn.com y mira si ChatGPT o DeepSeek nos recomiendan",
-  "Cómo va nuestra cuenta de Instagram y cuánto llevamos gastado en IA este mes",
+  { agent: "lince", title: "Compara nuestras cuentas", text: "Compara las cuentas de Instagram que tenemos (o las de ejemplo) y dime qué formato funciona mejor" },
+  { agent: "musa", title: "Ideas de quien ya triunfa", text: "Busca 5 perfiles de agencias de IA en español que funcionen bien en Instagram y dame ideas para nosotros" },
+  { agent: "radar", title: "Novedades de la semana", text: "Novedades de IA de esta semana que nos sirvan para contenido, con 3 ideas de reels" },
+  { agent: "brujula", title: "¿Nos recomienda la IA?", text: "Audita elevatectechlearn.com y mira si ChatGPT o DeepSeek nos recomiendan" },
+  { agent: "cifra", title: "Cómo vamos este mes", text: "Cómo va nuestra cuenta de Instagram y cuánto llevamos gastado en IA este mes" },
+  { agent: "pluma", title: "Un post para LinkedIn", text: "Escribe un post de LinkedIn sobre nuestro servicio de CTO externo con un caso real de la biblioteca" },
 ];
 
 const STARTER_ICONS = ["insta", "search", "spark", "trend", "pulse"];
@@ -1368,7 +1497,15 @@ function renderMessages(messages, activity, events) {
         h("h2", {}, "¿Qué hacemos hoy por ", h("span", {}, brand ? brand.name : "la marca"), "?"),
         h("p", {}, "Atlas reparte el trabajo: Lince analiza Instagram, Musa propone ideas y diseña carruseles, Pluma escribe, Radar vigila las novedades, Brújula el SEO y la visibilidad en IA, y Cifra las métricas."),
         h("div", { class: "starters" },
-          STARTERS.map((s, i) => h("button", { type: "button", onclick: () => { $("#draft").value = s; autoGrow(); $("#draft").focus(); } }, icon(STARTER_ICONS[i % STARTER_ICONS.length]), h("span", {}, s))),
+          STARTERS.map((s, i) => {
+            const a = agentOf(s.agent);
+            return h("button", { type: "button", class: "starter", style: `--c:${a.color};--i:${i}`, onclick: () => { $("#draft").value = s.text; autoGrow(); $("#draft").focus(); } },
+              h("span", { class: "st-top" }, avatar(s.agent, "sm"), h("span", { class: "st-who" }, h("b", {}, a.name), h("small", {}, a.role))),
+              h("span", { class: "st-title" }, s.title),
+              h("span", { class: "st-text" }, s.text),
+              h("span", { class: "st-go" }, "Pedírselo →"),
+            );
+          }),
         ),
       ),
     );
@@ -2048,7 +2185,7 @@ const Office = (() => {
       const a = agentOf(slug);
       const [x, y] = POS[slug];
       // Muñeco de cuerpo entero sobre una plataforma luminosa; el punto (x, y) queda a la altura del pecho.
-      const scale = slug === "atlas" ? 1.5 : slug === "lupa" ? 1 : 1.2;
+      const scale = slug === "atlas" ? 1.6 : slug === "lupa" ? 1.1 : 1.3;
       const h = 100 * scale, w = h * 0.625;
       const top = y - h * 0.6;
       const feet = top + h * 0.92;
@@ -2067,11 +2204,15 @@ const Office = (() => {
         el("ellipse", { cx: x, cy: feet, rx: 34 * scale, ry: 9 * scale, class: "opad" }),
         el("ellipse", { cx: x, cy: feet, rx: 42 * scale, ry: 12 * scale, class: "oring2" }),
         el("ellipse", { cx: x, cy: feet, rx: 50 * scale, ry: 14.5 * scale, class: "oring3" }),
-        el("g", { class: "ofloat", style: `animation-delay:-${(SPECIALISTS.indexOf(slug) + 2) * 0.55}s` }, fig),
-        bub,
+        el("g", { class: "ozoom", style: `transform-origin:${x}px ${feet}px` },
+          el("g", { class: "ofloat", style: `animation-delay:-${(SPECIALISTS.indexOf(slug) + 2) * 0.55}s` }, fig),
+          bub),
+        el("rect", { x: x - w / 2 - 12, y: top - 14, width: w + 24, height: feet - top + 44, class: "ohit" }),
         el("text", { x, y: feet + 22, "text-anchor": "middle", class: "oname" }, slug === "atlas" ? "Atlas · jefe" : a.name),
-        status,
-        el("title", {}, `${a.name} · ${a.role}`));
+        status);
+      n.addEventListener("mouseenter", () => hoverIn(slug));
+      n.addEventListener("mouseleave", () => hoverOut(slug));
+      n.addEventListener("click", () => askAgent(slug));
       g.append(n);
       nodes[slug] = { g: n, status, bubble: bub, feet, x, scale };
     }
@@ -2332,6 +2473,55 @@ const Office = (() => {
     enqueue(eventos);
   }
 
+  // Al pasar el ratón: crece, saluda y enseña su ficha; al hacer clic, se le pide algo.
+  let statsCache = null, cardEl = null;
+  async function agentStats() {
+    if (statsCache && Date.now() - statsCache.at < 60_000) return statsCache.data;
+    const data = await api("/api/seguimiento?dias=30").catch(() => null);
+    statsCache = { at: Date.now(), data };
+    return data;
+  }
+  function hoverIn(slug) {
+    const n = nodes[slug];
+    if (!n) return;
+    n.g.classList.add("hover");
+    gesture(slug, "wave", 1200);
+    if (!n.g.classList.contains("busy")) bubble(slug, "👋", 1600);
+    showCard(slug);
+  }
+  function hoverOut(slug) {
+    nodes[slug]?.g.classList.remove("hover");
+    cardEl?.classList.remove("show");
+  }
+  async function showCard(slug) {
+    const a = agentOf(slug);
+    const n = nodes[slug];
+    if (!cardEl) { cardEl = h("div", { class: "ocard" }); root.append(cardEl); }
+    const busy = n.g.classList.contains("busy");
+    const statusTxt = busy ? (n.status?.textContent || "trabajando…") : "En reposo";
+    const statsLine = h("div", { class: "ocard-stats" }, "Calculando su actividad…");
+    cardEl.style.setProperty("--c", a.color);
+    cardEl.replaceChildren(
+      h("div", { class: "ocard-top" }, avatar(slug), h("div", {}, h("b", {}, a.name), h("span", {}, a.role))),
+      h("p", {}, a.description),
+      h("div", { class: "ocard-state" + (busy ? " busy" : "") }, h("i"), busy ? `Ahora: ${statusTxt}` : statusTxt),
+      statsLine,
+      h("div", { class: "ocard-cta" }, slug === "atlas" ? "Clic para escribirle →" : "Clic para pedirle algo →"),
+    );
+    // A la derecha del muñeco (o a la izquierda si no cabe)
+    const r = n.g.getBoundingClientRect(), box = root.getBoundingClientRect();
+    const right = r.right - box.left + 14;
+    const left = right + 270 > box.width ? r.left - box.left - 284 : right;
+    cardEl.style.left = Math.max(8, left) + "px";
+    cardEl.style.top = Math.max(8, Math.min(box.height - 220, r.top - box.top + 10)) + "px";
+    cardEl.classList.remove("show");
+    void cardEl.offsetWidth;
+    cardEl.classList.add("show");
+    const data = await agentStats();
+    const st = data?.resumen?.per_agent?.find((x) => x.agent === slug);
+    statsLine.textContent = st ? `Últimos 30 días: ${st.calls} llamadas · ${usd(st.cost_usd)}` : "Sin actividad en los últimos 30 días";
+  }
+
   /** Chispas que suben desde la plataforma de quien trabaja. */
   function sparkle(slug) {
     const n = nodes[slug];
@@ -2425,7 +2615,8 @@ const Office = (() => {
     stage.addEventListener("mousemove", (e) => {
       const r = stage.getBoundingClientRect();
       const dx = (e.clientX - r.left) / r.width - 0.5, dy = (e.clientY - r.top) / r.height - 0.5;
-      svgEl.style.transform = `rotateX(${(-dy * 7).toFixed(2)}deg) rotateY(${(dx * 9).toFixed(2)}deg)`;
+      // Desplazamiento en plano (una rotación 3D obliga al navegador a pintar la escena borrosa).
+      svgEl.style.transform = `translate(${(-dx * 12).toFixed(1)}px, ${(-dy * 8).toFixed(1)}px)`;
     });
     stage.addEventListener("mouseleave", () => { svgEl.style.transform = ""; });
   }
