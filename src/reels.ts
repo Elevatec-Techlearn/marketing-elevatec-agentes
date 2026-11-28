@@ -1,150 +1,63 @@
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { ROOT, type Brand } from "./config.ts";
-import { checkCarousel, ORBIT, piecesDir, plain, screenshotAt, slideBody, slug, esc, type PieceInfo, type Slide } from "./pieces.ts";
+import type { Brand } from "./config.ts";
+import { checkScenes, hyperframes, planReel, REEL_ASSETS, settledTimes, writeComposition, type Plan, type ReelSpec, type Voice } from "./motion.ts";
+import { piecesDir, plain, slug, type PieceInfo } from "./pieces.ts";
+import { alignWords, type Heard } from "./words.ts";
 
 /**
- * Reels automáticos: Musa escribe las escenas (los mismos tipos que las slides del carrusel) y la
- * frase que se oye en cada una. Cada escena se pinta en vertical (1080×1920) en varios estados para
- * que el texto aparezca por partes mientras habla la voz; ffmpeg lo monta con la imagen quieta,
- * fundidos, la voz cedar de OpenAI y una base musical de tonos puros (sin derechos de terceros).
- * Sin OPENAI_API_KEY sale solo con música. Resultado: piezas/<marca>/<fecha>-<título>/reel.mp4.
+ * Reels automáticos: Musa elige las escenas animadas, sus textos y sus assets (src/motion.ts) y la
+ * frase que se oye en cada una. Aquí se genera la voz cedar de OpenAI, se mide cuándo se dice cada
+ * palabra, HyperFrames renderiza las animaciones en local, ffmpeg mezcla voz, música y efectos, y
+ * se revisa el resultado antes de entregarlo. Sin OPENAI_API_KEY sale sin voz ni subtítulos.
+ * Resultado: piezas/<marca>/<fecha>-reel-<título>/reel.mp4.
  */
 
-export type ReelScene = Slide & { locucion: string };
-export type ReelSpec = { titulo: string; caption: string; escenas: ReelScene[] };
+export type { ReelSpec } from "./motion.ts";
 
 export const VOICE = "cedar";
 export const VOICE_INSTRUCTIONS =
   "Locución en español de España (castellano peninsular, nunca acento latino). Voz cálida, cercana y natural, con una sonrisa en la voz. Ritmo ágil pero claro, de vídeo divulgativo para redes, sin tono de anuncio. Pronuncia ChatGPT a la inglesa (chat-yi-pi-ti) y GEO como la palabra «geo».";
-/** gpt-4o-mini-tts cuesta unos 0,015 $ por minuto de audio. */
+/** gpt-4o-mini-tts cuesta unos 0,015 $ por minuto de audio, y whisper-1 (tiempos por palabra), 0,006 $. */
 export const TTS_USD_PER_MIN = 0.015;
+export const STT_USD_PER_MIN = 0.006;
 
-const W = 1080;
-const H = 1920;
-const FPS = 30;
-/** Fundido entre escenas (s). */
-const XF = 0.35;
-/** La escena aparece este tiempo antes de su frase, y se queda este otro después (s). */
-const LEAD = 0.3;
-const TAIL = 0.55;
 /** La voz se acelera un poco, sin cambiar el tono, como en el reel de GEO. */
 const TEMPO = 1.08;
 const SR = 48000;
 /** Medido en los reels hechos: la voz cedar dice unos 15 caracteres por segundo, más ~0,5 s por escena. */
 export const CHARS_PER_SECOND = 15;
 export const MAX_SECONDS = 60;
+/** Parte mínima del guion que hay que reconocer en la voz para darla por buena. */
+export const MIN_MATCH = 0.6;
 
 /** Duración aproximada del reel antes de generarlo (s). */
 export function estimateDuration(escenas: { locucion?: string }[]): number {
-  const chars = escenas.reduce((n, e) => n + (e.locucion?.length ?? 0), 0);
+  const chars = escenas.reduce((n, e) => n + (e?.locucion?.length ?? 0), 0);
   return Math.round(chars / CHARS_PER_SECOND + 0.5 * escenas.length);
 }
 
 export function validateReel(spec: ReelSpec): { errors: string[]; warnings: string[] } {
   if (!spec || typeof spec !== "object") return { errors: ["El reel no es un objeto"], warnings: [] };
   const escenas = Array.isArray(spec.escenas) ? spec.escenas : [];
-  const { errors, warnings } = checkCarousel({ titulo: spec.titulo, caption: spec.caption, slides: escenas });
-  const fixed = errors.map((e) => e.replace(/slides?/gi, (m) => (m.toLowerCase() === "slides" ? "escenas" : "Escena")).replace("La primera Escena", "La primera escena"));
+  const { errors, warnings } = checkScenes(escenas);
+  if (typeof spec.titulo !== "string" || !spec.titulo.trim()) errors.unshift("Falta el título del reel");
+  if (typeof spec.caption !== "string" || !spec.caption.trim()) errors.unshift("Falta el caption");
+  let total = 0;
   escenas.forEach((s, i) => {
-    const l = (s as ReelScene).locucion;
-    if (typeof l !== "string" || !l.trim()) fixed.push(`Escena ${i + 1}: falta la «locucion» (la frase que se oye)`);
-    else if (l.length > 300) fixed.push(`Escena ${i + 1}: la locución tiene ${l.length} caracteres; acórtala a unos 200`);
+    const l = s?.locucion;
+    if (typeof l !== "string" || !l.trim()) return errors.push(`Escena ${i + 1}: falta la «locucion» (la frase que se oye)`);
+    total += l.length;
+    if (l.length > 170) errors.push(`Escena ${i + 1}: la locución tiene ${l.length} caracteres y la escena quedaría parada; acórtala a unos 120 o repártela en dos escenas`);
+    else if (l.length > 140) warnings.push(`Escena ${i + 1}: la locución es larga (${l.length} caracteres) y la escena se hará lenta; lo ideal son 50-120`);
   });
-  const total = escenas.reduce((n, s) => n + ((s as ReelScene).locucion?.length ?? 0), 0);
-  const secs = estimateDuration(escenas as ReelScene[]);
+  const secs = estimateDuration(escenas);
   if (secs > MAX_SECONDS) {
     const cut = Math.ceil((secs - MAX_SECONDS + 3) * CHARS_PER_SECOND);
-    fixed.push(`Saldría un reel de unos ${secs} s (${total} caracteres de locución); el máximo son ${MAX_SECONDS} s: recorta unos ${cut} caracteres de locución o quita una escena`);
+    errors.push(`Saldría un reel de unos ${secs} s (${total} caracteres de locución); el máximo son ${MAX_SECONDS} s: recorta unos ${cut} caracteres de locución o quita una escena`);
   }
-  return { errors: fixed, warnings };
-}
-
-/** Cuántos estados tiene una escena: el titular primero y luego cada parte que aparece. */
-export function sceneStates(s: Slide): number {
-  switch (s.tipo) {
-    case "portada":
-      return 1 + (s.subtitulo ? 1 : 0);
-    case "dato":
-      return 2;
-    case "lista":
-      return 1 + s.puntos.length;
-    case "pasos":
-      return s.titulo ? 1 + s.pasos.length : s.pasos.length;
-    case "frase":
-      return 1 + (s.texto ? 1 : 0);
-    case "cta":
-      return 2 + (s.texto ? 1 : 0);
-  }
-}
-
-/** HTML vertical de una escena con las primeras `reveal + 1` partes visibles (las demás ocupan su sitio). */
-export function sceneHtml(spec: ReelSpec, i: number, reveal: number, brand: Pick<Brand, "name" | "instagram">, css: string): string {
-  const s = spec.escenas[i];
-  const last = i === spec.escenas.length - 1;
-  const cls = s.tipo === "cta" ? "slide cta on" : i % 2 === 1 ? "slide paper on" : "slide on";
-  const handle = brand.instagram ? "@" + esc(brand.instagram) : esc(brand.name);
-  const source = (s.tipo === "dato" || s.tipo === "frase") && s.fuente ? `<span class="src">Fuente: ${esc(s.fuente)}</span>` : "<span></span>";
-  return `<!doctype html>
-<html lang="es"><head><meta charset="utf-8"><title>${esc(plain(spec.titulo))} · escena ${i + 1}</title>
-<style>${css}
-html, body { width: ${W}px; height: ${H}px; }
-/* Márgenes que deja libres la interfaz de Instagram (arriba el perfil, abajo el texto y los botones). */
-.slide { padding: 250px 110px 400px 96px; }
-/* Todo un 20 % más grande que en el carrusel: el reel se ve en el móvil a pantalla completa. */
-.body { gap: 40px; zoom: 1.2; }
-.kicker { font-size: 28px; }
-.top .handle { font-size: 26px; font-weight: 600; color: var(--grey); }
-.slide.cta .top .handle { color: rgba(255,255,255,.75); }
-.card.nolead { grid-template-columns: 1fr; }
-.step h3 { margin-top: 6px; }
-.hide { visibility: hidden; }
-</style></head><body>
-<section class="${cls}">
-  <div class="top"><span class="brand">${esc(brand.name)}<b>.</b></span><span class="handle">${handle}</span></div>
-  <div class="body">${slideBody(s)}</div>
-  <div class="foot">${source}<span></span></div>
-  ${i === 0 || last ? ORBIT : ""}
-</section>
-<script>
-const body = document.querySelector(".body");
-// Partes que aparecen una a una: cada elemento y cada tarjeta o paso de una lista.
-const units = [];
-for (const el of body.children) {
-  if (el.classList.contains("cards") || el.classList.contains("steps")) units.push(...el.children);
-  else units.push(el);
-}
-// El primer estado enseña hasta el titular (o la cifra, o el primer paso si no hay titular).
-const first = units.findIndex((u) => u.matches("h1,h2,.mega,.card,.step"));
-units.forEach((u, k) => { if (k > first + ${reveal}) u.classList.add("hide"); });
-for (const mega of document.querySelectorAll(".mega")) {
-  mega.style.whiteSpace = "nowrap";
-  for (let k = 0; k < 30 && mega.scrollWidth > mega.clientWidth; k++) mega.style.fontSize = parseFloat(getComputedStyle(mega).fontSize) * 0.95 + "px";
-}
-for (let k = 0; k < 10 && body.scrollHeight > body.clientHeight + 2; k++)
-  for (const el of body.querySelectorAll("h1,h2,h3,.lead,.card p,.step p,.mega"))
-    el.style.fontSize = parseFloat(getComputedStyle(el).fontSize) * 0.95 + "px";
-</script>
-</body></html>`;
-}
-
-export type SceneTiming = { start: number; dur: number; voiceAt: number; reveals: number[] };
-
-/** Tiempos del montaje: cuándo empieza cada escena, cuánto dura y cuándo aparece cada parte. */
-export function planTimeline(states: number[], voiceDurs: (number | null)[]): { scenes: SceneTiming[]; total: number } {
-  const scenes: SceneTiming[] = [];
-  let t = 0;
-  states.forEach((n, i) => {
-    const v = voiceDurs[i];
-    const dur = Math.round((v != null ? Math.max(2.4, LEAD + v + TAIL) : Math.max(2.6, 1.6 + 0.9 * n)) * 100) / 100;
-    // Las partes aparecen repartidas en el primer 80 % de la frase (o cada 0,9 s sin voz).
-    const reveals = Array.from({ length: n - 1 }, (_, k) => (v != null ? LEAD + (v * 0.8 * (k + 1)) / n : 0.6 + 0.9 * k));
-    scenes.push({ start: t, dur, voiceAt: t + LEAD, reveals: reveals.map((x) => Math.round(x * 100) / 100) });
-    t += dur - XF;
-  });
-  const last = scenes.at(-1)!;
-  return { scenes, total: Math.round((last.start + last.dur) * 100) / 100 };
+  return { errors, warnings };
 }
 
 // ── Herramientas externas (inyectables en los tests) ──
@@ -198,20 +111,153 @@ function musicGraph(total: number): string {
   return `aevalsrc='st(0, mod(t,9.6)); st(1, floor(ld(0)/2.4)); st(2, mod(ld(0),2.4));st(3, if(eq(ld(1),0),130.81, if(eq(ld(1),1),98.00, if(eq(ld(1),2),110.00, 87.31))));st(4, if(eq(ld(1),2), 1.1892, 1.2599));st(5, min(1, ld(2)/0.5) * min(1, (2.4-ld(2))/0.35));(sin(2*PI*ld(3)*2*t)*0.45 + sin(2*PI*ld(3)*2*ld(4)*t)*0.32 + sin(2*PI*ld(3)*3*t)*0.30 + sin(2*PI*ld(3)*t)*0.35) * ld(5)':s=48000:d=${D},lowpass=f=1400,volume=0.55[pad];aevalsrc='st(0, mod(t,9.6)); st(1, floor(ld(0)/2.4)); st(2, floor(mod(ld(0),2.4)/0.3)); st(6, mod(ld(0),0.3));st(3, if(eq(ld(1),0),523.25, if(eq(ld(1),1),392.00, if(eq(ld(1),2),440.00, 349.23))));st(4, if(eq(ld(1),2), 1.1892, 1.2599));st(7, if(eq(ld(2),0),1, if(eq(ld(2),1),ld(4), if(eq(ld(2),2),1.4983, if(eq(ld(2),3),2, if(eq(ld(2),4),1.4983, if(eq(ld(2),5),ld(4), if(eq(ld(2),6),1, 1.4983))))))));st(8, min(1, ld(6)/0.008) * exp(-ld(6)*9));(sin(2*PI*ld(3)*ld(7)*t) + sin(2*PI*ld(3)*ld(7)*2*t)*0.25) * ld(8)':s=48000:d=${D},lowpass=f=4200,aecho=0.8:0.5:300|600:0.25|0.12,volume=0.26[pluck];aevalsrc='st(0, mod(t,0.6));sin(2*PI*(48+70*exp(-ld(0)*28))*ld(0)) * exp(-ld(0)*10)':s=48000:d=${D},lowpass=f=180,volume=0.42[kick];aevalsrc='st(0, mod(t+0.3,0.6));(random(1)*2-1) * exp(-ld(0)*70)':s=48000:d=${D},highpass=f=7000,volume=0.09[hat];[pad][pluck][kick][hat]amix=inputs=4:normalize=0,highpass=f=35,alimiter=limit=0.85,afade=t=in:st=0:d=1.2,afade=t=out:st=${FO}:d=2.2[music]`;
 }
 
+/** Dice qué palabras se oyen en un audio y cuándo. */
+export type Listener = (wav: string) => Promise<Heard[]>;
+
+/** Tiempos por palabra con whisper-1 de OpenAI. */
+export const openaiListener: Listener = async (wav) => {
+  const form = new FormData();
+  form.append("file", new Blob([readFileSync(wav)], { type: "audio/wav" }), "voz.wav");
+  form.append("model", "whisper-1");
+  form.append("language", "es");
+  form.append("response_format", "verbose_json");
+  form.append("timestamp_granularities[]", "word");
+  const res = await fetch("https://api.openai.com/v1/audio/transcriptions", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}` },
+    body: form,
+    signal: AbortSignal.timeout(60_000),
+  });
+  if (!res.ok) throw new Error(`El reconocimiento de voz respondió ${res.status}`);
+  return ((await res.json()) as { words?: Heard[] }).words ?? [];
+};
+
+/** Renderiza la composición y la revisa. Devuelve los fallos encontrados (vacío si está bien). */
+export type Studio = {
+  check: (dir: string, times: number[]) => Promise<string[]>;
+  render: (dir: string, out: string) => Promise<void>;
+};
+
+const PROBLEMS: Record<string, string> = {
+  content_overlap: "dos textos se montan uno sobre otro",
+  text_occluded: "un texto queda tapado",
+  text_box_overflow: "un texto se sale de su caja",
+  clipped_text: "un texto sale cortado",
+  canvas_overflow: "un texto se sale de la pantalla",
+};
+
+/** Fallos graves del informe de HyperFrames (errores de la página o textos cortados o tapados). */
+export function checkErrors(json: string): string[] {
+  const start = json.indexOf("{");
+  const report = JSON.parse(json.slice(start, json.lastIndexOf("}") + 1)) as Record<string, { findings?: { severity?: string; code?: string; message?: string; selector?: string; text?: string }[] }>;
+  return ["lint", "runtime", "layout", "motion"].flatMap((k) => (report[k]?.findings ?? []).filter((f) => f.severity === "error").map((f) => {
+      const scene = f.selector?.match(/#s(\d+)\b/)?.[1];
+      return `${scene ? `escena ${Number(scene) + 1}: ` : ""}${PROBLEMS[f.code ?? ""] ?? `${f.code}: ${f.message}`}${f.text ? ` («${f.text.slice(0, 60)}»)` : ""}`;
+    }));
+}
+
+export const localStudio: Studio = {
+  async check(dir, times) {
+    const { code, out } = await hyperframes(["check", dir, "--safe-zone", "reels", "--at", times.join(","), "--json"], 120_000);
+    try {
+      return checkErrors(out);
+    } catch {
+      throw new Error(`La revisión de la composición falló (código ${code}): ${out.trim().split("\n").slice(-2).join(" ").slice(0, 300)}`);
+    }
+  },
+  async render(dir, out) {
+    const r = await hyperframes(["render", dir, "-o", out, "-q", "delivery"], 420_000);
+    if (r.code !== 0 || !existsSync(out)) throw new Error(`HyperFrames no pudo montar el vídeo: ${r.out.trim().split("\n").slice(-3).join(" ").slice(0, 300)}`);
+  },
+};
+
+/** Los montajes van de uno en uno: cada uno usa varios Chrome a la vez. */
+let queue: Promise<unknown> = Promise.resolve();
+function inQueue<T>(job: () => Promise<T>): Promise<T> {
+  const next = queue.then(job, job);
+  queue = next.catch(() => {});
+  return next;
+}
+
+/** Comprueba el vídeo final: tamaño, duración, audio y que no haya tramos en negro. */
+export async function verifyVideo(run: Runner, file: string, total: number): Promise<string[]> {
+  const info = JSON.parse(await run("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type,width,height:format=duration", "-of", "json", file])) as {
+    streams?: { codec_type: string; width?: number; height?: number }[];
+    format?: { duration?: string };
+  };
+  const problems: string[] = [];
+  const v = info.streams?.find((x) => x.codec_type === "video");
+  if (v?.width !== 1080 || v?.height !== 1920) problems.push(`el vídeo mide ${v?.width}×${v?.height}`);
+  if (!info.streams?.some((x) => x.codec_type === "audio")) problems.push("falta el audio");
+  const dur = Number(info.format?.duration);
+  if (!(Math.abs(dur - total) < 0.5)) problems.push(`dura ${dur} s en vez de ${total} s`);
+  const black = await run("ffmpeg", ["-i", file, "-an", "-vf", "blackdetect=d=0.4:pix_th=0.02,metadata=mode=print:key=lavfi.black_start:file=-", "-f", "null", "-"]);
+  const at = black.match(/black_start=([\d.]+)/)?.[1];
+  if (at) problems.push(`hay un tramo en negro en el segundo ${at}`);
+  return problems;
+}
+
+/** Volumen final para Instagram (LUFS). */
+const LOUDNESS = -14;
+
+/** Mide el volumen real y corrige lo que le falte; un limitador evita que los picos distorsionen. */
+export async function fixLoudness(run: Runner, input: string, output: string): Promise<void> {
+  const log = await run("ffmpeg", ["-i", input, "-vn", "-af", "ebur128=metadata=1,ametadata=mode=print:key=lavfi.r128.I:file=-", "-f", "null", "-"]);
+  const measured = Number([...log.matchAll(/lavfi\.r128\.I=(-?[\d.]+)/g)].at(-1)?.[1] ?? LOUDNESS);
+  const gain = Math.max(-6, Math.min(6, LOUDNESS - measured));
+  await run("ffmpeg", ["-i", input, "-vn", "-af", `volume=${gain.toFixed(2)}dB,alimiter=limit=0.84:level=false`, "-ar", String(SR), "-ac", "2", output]);
+}
+
+/** Mezcla de voz, música que baja con la voz y efectos, al volumen de Instagram. */
+async function mixAudio(run: Runner, work: string, plan: Plan, voices: boolean): Promise<string> {
+  const total = plan.total;
+  await run("ffmpeg", ["-filter_complex", musicGraph(total), "-map", "[music]", "-ar", String(SR), join(work, "music.wav")]);
+  const inputs = ["-i", join(work, "music.wav")];
+  const graph: string[] = [];
+  const mix: string[] = [];
+  let n = 1;
+  if (voices) {
+    plan.scenes.forEach((sc, i) => {
+      inputs.push("-i", join(work, `voz${i}.wav`));
+      graph.push(`[${n}:a]adelay=${Math.round(sc.voiceAt * 1000)}:all=1[v${i}]`);
+      n++;
+    });
+    graph.push(`${plan.scenes.map((_, i) => `[v${i}]`).join("")}amix=inputs=${plan.scenes.length}:normalize=0,apad,atrim=0:${total},asplit=2[key][voice]`);
+    graph.push("[0:a]volume=0.2[m]", "[m][key]sidechaincompress=threshold=0.02:ratio=8:attack=15:release=400:makeup=1[bed]", "[voice]volume=1.6[talk]");
+    mix.push("[bed]", "[talk]");
+  } else {
+    graph.push("[0:a]volume=0.5[bed]");
+    mix.push("[bed]");
+  }
+  plan.sfx.forEach((fx, k) => {
+    inputs.push("-i", join(REEL_ASSETS, "sfx", fx.file));
+    graph.push(`[${n}:a]aresample=${SR},atrim=0:1.4,afade=t=out:st=0.8:d=0.6,volume=${fx.volume},adelay=${Math.round(fx.at * 1000)}:all=1[fx${k}]`);
+    mix.push(`[fx${k}]`);
+    n++;
+  });
+  graph.push(`${mix.join("")}amix=inputs=${mix.length}:normalize=0,apad,atrim=0:${total},loudnorm=I=${LOUDNESS}:LRA=7:TP=-1.5[out]`);
+  const raw = join(work, "mix0.wav");
+  const out = join(work, "mix.wav");
+  await run("ffmpeg", [...inputs, "-filter_complex", graph.join(";"), "-map", "[out]", "-ar", String(SR), "-ac", "2", raw]);
+  await fixLoudness(run, raw, out);
+  return out;
+}
+
 export type ReelResult = { info: PieceInfo; costUsd: number };
 
-/** Crea el reel completo. Tarda entre uno y dos minutos. */
+/** Crea el reel completo. Tarda entre uno y tres minutos. */
 export async function createReel(
   spec: ReelSpec,
   brand: Pick<Brand, "slug" | "name" | "instagram">,
-  opts: { root?: string; today?: string; run?: Runner; speak?: Speaker | null; screenshot?: (html: string, png: string) => Promise<void> } = {},
+  opts: { root?: string; today?: string; run?: Runner; speak?: Speaker | null; listen?: Listener | null; studio?: Studio } = {},
 ): Promise<ReelResult> {
   const { errors, warnings } = validateReel(spec);
   if (errors.length) throw new Error(errors.join("; "));
   const run = opts.run ?? runTool;
-  const speak = opts.speak === undefined ? (process.env.OPENAI_API_KEY ? openaiSpeaker(run) : null) : opts.speak;
-  const shot = opts.screenshot ?? ((html: string, png: string) => screenshotAt(html, png, W, H));
-  const css = readFileSync(join(ROOT, "assets", "carrusel.css"), "utf8");
+  const hasKey = !!process.env.OPENAI_API_KEY;
+  const speak = opts.speak === undefined ? (hasKey ? openaiSpeaker(run) : null) : opts.speak;
+  const listen = opts.listen === undefined ? (hasKey ? openaiListener : null) : opts.listen;
+  const studio = opts.studio ?? localStudio;
 
   const root = piecesDir(opts.root);
   const date = opts.today ?? new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" });
@@ -222,89 +268,64 @@ export async function createReel(
   mkdirSync(work, { recursive: true });
 
   try {
-    // 1. Imágenes de cada estado de cada escena.
-    const states = spec.escenas.map(sceneStates);
-    const jobs: (() => Promise<void>)[] = [];
-    spec.escenas.forEach((_, i) => {
-      for (let k = 0; k < states[i]; k++)
-        jobs.push(async () => {
-          const html = join(work, `e${i}_${k}.html`);
-          writeFileSync(html, sceneHtml(spec, i, k, brand, css));
-          await shot(html, join(work, `e${i}_${k}.png`));
-        });
+    // 1. Voz de cada escena y tiempo de cada palabra. Si la voz no dice el guion, se repite una vez.
+    let costUsd = 0;
+    const notes: string[] = [];
+    const voice = async (text: string, i: number): Promise<Voice> => {
+      const wav = join(work, `voz${i}.wav`);
+      for (let attempt = 1; ; attempt++) {
+        await speak!(text, wav);
+        const dur = await duration(run, wav);
+        costUsd += ((dur * TEMPO) / 60) * TTS_USD_PER_MIN;
+        let heard: Heard[] | null = null;
+        if (listen) {
+          try {
+            heard = await listen(wav);
+            costUsd += (dur / 60) * STT_USD_PER_MIN;
+          } catch (e) {
+            notes.push(`Escena ${i + 1}: no se pudieron medir las palabras (${e instanceof Error ? e.message : e}); los subtítulos van con tiempos aproximados`);
+          }
+        }
+        const { words, match } = alignWords(text, heard ?? [], dur);
+        if (!heard || match >= MIN_MATCH) return { dur, words };
+        if (attempt === 2) {
+          notes.push(`Escena ${i + 1}: solo se reconoce el ${Math.round(match * 100)} % de la locución; escúchala antes de publicar`);
+          return { dur, words };
+        }
+      }
+    };
+    const voices: (Voice | null)[] = speak ? await Promise.all(spec.escenas.map((s, i) => voice(s.locucion.trim(), i))) : spec.escenas.map(() => null);
+
+    // 2. Guion técnico y composición animada; 3. mezcla de audio.
+    const plan = planReel(spec.escenas, voices);
+    const comp = join(work, "composicion");
+    writeComposition(comp, spec, plan, brand);
+    const mix = await mixAudio(run, work, plan, !!speak);
+
+    // 4. Revisión de la composición y montaje, de uno en uno.
+    const silent = join(work, "video.mp4");
+    await inQueue(async () => {
+      const problems = await studio.check(comp, settledTimes(plan));
+      if (problems.length) throw new Error(`la revisión ha encontrado fallos: ${problems.slice(0, 3).join(" | ")}. Prueba con textos más cortos o con otro tipo de escena`);
+      await studio.render(comp, silent);
     });
-    const images = (async () => {
-      for (let k = 0; k < jobs.length; k += 3) await Promise.all(jobs.slice(k, k + 3).map((j) => j()));
-    })();
 
-    // 2. Voz de cada escena (a la vez que las imágenes).
-    const voices = (async (): Promise<(number | null)[]> => {
-      if (!speak) return spec.escenas.map(() => null);
-      return Promise.all(
-        spec.escenas.map(async (s, i) => {
-          const wav = join(work, `voz${i}.wav`);
-          await speak(s.locucion.trim(), wav);
-          return duration(run, wav);
-        }),
-      );
-    })();
-    const [voiceDurs] = await Promise.all([voices, images]);
+    // 5. Vídeo final, comprobado antes de entregarlo.
+    const video = join(dir, "reel.mp4");
+    await run("ffmpeg", ["-i", silent, "-i", mix, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", String(plan.total), "-movflags", "+faststart", video]);
+    const bad = await verifyVideo(run, video, plan.total);
+    if (bad.length) throw new Error(`el vídeo final no está bien: ${bad.join("; ")}`);
 
-    // 3. Un clip por escena: la imagen queda quieta y las partes aparecen con un fundido (sin zoom).
-    const { scenes, total } = planTimeline(states, voiceDurs);
-    for (let i = 0; i < scenes.length; i++) {
-      const sc = scenes[i];
-      const inputs: string[] = [];
-      for (let k = 0; k < states[i]; k++) inputs.push("-loop", "1", "-framerate", String(FPS), "-t", sc.dur.toFixed(2), "-i", join(work, `e${i}_${k}.png`));
-      let graph = "[0:v]setsar=1[b0];";
-      for (let k = 1; k < states[i]; k++)
-        graph += `[${k}:v]format=rgba,fade=t=in:st=${sc.reveals[k - 1]}:d=0.35:alpha=1[s${k}];[b${k - 1}][s${k}]overlay=shortest=1[b${k}];`;
-      const last = `b${states[i] - 1}`;
-      graph += `[${last}]fps=${FPS},format=yuv420p[v]`;
-      await run("ffmpeg", [...inputs, "-filter_complex", graph, "-map", "[v]", "-t", sc.dur.toFixed(2), "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", join(work, `clip${i}.mp4`)]);
-    }
-
-    // 4. Escenas encadenadas con fundidos.
-    const clipInputs = scenes.flatMap((_, i) => ["-i", join(work, `clip${i}.mp4`)]);
-    let chain = "";
-    let prev = "0:v";
-    for (let i = 1; i < scenes.length; i++) {
-      const out = i === scenes.length - 1 ? "v" : `x${i}`;
-      chain += `[${prev}][${i}:v]xfade=transition=fade:duration=${XF}:offset=${scenes[i].start.toFixed(2)}[${out}];`;
-      prev = out;
-    }
-    await run("ffmpeg", [...clipInputs, "-filter_complex", chain.replace(/;$/, ""), "-map", "[v]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", join(work, "video.mp4")]);
-
-    // 5. Audio: música que baja cuando habla la voz, al volumen de Instagram.
-    await run("ffmpeg", ["-filter_complex", musicGraph(total), "-map", "[music]", "-ar", String(SR), join(work, "music.wav")]);
-    const mix = join(work, "mix.wav");
-    if (voiceDurs.every((d) => d != null)) {
-      const vin = scenes.flatMap((_, i) => ["-i", join(work, `voz${i}.wav`)]);
-      const delays = scenes.map((sc, i) => `[${i}:a]adelay=${Math.round(sc.voiceAt * 1000)}:all=1[d${i}]`).join(";");
-      await run("ffmpeg", [...vin, "-filter_complex", `${delays};${scenes.map((_, i) => `[d${i}]`).join("")}amix=inputs=${scenes.length}:normalize=0,apad,atrim=0:${total}[v]`, "-map", "[v]", "-ar", String(SR), "-ac", "1", join(work, "voice.wav")]);
-      await run("ffmpeg", [
-        "-i", join(work, "music.wav"), "-i", join(work, "voice.wav"), "-filter_complex",
-        "[0:a]volume=0.2[m];[1:a]asplit=2[v1][v2];[m][v1]sidechaincompress=threshold=0.02:ratio=8:attack=15:release=400:makeup=1[duck];[duck][v2]amix=inputs=2:normalize=0:weights=1 1.6,loudnorm=I=-14:LRA=7:TP=-1.5[out]",
-        "-map", "[out]", "-ar", String(SR), "-ac", "2", mix,
-      ]);
-    } else {
-      await run("ffmpeg", ["-i", join(work, "music.wav"), "-af", "volume=0.5,loudnorm=I=-16:LRA=7:TP=-1.5", "-ar", String(SR), "-ac", "2", mix]);
-    }
-
-    // 6. Vídeo final, listo para subir.
-    await run("ffmpeg", ["-i", join(work, "video.mp4"), "-i", mix, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", join(dir, "reel.mp4")]);
-
-    // Se quedan el vídeo, una imagen final por escena (miniaturas), el guion y el caption.
+    // Se quedan el vídeo, una imagen por escena (miniaturas), el guion y el caption.
     const thumbs: string[] = [];
-    spec.escenas.forEach((_, i) => {
+    for (const [i, sc] of plan.scenes.entries()) {
       const name = `${String(i + 1).padStart(2, "0")}.png`;
-      writeFileSync(join(dir, name), readFileSync(join(work, `e${i}_${states[i] - 1}.png`)));
+      await run("ffmpeg", ["-ss", Math.max(sc.start, sc.end - 0.25).toFixed(2), "-i", video, "-frames:v", "1", join(dir, name)]);
       thumbs.push(name);
-    });
-    const guion = spec.escenas.map((s, i) => `${i + 1}. [${scenes[i].start.toFixed(1)} s] ${s.locucion.trim()}`).join("\n");
-    writeFileSync(join(dir, "GUION.txt"), guion + "\n");
+    }
+    writeFileSync(join(dir, "GUION.txt"), spec.escenas.map((s, i) => `${i + 1}. [${plan.scenes[i].start.toFixed(1)} s] ${s.locucion.trim()}`).join("\n") + "\n");
     writeFileSync(join(dir, "CAPTION.txt"), spec.caption.trim() + "\n");
-    const voiceSecs = voiceDurs.reduce<number>((n, d) => n + (d ?? 0), 0);
+    const avisos = [...warnings, ...notes];
     const info: PieceInfo = {
       id,
       marca: brand.slug,
@@ -315,12 +336,12 @@ export async function createReel(
       imagenes: thumbs,
       caption: spec.caption.trim(),
       video: "reel.mp4",
-      duracion: total,
-      voz: voiceDurs.every((d) => d != null),
-      ...(warnings.length ? { avisos: warnings } : {}),
+      duracion: plan.total,
+      voz: !!speak,
+      ...(avisos.length ? { avisos } : {}),
     };
     writeFileSync(join(dir, "pieza.json"), JSON.stringify({ ...info, spec }, null, 2));
-    return { info, costUsd: (voiceSecs / TEMPO / 60) * TTS_USD_PER_MIN };
+    return { info, costUsd };
   } catch (e) {
     rmSync(dir, { recursive: true, force: true });
     throw e;

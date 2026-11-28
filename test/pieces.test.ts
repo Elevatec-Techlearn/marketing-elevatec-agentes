@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readFileSync as read } from "node:fs";
-import { createCarousel, listPieces, pieceFile, slideHtml, validateCarousel, type CarouselSpec } from "../src/pieces.ts";
+import { carouselZip, createCarousel, listPieces, pieceFile, slideHtml, validateCarousel, type CarouselSpec } from "../src/pieces.ts";
 
 const brand = { slug: "elevatec", name: "Elevatec", instagram: "elevatectechlearn" };
 const css = read(new URL("../assets/carrusel.css", import.meta.url), "utf8");
@@ -73,6 +73,23 @@ describe("carruseles", () => {
       assert.equal(pieceFile("elevatec", a.id, "../../../etc/passwd", root), null);
       assert.equal(pieceFile("elevatec", "..", "pieza.json", root), null);
       assert.equal(pieceFile("elevatec", a.id, "nada.png", root), null);
+
+      // El ZIP lleva todas las slides en orden y el caption al final.
+      const zip = carouselZip("elevatec", a.id, root)!;
+      assert.equal(zip.filename, `${a.id}.zip`);
+      const end = zip.data.length - 22;
+      assert.equal(zip.data.readUInt32LE(end), 0x06054b50);
+      const names: string[] = [];
+      for (let at = zip.data.readUInt32LE(end + 16); at < end; ) {
+        assert.equal(zip.data.readUInt32LE(at), 0x02014b50);
+        const len = zip.data.readUInt16LE(at + 28);
+        names.push(zip.data.toString("utf8", at + 46, at + 46 + len));
+        assert.equal(zip.data.readUInt32LE(zip.data.readUInt32LE(at + 42)), 0x04034b50, "apunta a su cabecera");
+        at += 46 + len;
+      }
+      assert.deepEqual(names, ["01.png", "02.png", "03.png", "04.png", "CAPTION.txt"]);
+      assert.equal(carouselZip("elevatec", "no-existe", root), null);
+      assert.equal(carouselZip("..", a.id, root), null);
       await assert.rejects(createCarousel({ ...spec, slides: [] }, brand, { root, screenshot }), /entre 3 y 10/);
       const longTitle = "Un titular demasiado largo para la portada que aun así se puede encajar reduciendo la letra un poco";
       const soft = await createCarousel({ ...spec, slides: [{ tipo: "portada", titulo: longTitle }, ...spec.slides.slice(1)] }, brand, { root, screenshot });

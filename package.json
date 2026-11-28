@@ -17,5 +17,8 @@
   "devDependencies": {
     "@types/node": "^26.6.11",
     "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "hyperframes": "0.9.82"
   }
 }

@@ -1,0 +1,93 @@
+{
+  "objetos": {
+    "opiniones": "nube de etiquetas y bocadillos: opiniones, reseñas, menciones, ruido",
+    "garantia": "sello con una mano y un escudo: promesas, compromiso, sin garantías",
+    "rueda": "rueda de hámster con cubos: trabajo repetitivo, tareas manuales",
+    "senal": "ruido que se convierte en una onda limpia: claridad, filtrar, voz",
+    "medalla": "medalla: premio, primer puesto, reputación",
+    "caja-negra": "caja cerrada con candado e interrogación: lo que no se sabe, opacidad",
+    "salida": "puerta con una X y una flecha: clientes que se van, cancelar, cambiar",
+    "informe": "documentos apilados: informe, auditoría, contrato, contenido",
+    "proceso": "tarjetas encadenadas hasta un pin: proceso, automatización, flujo, recorrido",
+    "escudo": "escudo con un check y una red: seguridad, confianza, cumplimiento",
+    "cerebro": "cerebro con una lupa: inteligencia artificial, análisis, modelos",
+    "mensaje": "bocadillo con un cursor: chat, mensaje, contacto, llamada a la acción"
+  },
+  "clips": {
+    "nucleo": "documentos volando alrededor de un núcleo de cristal: fuentes, datos, lo que lee la IA",
+    "piezas": "piezas de cristal que flotan hacia un punto: datos dispersos, integrar, conectar",
+    "cinta": "cinta transportadora con cubos: producción en serie, automatización",
+    "caja": "caja de cristal con candado e interrogaciones: lo que no controlas, dudas, seguridad",
+    "pantallas": "pared de pantallas: información, medios, mercado, competencia"
+  },
+  "capturas": {
+    "auditoria-ia": {
+      "que": "página de la auditoría gratis: ¿Te recomienda ChatGPT? Descúbrelo gratis",
+      "url": "elevatectechlearn.com/auditoria-ia-gratis",
+      "foco": [
+        0.5,
+        0.64
+      ]
+    },
+    "metodologia-geo": {
+      "que": "página de la metodología GEO: cómo medimos la visibilidad en IA",
+      "url": "elevatectechlearn.com/metodologia-geo",
+      "foco": [
+        0.3,
+        0.3
+      ]
+    },
+    "proyectos": {
+      "que": "página de proyectos con los casos reales",
+      "url": "elevatectechlearn.com/proyectos",
+      "foco": [
+        0.4,
+        0.24
+      ]
+    },
+    "servicios": {
+      "que": "página de servicios de tecnología y marketing",
+      "url": "elevatectechlearn.com/servicios",
+      "foco": [
+        0.4,
+        0.38
+      ]
+    },
+    "seo-geo": {
+      "que": "página del servicio de SEO y GEO",
+      "url": "elevatectechlearn.com/servicios/seo-geo",
+      "foco": [
+        0.27,
+        0.27
+      ]
+    }
+  },
+  "iconos": [
+    "estrella",
+    "prensa",
+    "web",
+    "chat",
+    "lupa",
+    "check",
+    "x",
+    "reloj",
+    "euro",
+    "grafico",
+    "usuario",
+    "equipo",
+    "candado",
+    "escudo",
+    "bombilla",
+    "rayo",
+    "engranaje",
+    "enlace",
+    "documento",
+    "calendario",
+    "pin",
+    "telefono",
+    "correo",
+    "carrito",
+    "codigo",
+    "ia"
+  ]
+}

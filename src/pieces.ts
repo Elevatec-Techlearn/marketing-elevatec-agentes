@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { ROOT, type Brand } from "./config.ts";
+import { makeZip } from "./zip.ts";
 
 /**
  * De la idea a la pieza: Musa describe el carrusel como datos (tipo de slide y textos) y aquí se
@@ -301,6 +302,21 @@ export function listPieces(brand: string, root?: string): PieceInfo[] {
       return info;
     })
     .sort((a, b) => b.creada.localeCompare(a.creada));
+}
+
+/** ZIP de un carrusel con todas sus slides en orden y el caption. Null si no existe o no es un carrusel. */
+export function carouselZip(brand: string, id: string, root?: string): { filename: string; data: Buffer } | null {
+  const meta = pieceFile(brand, id, "pieza.json", root);
+  if (!meta) return null;
+  const info = JSON.parse(readFileSync(meta, "utf8")) as PieceInfo;
+  if (info.tipo !== "carrusel") return null;
+  const files = info.imagenes.map((img) => {
+    const path = pieceFile(brand, id, img, root);
+    if (!path) throw new Error(`Falta la imagen ${img} de este carrusel`);
+    return { name: img, data: readFileSync(path) };
+  });
+  files.push({ name: "CAPTION.txt", data: Buffer.from(info.caption + "\n", "utf8") });
+  return { filename: `${id}.zip`, data: makeZip(files) };
 }
 
 /** Ruta segura de un archivo de una pieza, o null si no es válida. */

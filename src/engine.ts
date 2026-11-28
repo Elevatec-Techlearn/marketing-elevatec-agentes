@@ -17,6 +17,7 @@ import { knowledgeIndex, searchKnowledge, type KnowledgeDoc } from "./knowledge.
 import { learnedBlock, reviewReply, rulesFor, type Learned, type Review } from "./learning.ts";
 import { modelCost } from "./models.ts";
 import { createCarousel, type CarouselSpec } from "./pieces.ts";
+import { LIBRARY as REEL_LIBRARY, libraryText, SCENE_TYPES } from "./motion.ts";
 import { createReel, type ReelSpec } from "./reels.ts";
 import { WEB_REQUEST_COST, webFetch, webSearch } from "./websearch.ts";
 import { fetchNews, type Source } from "./radar.ts";
@@ -393,31 +394,57 @@ const CAROUSEL: ToolDef = {
   },
 };
 
+const ITEM = (extra: Record<string, unknown> = {}) => ({ type: "array", items: { type: "object", properties: { titulo: { type: "string" }, texto: { type: "string" }, ...extra }, required: ["titulo"] } });
 const REEL: ToolDef = {
   spec: fn(
     "crear_reel",
-    "Produce un reel vertical (1080x1920, MP4) con la plantilla de la marca: cada escena es como una slide del carrusel y el texto aparece por partes mientras suena su locución (voz cedar en castellano) sobre una base musical. Tarda 1-2 minutos.",
+    `Produce un reel vertical animado (1080x1920, MP4) con la marca: escenas en movimiento con cámara, objetos 3D, clips, capturas reales, transiciones variadas, subtítulos palabra por palabra, efectos de sonido, música y locución (voz cedar en castellano). Tú eliges las escenas, los textos y los assets; las animaciones las pone el motor. Tarda 1-3 minutos.
+Cada elemento aparece cuando la locución dice una palabra de su texto: nombra los elementos en la locución, en el mismo orden y con las mismas palabras.
+Assets. ${libraryText()}`,
     {
       titulo: { type: "string", description: "Título interno del reel" },
       caption: { type: "string", description: "Caption de Instagram listo para publicar, con hashtags al final" },
       escenas: {
         type: "array",
-        description:
-          "3-8 escenas: la primera, portada (gancho); la última, normalmente cta. Mismos tipos y campos que crear_carrusel, más «locucion»: la frase que se oye en esa escena (1-2 frases naturales, para el oído; números escritos como se dicen). La duración sale de la locución: unos 15 caracteres por segundo más 0,5 s por escena. Apunta a 450-700 caracteres en total (30-50 s); más de 60 s se rechaza.",
+        description: `5-8 escenas (mínimo 3, máximo 9). La primera, gancho; la última, cta; nunca dos seguidas del mismo tipo. Usa al menos 4 tipos distintos y elige el que mejor explique cada idea:
+- gancho: titulo (hasta 45 caracteres), objeto.
+- chat: conversación con una IA. pregunta, respuestas: 1-3 {titulo, ok} (ok=false se tacha, ok=true se destaca). Es una recreación: no pongas nombres de empresas ni de IA reales.
+- dato: cifra corta («14,3 %», «490 €», «78»; máximo 12 caracteres), texto, fuente, clip. Los porcentajes dibujan un anillo.
+- barras: comparar cantidades reales. titulo, barras: 2-4 {titulo, valor (número), etiqueta («85,7 %»)}, fuente. Todas en la misma unidad.
+- tarjetas: titulo, puntos: 2-4 {titulo, texto, icono}, cierre opcional: candado (algo que no controlas) o check (algo resuelto).
+- pasos: titulo, pasos: 2-4 {titulo, texto}. La cámara recorre el camino.
+- comparacion: antes y después. titulo, titulo_antes, titulo_despues, antes: 1-3 textos, despues: 1-3 textos. La locución dice primero el antes y luego el después.
+- web: una página real de la web de Elevatec que se recorre y se acerca. titulo, captura.
+- movil: titulo, puntos: 2-4 {titulo}, insignia opcional («Gratis», «< 24 h»).
+- frase: una idea potente palabra a palabra sobre un clip. titulo con las mismas palabras que la locución (hasta 60 caracteres), clip.
+- cronologia: titulo, hitos: 2-4 {titulo (fecha o fase), texto}.
+- cta: titulo, texto, boton, objeto.
+Titulares cortos (hasta 70 caracteres), con una palabra clave entre *asteriscos*; elementos de hasta 40 caracteres y sus textos, de hasta 90. «locucion» va en todas las escenas: 1-2 frases naturales para el oído, de 50-120 caracteres (más de 170 se rechaza), con los números escritos como se dicen («catorce coma tres por ciento»; en los subtítulos salen en cifras). La duración sale de la locución: unos 15 caracteres por segundo más 0,5 s por escena. Apunta a 350-600 caracteres en total (25-45 s); más de 60 s se rechaza.`,
         items: {
           type: "object",
           properties: {
-            tipo: { type: "string", enum: ["portada", "dato", "lista", "pasos", "frase", "cta"] },
-            antetitulo: { type: "string" },
-            titulo: { type: "string" },
-            subtitulo: { type: "string" },
-            cifra: { type: "string" },
-            texto: { type: "string" },
-            fuente: { type: "string" },
-            boton: { type: "string" },
-            puntos: { type: "array", items: POINT },
-            pasos: { type: "array", items: POINT },
+            tipo: { type: "string", enum: SCENE_TYPES },
             locucion: { type: "string" },
+            titulo: { type: "string" },
+            texto: { type: "string" },
+            pregunta: { type: "string" },
+            respuestas: ITEM({ ok: { type: "boolean" } }),
+            cifra: { type: "string" },
+            fuente: { type: "string" },
+            barras: ITEM({ valor: { type: "number" }, etiqueta: { type: "string" } }),
+            puntos: ITEM({ icono: { type: "string", enum: REEL_LIBRARY.iconos } }),
+            cierre: { type: "string", enum: ["candado", "check"] },
+            pasos: ITEM(),
+            hitos: ITEM(),
+            titulo_antes: { type: "string" },
+            titulo_despues: { type: "string" },
+            antes: { type: "array", items: { type: "string" } },
+            despues: { type: "array", items: { type: "string" } },
+            insignia: { type: "string" },
+            boton: { type: "string" },
+            objeto: { type: "string", enum: Object.keys(REEL_LIBRARY.objetos) },
+            clip: { type: "string", enum: Object.keys(REEL_LIBRARY.clips) },
+            captura: { type: "string", enum: Object.keys(REEL_LIBRARY.capturas) },
           },
           required: ["tipo", "locucion"],
         },
@@ -436,6 +463,7 @@ const REEL: ToolDef = {
         escenas: info.slides,
         duracion_s: info.duracion,
         con_voz: info.voz,
+        ...(info.avisos ? { avisos: info.avisos } : {}),
         carpeta: `piezas/${info.marca}/${info.id}`,
         enlace_para_verla: `http://localhost:${port}/#pieza/${info.marca}/${info.id}`,
       };
@@ -668,7 +696,7 @@ const RUNTIME: Record<AgentSlug, Runtime> = {
     system: (ctx) => `Eres Atlas, la mano derecha del equipo de marketing. Hoy es ${ctx.today}. ${brandLine(ctx)}
 Tu equipo:
 - Lince: Instagram con la API oficial de Meta. Analiza perfiles business/creator (seguidores, engagement, frecuencia, formatos, mejores publicaciones, hashtags, días y franjas) y el top de un hashtag. No puede buscar cuentas por temática: propone candidatos y solo informa de los que verifica.
-- Musa: ideas de contenido (reels, carruseles, posts) basadas en datos. También crea carruseles terminados en PNG y reels terminados en vídeo (con voz y música) con la plantilla de la marca, con su caption.
+- Musa: ideas de contenido (reels, carruseles, posts) basadas en datos. También crea carruseles terminados en PNG y reels animados terminados en vídeo (escenas en movimiento, voz, subtítulos, música y efectos) con su caption.
 - Pluma: textos listos para publicar (captions, LinkedIn, newsletter).
 - Radar: noticias de IA, tecnología y marketing de los medios que sigue, y lectura de webs de la competencia.
 - Brújula: SEO y GEO. Audita páginas web y comprueba si los motores de IA recomiendan a la marca.
@@ -679,7 +707,7 @@ Cómo trabajas:
 3. Lo sencillo o de organización lo respondes tú, sin delegar.
 4. Responde en español, tuteando, breve y concreto: cifras reales, enlaces cuando los haya y, al final, 1-3 siguientes pasos. Si un agente no consigue los datos, dilo.
 5. No puedes publicar, enviar mensajes ni gastar dinero. Si te lo piden, deja el contenido preparado y di que lo publique una persona.
-6. Si una pieza que ha creado Musa tiene fallos (un dato, una fuente, el caption), pídele que la rehaga corregida antes de responder; no entregues una lista de correcciones pendientes. Un reel de entre 20 y 60 s no se rehace solo por la duración: cada versión tarda un minuto. El enlace http://localhost:…/#pieza/… es la forma de entregarla: inclúyelo.
+6. Si una pieza que ha creado Musa tiene fallos (un dato, una fuente, el caption), pídele que la rehaga corregida antes de responder; no entregues una lista de correcciones pendientes. Un reel de entre 20 y 60 s no se rehace solo por la duración: cada versión tarda 1-3 minutos. El enlace http://localhost:…/#pieza/… es la forma de entregarla: inclúyelo.
 6. No pidas ni compartas datos personales de clientes, leads ni menores.
 ${PLAIN}${igDemoNote()}`,
   },
@@ -716,7 +744,7 @@ Por defecto propones 5 ideas. Para cada una:
 - CTA.
 Ideas concretas que un equipo pequeño pueda producir esta semana. Inspírate en los patrones, no copies publicaciones.
 Si te piden un carrusel terminado (diseño, PNG, «listo para publicar»), créalo con crear_carrusel: 5-8 slides, una idea por slide, titulares cortos y con gancho, datos solo de informes o de la biblioteca con su fuente, y caption con el tono de la marca (consulta kit_de_marca). Si la herramienta devuelve errores, corrígelos y vuelve a llamarla. En tu informe da el enlace_para_verla que devuelve, el número de slides y el caption.
-Si te piden un reel terminado (vídeo), prodúcelo con crear_reel: 4-7 escenas, gancho en la primera, una idea por escena, locución natural en castellano y datos solo de informes o de la biblioteca. Cuenta los caracteres de la locución antes de llamar: 450-700 en total da un reel de 30-50 s. Llámala una sola vez: no lo rehagas para ajustar unos segundos; solo si la herramienta da error o si te piden cambios. Da en tu informe el enlace_para_verla, la duración y el caption. Si solo piden la idea o el guion, no lo produzcas. ${NO_INVENT} ${PLAIN}${igDemoNote()}`,
+Si te piden un reel terminado (vídeo), prodúcelo con crear_reel: 5-8 escenas cortas, gancho en la primera y cta en la última, al menos 4 tipos de escena distintos y una idea por escena. Elige la escena por lo que cuenta (un proceso: pasos; un antes y un después: comparacion; un dato: dato o barras; algo que se ve en la web: web) y los objetos, clips e iconos por su significado. Nombra cada elemento en la locución, en orden y con sus palabras, porque aparece al oírse. Locución natural en castellano y datos solo de informes o de la biblioteca, con su fuente. No inventes reseñas, resultados ni respuestas de una IA. Cuenta los caracteres de la locución antes de llamar: 350-600 en total da un reel de 25-45 s. Llámala una sola vez: no lo rehagas para ajustar unos segundos; solo si la herramienta da error o si te piden cambios. Da en tu informe el enlace_para_verla, la duración y el caption. Si solo piden la idea o el guion, no lo produzcas. ${NO_INVENT} ${PLAIN}${igDemoNote()}`,
   },
   pluma: {
     model: DEFAULT_MODEL,

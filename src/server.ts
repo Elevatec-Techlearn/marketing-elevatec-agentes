@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { AGENT_ROSTER, RULE_TARGETS } from "./agents.ts";
 import { loadBrands, ROOT, type Brand } from "./config.ts";
 import { deleteDoc, importWebsite, loadKnowledge, saveDoc } from "./knowledge.ts";
-import { listPieces, pieceFile } from "./pieces.ts";
+import { carouselZip, listPieces, pieceFile } from "./pieces.ts";
 import { loadUserEnv } from "./env.ts";
 import { availableEngines } from "./geo.ts";
 import { availableModels } from "./models.ts";
@@ -265,6 +265,12 @@ async function route(req: IncomingMessage, res: ServerResponse) {
       deleteDoc(brand.slug, file);
       return send(res, 200, { ok: true });
     }
+  }
+  if (method === "GET" && (m = path.match(/^\/api\/piezas\/([a-z0-9-]+)\/([\w-]+)\/zip$/))) {
+    const zip = carouselZip(m[1], m[2]);
+    if (!zip) return send(res, 404, { error: "Carrusel no encontrado" });
+    res.writeHead(200, { "Content-Type": "application/zip", "Content-Length": zip.data.length, "Content-Disposition": `attachment; filename="${zip.filename}"`, "Cache-Control": "no-store" });
+    return void res.end(zip.data);
   }
   if (method === "GET" && (m = path.match(/^\/api\/piezas\/([a-z0-9-]+)$/))) return send(res, 200, listPieces(brandOrThrow(m[1]).slug));
   // Tareas automáticas.
