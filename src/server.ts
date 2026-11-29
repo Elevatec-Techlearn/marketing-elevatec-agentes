@@ -1,19 +1,26 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { createReadStream, readFileSync, statSync } from "node:fs";
+import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { AGENT_ROSTER, RULE_TARGETS } from "./agents.ts";
 import { loadBrands, ROOT, type Brand } from "./config.ts";
 import { deleteDoc, importWebsite, loadKnowledge, saveDoc } from "./knowledge.ts";
-import { carouselZip, listPieces, pieceFile } from "./pieces.ts";
+import { backupDue, backupInfo, makeBackup } from "./backup.ts";
+import { DEFAULT_MODEL } from "./deepseek.ts";
+import { buildDraft, checkSpec, cleanDatos, cleanSpec, draftDetail, draftSummary, EDITABLE, isClean, reviewDraft, type Draft } from "./drafts.ts";
+import { proposeRule, rulesFor } from "./learning.ts";
+import { modelChat, modelCost } from "./models.ts";
+import { carouselZip, listPieces, pieceFile, slideHtml, type CarouselSpec } from "./pieces.ts";
+import { checkPieceState, organize, preview, previewClip, rewritePart } from "./studio.ts";
+import { periodStart, profileCard, runBoard } from "./panels.ts";
 import { loadUserEnv } from "./env.ts";
 import { availableEngines } from "./geo.ts";
 import { availableModels } from "./models.ts";
-import { normalizeUsername } from "./instagram-analysis.ts";
-import { DEMO_USERNAMES, isDemoMode } from "./instagram-demo.ts";
+import { normalizeUsername, slotGrid } from "./instagram-analysis.ts";
+import { DEMO_OWN_ACCOUNT, DEMO_PREFIX, DEMO_USERNAMES, isDemoMode } from "./instagram-demo.ts";
 import { purgeDemoData, refreshProfile } from "./instagram.ts";
 import { runToEnd, startTask, startTurn } from "./runner.ts";
-import { DEFAULT_TASKS, describeSchedule, isDue, nextOccurrence, validateTask, type TaskInput } from "./schedule.ts";
-import { SqliteStore } from "./store.ts";
+import { DEFAULT_TASKS, describeSchedule, isDue, nextOccurrence, TZ, validateTask, type TaskInput } from "./schedule.ts";
+import { SqliteStore, type PieceMeta } from "./store.ts";
 
 /**
  * Web local de los agentes: http://localhost:4321 (solo accesible desde este PC).
@@ -77,6 +84,96 @@ async function runDueTasks() {
   }
 }
 
+/** Copia de seguridad diaria: se mira al arrancar y cada hora (si el PC estaba apagado, se hace al encenderlo). */
+async function dailyBackup() {
+  if (!backupDue()) return;
+  try {
+    const s = await makeBackup(store.db);
+    console.log(`[copias] ${s.base} y ${s.archivos_copiados} archivos nuevos`);
+  } catch (e) {
+    console.error("[copias]", e instanceof Error ? e.message : e);
+  }
+}
+
+/** Comprueba los datos de un guion guardado y apunta el coste en su encargo. */
+async function checkDraft(d: Draft): Promise<Draft> {
+  const t0 = Date.now();
+  const { review, cost } = await reviewDraft({
+    kind: d.kind,
+    spec: d.spec,
+    datos: d.datos,
+    evidence: d.evidence,
+    version: d.version,
+    brand: brandOrThrow(d.brand),
+    today: new Date().toLocaleDateString("sv-SE", { timeZone: TZ }),
+    rules: rulesFor(await store.listRules(), ["lupa", "musa"]),
+    model: DEFAULT_MODEL,
+    chat: modelChat,
+  });
+  await store.saveDraftReview(d.id, review);
+  if (d.run_id) await store.addRunCost(d.run_id, cost, { agent: "lupa", name: "comprobar_guion", detail: `${d.title}: ${review.problemas.length} avisos`, ok: review.lupa === "hecho", ms: Date.now() - t0 });
+  return (await store.getDraft(d.id))!;
+}
+
+/** Perfiles de Instagram con su histórico y sus horas, para los gráficos. */
+async function profileCards() {
+  const own = new Set([...loadBrands().map((b) => b.instagram), DEMO_OWN_ACCOUNT].filter(Boolean));
+  const out = [];
+  for (const p of await store.listProfiles()) {
+    out.push(profileCard(p, await store.snapshots(p.username, 60), slotGrid(await store.postTimes(p.username, 60)), { own: own.has(p.username), demo: p.username.startsWith(DEMO_PREFIX) }));
+  }
+  return out;
+}
+
+/** Piezas montadas de una marca con su estado, su guion y su grupo de versiones. */
+async function library(brand: string) {
+  return organize(listPieces(brand), await store.listPieceMeta(brand), await store.listDrafts({ brand }));
+}
+
+/** Lo que enseña el inicio: qué espera a la persona, qué está en marcha y qué viene después. */
+async function today(brand: string) {
+  const now = new Date();
+  const drafts = (await store.listDrafts({ brand })).filter((d) => EDITABLE.includes(d.status) || d.status === "montando").map(draftSummary);
+  const running = [];
+  for (const r of await store.runningRuns()) {
+    const t = await store.getThread(r.thread_id);
+    if (t) running.push({ conversacion: t.id, titulo: t.title, actividad: r.activity, desde: r.created_at });
+  }
+  const tasks = (await store.listTasks())
+    .flatMap((t) => {
+      const next = t.enabled ? nextOccurrence(t, now) : null;
+      return next ? [{ id: t.id, nombre: t.name, proxima: next.toISOString(), conversacion: t.last_thread_id }] : [];
+    })
+    .sort((a, b) => a.proxima.localeCompare(b.proxima))
+    .slice(0, 4);
+  const pieces = await library(brand);
+  const week = new Date(now.getTime() - 7 * 86_400_000).toISOString();
+  const runs = (await store.listRuns(60)).filter((r) => r.created_at >= week);
+  const backup = await backupInfo();
+  const avisos: { tipo: string; texto: string; vista: string }[] = [];
+  if (!process.env.DEEPSEEK_API_KEY) avisos.push({ tipo: "mal", texto: "Falta la clave de DeepSeek: los agentes no pueden trabajar.", vista: "chat" });
+  if (backup.error) avisos.push({ tipo: "mal", texto: `La última copia de seguridad falló: ${backup.error.mensaje}`, vista: "team" });
+  else if (!backup.ultima || now.getTime() - Date.parse(backup.ultima.fecha) > 3 * 86_400_000) avisos.push({ tipo: "ojo", texto: "Hace más de tres días que no hay copia de seguridad.", vista: "team" });
+  if (isDemoMode()) avisos.push({ tipo: "info", texto: "Instagram usa cuentas de ejemplo hasta que se configure el acceso de Meta.", vista: "instagram" });
+  const failed = runs.filter((r) => r.status === "failed").length;
+  if (failed) avisos.push({ tipo: "ojo", texto: failed === 1 ? "Un encargo de esta semana no terminó." : `${failed} encargos de esta semana no terminaron.`, vista: "trace" });
+  return {
+    guiones: drafts,
+    en_marcha: running,
+    tareas: tasks,
+    // Solo la versión más reciente de cada pieza.
+    listas: pieces.filter((p) => p.estado === "lista").filter((p, i, all) => all.findIndex((x) => x.grupo === p.grupo) === i).slice(0, 6),
+    semana: {
+      encargos: runs.length,
+      montadas: pieces.filter((p) => p.creada >= week).length,
+      publicadas: pieces.filter((p) => p.estado === "publicada" && (p.publicada ?? "") >= week.slice(0, 10)).length,
+      coste_usd: runs.reduce((n, r) => n + r.cost_usd, 0),
+    },
+    copia: backup.ultima?.fecha ?? null,
+    avisos,
+  };
+}
+
 function taskInput(b: Record<string, unknown>): TaskInput {
   const t: TaskInput = {
     name: String(b.name ?? ""),
@@ -108,6 +205,25 @@ function send(res: ServerResponse, status: number, data: unknown) {
   res.end(JSON.stringify(data));
 }
 
+/** Envía un archivo, entero o por trozos (Range): así se puede avanzar y retroceder en los vídeos. */
+function sendFile(req: IncomingMessage, res: ServerResponse, file: string, type: string): void {
+  const size = statSync(file).size;
+  const base = { "Content-Type": type, "Accept-Ranges": "bytes", "Cache-Control": "no-cache" };
+  const range = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? ""));
+  if (range && (range[1] || range[2])) {
+    const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+    const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+    if (start >= size || start > end) {
+      res.writeHead(416, { "Content-Range": `bytes */${size}` });
+      return void res.end();
+    }
+    res.writeHead(206, { ...base, "Content-Range": `bytes ${start}-${end}/${size}`, "Content-Length": end - start + 1 });
+    return void createReadStream(file, { start, end }).pipe(res);
+  }
+  res.writeHead(200, { ...base, "Content-Length": size });
+  createReadStream(file).pipe(res);
+}
+
 /** El encargo al que respondía un mensaje de Atlas: el último mensaje del usuario anterior a él. */
 async function previousUserText(threadId: string, messageId: string): Promise<string> {
   const msgs = await store.listMessages(threadId);
@@ -137,27 +253,25 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
     return res.end(readFileSync(join(ROOT, "public", "index.html")));
   }
+  // Estilos y código de la página (nombres simples: no se puede salir de la carpeta).
+  if (method === "GET" && (m = path.match(/^\/(app\.css|js\/[a-z0-9-]+\.js)$/))) {
+    const file = join(ROOT, "public", m[1]);
+    if (!existsSync(file)) return send(res, 404, { error: "No encontrado" });
+    res.writeHead(200, { "Content-Type": m[1].endsWith(".css") ? "text/css; charset=utf-8" : "text/javascript; charset=utf-8", "Cache-Control": "no-cache" });
+    return res.end(readFileSync(file));
+  }
   // Archivos de las piezas creadas por los agentes (PNG, HTML, caption, vídeo).
   if (method === "GET" && (m = path.match(/^\/piezas\/([a-z0-9-]+)\/([\w-]+)\/([\w.-]+)$/))) {
     const file = pieceFile(m[1], m[2], m[3]);
     if (!file) return send(res, 404, { error: "No encontrado" });
     const types: Record<string, string> = { png: "image/png", html: "text/html; charset=utf-8", txt: "text/plain; charset=utf-8", json: "application/json; charset=utf-8", mp4: "video/mp4" };
     const type = types[file.split(".").pop()!] ?? "application/octet-stream";
-    const size = statSync(file).size;
-    // Los vídeos se sirven por trozos (Range) para poder avanzar y retroceder en el reproductor.
-    const range = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? ""));
-    if (range && (range[1] || range[2])) {
-      const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
-      const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
-      if (start >= size || start > end) {
-        res.writeHead(416, { "Content-Range": `bytes */${size}` });
-        return res.end();
-      }
-      res.writeHead(206, { "Content-Type": type, "Content-Range": `bytes ${start}-${end}/${size}`, "Accept-Ranges": "bytes", "Content-Length": end - start + 1, "Cache-Control": "no-cache" });
-      return void createReadStream(file, { start, end }).pipe(res);
-    }
-    res.writeHead(200, { "Content-Type": type, "Content-Length": size, "Accept-Ranges": "bytes", "Cache-Control": "no-cache" });
-    return void createReadStream(file).pipe(res);
+    return sendFile(req, res, file, type);
+  }
+  // Clips de fondo de los reels, para la vista previa.
+  if (method === "GET" && (m = path.match(/^\/clips\/([a-z0-9-]+)\.mp4$/))) {
+    const file = previewClip(m[1]);
+    return file ? sendFile(req, res, file, "video/mp4") : send(res, 404, { error: "No encontrado" });
   }
   if (!path.startsWith("/api/")) return send(res, 404, { error: "No encontrado" });
 
@@ -272,7 +386,121 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     res.writeHead(200, { "Content-Type": "application/zip", "Content-Length": zip.data.length, "Content-Disposition": `attachment; filename="${zip.filename}"`, "Cache-Control": "no-store" });
     return void res.end(zip.data);
   }
-  if (method === "GET" && (m = path.match(/^\/api\/piezas\/([a-z0-9-]+)$/))) return send(res, 200, listPieces(brandOrThrow(m[1]).slug));
+  if (method === "GET" && (m = path.match(/^\/api\/piezas\/([a-z0-9-]+)$/))) return send(res, 200, await library(brandOrThrow(m[1]).slug));
+  if ((m = path.match(/^\/api\/piezas\/([a-z0-9-]+)\/([\w-]+)\/(estado|version)$/))) {
+    const brand = brandOrThrow(m[1]);
+    const file = pieceFile(brand.slug, m[2], "pieza.json");
+    if (!file) return send(res, 404, { error: "No encuentro esa pieza" });
+    const b = await body(req);
+    if (method === "PUT" && m[3] === "estado") {
+      const status = String(b.estado) as PieceMeta["status"];
+      const published = status === "publicada";
+      const meta: PieceMeta = { piece_id: m[2], status, published_on: published && b.fecha ? String(b.fecha) : null, link: published && b.enlace ? String(b.enlace).trim() : null };
+      const error = checkPieceState(meta);
+      if (error) return send(res, 400, { error });
+      await store.setPieceMeta(brand.slug, meta);
+      return send(res, 200, { ok: true });
+    }
+    // Otra versión: un guion nuevo con los mismos textos, datos y fuentes. La pieza no se toca.
+    if (method === "POST" && m[3] === "version") {
+      const piece = JSON.parse(readFileSync(file, "utf8")) as { tipo: Draft["kind"]; titulo: string; caption: string; spec: Record<string, unknown> };
+      const from = (await store.listDrafts({ brand: brand.slug })).find((x) => x.piece_id === m![2]);
+      const spec = cleanSpec(piece.tipo, { ...piece.spec, titulo: piece.spec.titulo ?? piece.titulo, caption: piece.spec.caption ?? piece.caption });
+      const draft = await store.createDraft({ title: spec.titulo, spec, datos: from?.datos ?? [], evidence: from?.evidence ?? [], updated_by: "usuario", brand: brand.slug, kind: piece.tipo, thread_id: from?.thread_id ?? null, run_id: from?.run_id ?? null, origin: m[2] });
+      return send(res, 200, { id: draft.id });
+    }
+    return send(res, 404, { error: "No encontrado" });
+  }
+  if (method === "GET" && (m = path.match(/^\/api\/hoy\/([a-z0-9-]+)$/))) return send(res, 200, await today(brandOrThrow(m[1]).slug));
+  if (method === "POST" && path === "/api/reglas/proponer") {
+    const b = await body(req);
+    if (!String(b.motivo ?? "").trim()) return send(res, 400, { error: "Falta el motivo" });
+    const d = await store.getDraft(String(b.guion ?? ""));
+    if (!d) return send(res, 404, { error: "No encuentro ese guion" });
+    const r = await proposeRule(modelChat, { model: DEFAULT_MODEL, reason: String(b.motivo), note: String(b.nota ?? ""), piece: d.title, kind: d.kind, rules: await store.listRules() });
+    if (d.run_id) await store.addRunCost(d.run_id, modelCost(r.model, r.usage), { agent: "atlas", name: "proponer_regla", detail: String(b.motivo), ok: true, ms: 0 });
+    return send(res, 200, { propuesta: r.proposal ? { agente: r.proposal.agent, regla: r.proposal.rule } : null });
+  }
+  // Guiones por aprobar.
+  if (method === "GET" && (m = path.match(/^\/api\/borradores\/([a-z0-9-]+)$/))) {
+    const all = await store.listDrafts({ brand: brandOrThrow(m[1]).slug });
+    return send(res, 200, all.filter((d) => EDITABLE.includes(d.status) || d.status === "montando").map(draftSummary));
+  }
+  if ((m = path.match(/^\/api\/borrador\/([\w-]+)(?:\/(aprobar|descartar|restaurar|comprobar|vista|previa|rehacer|versiones)(?:\/(\d+))?)?$/))) {
+    const d = await store.getDraft(m[1]);
+    if (!d) return send(res, 404, { error: "No encuentro ese guion" });
+    const action = m[2];
+    const changed = () => send(res, 409, { error: "El guion ha cambiado mientras lo mirabas (otra ventana o Musa). Vuelve a abrirlo." });
+    if (method === "GET" && !action) return send(res, 200, draftDetail(d));
+    // Vista previa de una slide, aislada: sin acceso a la página ni a la API.
+    if (method === "GET" && action === "vista" && m[3]) {
+      const n = Number(m[3]);
+      if (d.kind !== "carrusel" || !d.spec.slides?.[n]) return send(res, 404, { error: "No encontrado" });
+      const css = readFileSync(join(ROOT, "assets", "carrusel.css"), "utf8");
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Content-Security-Policy": "sandbox allow-scripts" });
+      return void res.end(slideHtml(d.spec as CarouselSpec, n, brandOrThrow(d.brand), css));
+    }
+    if (method === "PUT" && !action) {
+      const b = await body(req);
+      const spec = cleanSpec(d.kind, (b.spec ?? {}) as Record<string, unknown>);
+      const { errors } = checkSpec(d.kind, spec);
+      if (errors.length) return send(res, 400, { error: errors.join(". ") });
+      const datos = b.datos === undefined ? d.datos : cleanDatos(b.datos);
+      const saved = await store.editDraft(d.id, Number(b.version), { title: spec.titulo, spec, datos, updated_by: "usuario" });
+      return saved ? send(res, 200, draftDetail(await checkDraft(saved))) : changed();
+    }
+    if (method === "GET" && action === "versiones") return send(res, 200, (await store.listDraftVersions(d.id)).map((v) => ({ version: v.version, spec: v.spec, datos: v.datos, editado_por: v.updated_by, fecha: v.created_at, avisos: v.review?.version === v.version ? v.review.problemas.length : null })));
+    // Vista previa de lo que se está editando, sin guardarlo.
+    if (method === "POST" && action === "previa") {
+      const b = await body(req);
+      return send(res, 200, preview(d.kind, (b.spec ?? d.spec) as Record<string, unknown>, brandOrThrow(d.brand)));
+    }
+    if (method === "POST" && action === "rehacer") {
+      if (!EDITABLE.includes(d.status)) return changed();
+      const b = await body(req);
+      const t0 = Date.now();
+      const index = Number(b.indice);
+      const done = async (cost: number, ok: boolean) => {
+        if (d.run_id) await store.addRunCost(d.run_id, cost, { agent: "musa", name: "rehacer_parte", detail: `${d.title}: ${d.kind === "reel" ? "escena" : "slide"} ${index + 1}`, ok, ms: Date.now() - t0 });
+      };
+      try {
+        const { part, cost } = await rewritePart(modelChat, {
+          kind: d.kind, spec: cleanSpec(d.kind, (b.spec ?? d.spec) as Record<string, unknown>), index, instruction: String(b.instruccion ?? "").slice(0, 600),
+          datos: d.datos, brand: brandOrThrow(d.brand), rules: rulesFor(await store.listRules(), ["musa"]), model: DEFAULT_MODEL,
+        });
+        await done(cost, true);
+        return send(res, 200, { parte: part });
+      } catch (e) {
+        await done((e as { cost?: number }).cost ?? 0, false);
+        throw e;
+      }
+    }
+    if (method === "POST" && action === "comprobar") return EDITABLE.includes(d.status) ? send(res, 200, draftDetail(await checkDraft(d))) : changed();
+    if (method === "POST" && action) {
+      const b = await body(req);
+      const version = Number(b.version);
+      if (action === "descartar") return (await store.moveDraft(d.id, version, EDITABLE, "descartado")) ? send(res, 200, { ok: true }) : changed();
+      if (action === "restaurar") return (await store.moveDraft(d.id, version, ["descartado"], "pendiente")) ? send(res, 200, { ok: true }) : changed();
+      if (action === "aprobar") {
+        if (version !== d.version) return changed();
+        // Con avisos o sin comprobar, quien aprueba tiene que decir que lo ha revisado.
+        if (!isClean(d) && b.confirmar !== true) return send(res, 409, { error: "Este guion tiene avisos o no se ha podido comprobar del todo", necesita_confirmar: true });
+        const brand = brandOrThrow(d.brand);
+        if (!(await store.moveDraft(d.id, version, EDITABLE, "montando"))) return changed();
+        buildDraft(store, d, brand).catch((e) => console.error(`[piezas] ${d.id}:`, e instanceof Error ? e.message : e));
+        return send(res, 202, draftSummary((await store.getDraft(d.id))!));
+      }
+    }
+    return send(res, 404, { error: "No encontrado" });
+  }
+  // Copias de seguridad.
+  if (path === "/api/copias") {
+    if (method === "GET") return send(res, 200, await backupInfo());
+    if (method === "POST") {
+      await makeBackup(store.db);
+      return send(res, 200, await backupInfo());
+    }
+  }
   // Tareas automáticas.
   if (method === "GET" && path === "/api/tareas") {
     const now = new Date();
@@ -307,8 +535,9 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   // Seguimiento: encargos recientes, resumen del periodo y eventos paso a paso.
   if (method === "GET" && path === "/api/seguimiento") {
     const days = Math.min(Math.max(Number(url.searchParams.get("dias")) || 30, 1), 365);
-    const since = new Date(Date.now() - days * 86_400_000).toISOString();
-    return send(res, 200, { dias: days, resumen: await store.traceStats(since), encargos: await store.listRuns(100) });
+    const since = periodStart(days);
+    const runs = await store.listRuns(1000, since);
+    return send(res, 200, { dias: days, resumen: await store.traceStats(since), panel: runBoard(runs, days), encargos: runs.slice(0, 200), total: runs.length });
   }
   if (method === "GET" && (m = path.match(/^\/api\/runs\/([\w-]+)\/eventos$/))) {
     const run = await store.getRun(m[1]);
@@ -317,7 +546,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     const { state: _state, ...info } = run;
     return send(res, 200, { encargo: { ...info, title: thread?.title ?? "" }, eventos: await store.listRunEvents(run.id) });
   }
-  if (method === "GET" && path === "/api/profiles") return send(res, 200, await store.listProfiles());
+  if (method === "GET" && path === "/api/profiles") return send(res, 200, await profileCards());
   if (method === "POST" && path === "/api/profiles") {
     const b = await body(req);
     const u = parseUser(b.username);
@@ -347,6 +576,8 @@ server.listen(PORT, "127.0.0.1", async () => {
     const purged = await purgeDemoData(store);
     if (purged) console.log(`Token de Meta encontrado: borrados ${purged} perfiles de ejemplo del modo demo.`);
   }
+  const stopped = await store.recoverDrafts();
+  if (stopped) console.log(`${stopped} guiones se quedaron a medio montar: hay que volver a aprobarlos.`);
   // Retoma los encargos que quedaron a medias si se cerró el programa.
   for (const run of await store.runningRuns()) launch(run.id);
   const seeded = await store.seedTasks(DEFAULT_TASKS);
@@ -355,4 +586,6 @@ server.listen(PORT, "127.0.0.1", async () => {
   setInterval(() => void runDueTasks(), 60_000);
   void refreshTracked();
   setInterval(() => void refreshTracked(), 3_600_000);
+  setTimeout(() => void dailyBackup(), 60_000);
+  setInterval(() => void dailyBackup(), 3_600_000);
 });

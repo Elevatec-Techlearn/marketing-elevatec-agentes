@@ -65,7 +65,7 @@ export function checkCarousel(spec: CarouselSpec): { errors: string[]; warnings:
   if (!Array.isArray(spec.slides) || spec.slides.length < 3 || spec.slides.length > 10) errs.push("Tiene que tener entre 3 y 10 slides");
   (spec.slides ?? []).forEach((s, i) => {
     const n = `Slide ${i + 1}`;
-    if (!TYPES.includes(s?.tipo)) return errs.push(`${n}: tipo no válido (usa ${TYPES.join(", ")})`);
+    if (!TYPES.includes(s?.tipo)) return errs.push(`${n}: tipo ${s?.tipo ? `«${String(s.tipo).slice(0, 30)}» ` : "vacío o "}no válido (usa ${TYPES.join(", ")})`);
     const long = (field: string, value: unknown, max: number) => {
       if (typeof value !== "string" || value.length <= max) return;
       if (value.length > Math.round(max * 1.5)) errs.push(`${n}: «${field}» tiene ${value.length} caracteres; acórtalo a unos ${max}`);

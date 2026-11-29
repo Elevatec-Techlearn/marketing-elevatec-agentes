@@ -3,11 +3,10 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { brandBySlug, ROOT } from "./config.ts";
 import { DEFAULT_MODEL } from "./deepseek.ts";
-import type { Handoff } from "./engine.ts";
+import type { Handoff, RunState } from "./engine.ts";
 import { loadUserEnv } from "./env.ts";
 import { loadKnowledge, searchKnowledge, type KnowledgeHit } from "./knowledge.ts";
-import type { ChatFn } from "./deepseek.ts";
-import { checkCase, compare, judge, PASS_SCORE, summarize, type BenchReport, type CaseResult, type EvalCase } from "./evals.ts";
+import { checkCase, checkDraftCase, compare, judge, PASS_SCORE, summarize, type BenchReport, type CaseResult, type EvalCase } from "./evals.ts";
 import { availableModels, modelChat, modelCost } from "./models.ts";
 import { runToEnd, startTurn } from "./runner.ts";
 import { SqliteStore } from "./store.ts";
@@ -72,29 +71,36 @@ async function runCase(c: EvalCase): Promise<CaseResult> {
   const handoffs: Handoff[] = [];
   // Lo que los agentes leen de la biblioteca: el juez tiene que verlo para no tomarlo por inventado.
   const consulted = new Map<string, KnowledgeHit>();
-  const chat: ChatFn = (req) => {
-    for (const m of req.messages)
-      if (m.role === "tool" && typeof m.content === "string" && m.content.startsWith('{"resultados"'))
-        try {
-          for (const h of (JSON.parse(m.content) as { resultados: KnowledgeHit[] }).resultados) consulted.set(h.texto, h);
-        } catch {
-          // resultado recortado: se ignora
-        }
-    return modelChat(req);
-  };
   const base = { id: c.id, agentes: [] as string[], coste_usd: 0, segundos: 0, respuesta: "" };
   try {
-    const { runId } = await startTurn(store, { brand: c.marca ?? null, text: c.encargo, model });
-    const final = await runToEnd(store, runId, { chat, review, onStep: (r) => handoffs.push(...r.handoffs) });
-    const run = await store.getRun(runId);
-    const reply = final.reply ?? "";
+    let threadId: string | null = null;
+    let reply = "";
+    let cost = 0;
+    const ids = new Set<string>();
+    const saves = { intentos: 0, fallos: 0 };
+    for (const text of c.sigue ? [c.encargo, c.sigue] : [c.encargo]) {
+      const turn = await startTurn(store, { brand: c.marca ?? null, text, model, threadId });
+      threadId = turn.threadId;
+      const final = await runToEnd(store, turn.runId, { review, suggest: false, onStep: (r) => handoffs.push(...r.handoffs) });
+      const run = await store.getRun(turn.runId);
+      cost += run?.cost_usd ?? 0;
+      if (final.status !== "done") throw new Error(final.error ?? "no terminó");
+      reply = final.reply ?? "";
+      const state = run?.state as RunState;
+      for (const id of Object.keys(state.saves ?? {})) ids.add(id);
+      for (const e of state.evidence ?? []) if (e.tipo !== "usuario" && consulted.size < 60) consulted.set(e.texto, { documento: e.titulo, fuente: e.url, texto: e.texto });
+      for (const e of await store.listRunEvents(turn.runId))
+        if (e.name === "crear_carrusel" || e.name === "crear_reel") {
+          saves.intentos++;
+          if (e.ok === false) saves.fallos++;
+        }
+    }
+    const drafts = (await Promise.all([...ids].map((id) => store.getDraft(id)))).filter((d) => d !== null);
     const agents = [...new Set(handoffs.map((h) => h.agent))];
-    let cost = run?.cost_usd ?? 0;
-    if (final.status !== "done") throw new Error(final.error ?? "no terminó");
-    const fallos = checkCase(c, reply, agents);
+    const fallos = [...checkCase(c, reply, agents), ...checkDraftCase(c, drafts)];
     const brand = brandBySlug(c.marca);
     const library = [...consulted.values(), ...searchKnowledge(loadKnowledge(brand.slug), `${c.encargo} ${reply}`, 6).filter((h) => !consulted.has(h.texto))];
-    const j = await judge(modelChat, { model: judgeModel, c, reply, handoffs, brand, library });
+    const j = await judge(modelChat, { model: judgeModel, c, reply, handoffs, brand, library, drafts });
     cost += modelCost(j.model, j.usage);
     return {
       ...base,
@@ -106,6 +112,7 @@ async function runCase(c: EvalCase): Promise<CaseResult> {
       coste_usd: cost,
       segundos: Math.round((Date.now() - t0) / 1000),
       respuesta: reply,
+      ...(saves.intentos ? { guardados: saves } : {}),
     };
   } catch (e) {
     return { ...base, ok: false, nota: null, motivo: "", fallos: [], segundos: Math.round((Date.now() - t0) / 1000), error: e instanceof Error ? e.message : String(e) };
@@ -136,6 +143,8 @@ const report: BenchReport = {
   resumen: summarize(results),
 };
 const s = report.resumen;
+const saved = results.flatMap((r) => (r.guardados ? [r.guardados] : []));
+if (saved.length) console.log(`\nGuiones: ${saved.reduce((n, g) => n + g.intentos, 0)} intentos de guardado y ${saved.reduce((n, g) => n + g.fallos, 0)} rechazados en ${saved.length} casos`);
 console.log(`\n${s.aprobados}/${s.total} aprobados · nota media ${s.nota_media ?? "—"} · ${s.coste_usd.toFixed(4)} $ · ${s.segundos}s de trabajo`);
 
 const dir = join(ROOT, "evals", "resultados");

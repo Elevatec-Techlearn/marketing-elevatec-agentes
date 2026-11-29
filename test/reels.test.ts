@@ -48,7 +48,7 @@ describe("reels animados", () => {
         null,
       ] as never,
     }).errors;
-    for (const re of [/Falta el título/, /falta «texto»/, /«cifra» tiene que llevar un número/, /falta la «locucion»/, /«barras 1: valor» tiene que ser un número/, /Escena 3: captura no válida \(usa auditoria-ia/, /son las dos de tipo web/, /230 caracteres/, /ok» tiene que ser true o false/, /Escena 6: tipo no válido/, /Escena 7: tipo no válido/, /La primera escena tiene que ser de tipo gancho/, /La última escena tiene que ser de tipo cta/])
+    for (const re of [/Falta el título/, /falta «texto»/, /«cifra» tiene que llevar un número/, /falta la «locucion»/, /«barras 1: valor» tiene que ser un número/, /Escena 3: captura no válida \(usa auditoria-ia/, /son las dos de tipo web/, /230 caracteres/, /ok» tiene que ser true o false/, /Escena 6: tipo «portada» no válido/, /Escena 7: tipo vacío o no válido/, /La primera escena tiene que ser de tipo gancho/, /La última escena tiene que ser de tipo cta/])
       assert.ok(bad.some((e) => re.test(e)), String(re));
     const soft = checkScenes([{ ...all[0], objeto: "nada" } as ReelScene, { ...all[4], puntos: [{ titulo: "a", icono: "zzz" }, { titulo: "b" }] } as ReelScene, all[11]]);
     assert.deepEqual(soft.errors, []);

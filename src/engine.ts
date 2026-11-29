@@ -15,14 +15,16 @@ import {
 import { DEMO_OWN_ACCOUNT, DEMO_USERNAMES, isDemoMode } from "./instagram-demo.ts";
 import { knowledgeIndex, searchKnowledge, type KnowledgeDoc } from "./knowledge.ts";
 import { learnedBlock, reviewReply, rulesFor, type Learned, type Review } from "./learning.ts";
+import { findGap, pieceTexts } from "./factcheck.ts";
 import { modelCost } from "./models.ts";
-import { createCarousel, type CarouselSpec } from "./pieces.ts";
+import { checkSpec, cleanDatos, cleanSpec, draftSummary, EDITABLE, examplesFor, isClean, requestedParts, reviewDraft, sameDraft, type Draft, type DraftKind } from "./drafts.ts";
+import { addEvidence, evidenceFrom, findEvidence, quoteFound, type Evidence } from "./evidence.ts";
 import { LIBRARY as REEL_LIBRARY, libraryText, SCENE_TYPES } from "./motion.ts";
-import { createReel, type ReelSpec } from "./reels.ts";
+import { parseToolArgs } from "./toolargs.ts";
 import { WEB_REQUEST_COST, webFetch, webSearch } from "./websearch.ts";
 import { fetchNews, type Source } from "./radar.ts";
 import type { Store } from "./store.ts";
-import { auditSite, fetchHtml, pageText } from "./web.ts";
+import { auditSite, excerptAround, fetchHtml, pageText } from "./web.ts";
 
 /**
  * Motor de los agentes (DeepSeek con herramientas).
@@ -47,6 +49,14 @@ export type RunContext = {
   review?: boolean;
   /** Biblioteca de conocimiento de la marca (conocimiento/<marca>/). */
   knowledge?: KnowledgeDoc[];
+  /** Encargo y conversación a los que pertenecen los guiones que se guarden. */
+  runId?: string;
+  threadId?: string;
+  /** Los pone stepRun en cada paso, desde el estado del encargo. */
+  model?: string;
+  evidence?: Evidence[];
+  saves?: Record<string, number>;
+  taskSaves?: Record<string, number>;
 };
 
 export type Frame = {
@@ -60,6 +70,8 @@ export type Frame = {
   /** Encargos a otros agentes pendientes de lanzar, en orden. */
   queue: { callId: string; agent: Specialist; task: string }[];
   toolsUsed: string[];
+  /** Guiones guardados en esta tarea y cuántas veces. */
+  saves?: Record<string, number>;
   /** Ya se le pidió que escribiera el informe tras devolver una llamada a herramienta como texto. */
   forcedFinal?: boolean;
 };
@@ -73,6 +85,12 @@ export type RunState = {
   reviews?: string[][];
   /** Fragmentos de la biblioteca que han leído los agentes en este encargo (Lupa los usa como fuente). */
   library?: { documento: string; fuente: string | null; texto: string }[];
+  /** Todo lo que se ha consultado en este encargo, con su id (F1, F2…): es lo que Musa puede citar. */
+  evidence?: Evidence[];
+  /** Guiones guardados en este encargo y cuántas veces. */
+  saves?: Record<string, number>;
+  /** Veces que Atlas ha encargado algo a Musa. */
+  musaTasks?: number;
 };
 
 /** Lo que se guarda en el mensaje final sobre la revisión de Lupa. */
@@ -119,9 +137,20 @@ export type StepOutcome = {
 /** Llamadas al modelo por agente y encargo; en la última se le obliga a responder. */
 export const MAX_ROUNDS = 6;
 /** Pasos por ejecución antes de darla por fallida. */
-export const MAX_STEPS = 50;
+export const MAX_STEPS = 60;
 
 /** En la última vuelta: sin herramientas, a escribir. */
+/**
+ * A quien prepara guiones se le reservan las últimas vueltas para guardarlos: sin esto puede
+ * gastarlas todas investigando y la pieza acabaría escrita en el chat, sin comprobar.
+ */
+const SAVE_ROUNDS = 3;
+const SAVE_TOOLS = ["crear_carrusel", "crear_reel"];
+const saveNudge = (left: number): DsMessage => ({
+  role: "user",
+  content: `Se ha acabado el tiempo de investigar (${left === 1 ? "te queda 1 llamada" : `te quedan ${left} llamadas`}). Si te han pedido un carrusel o un reel, guarda ya su guion con crear_carrusel o crear_reel: usa solo datos que puedas citar con lo que ya has leído y quita el resto. Si no te han pedido una pieza o ya está guardada, escribe tu informe.`,
+});
+
 const FINAL_NUDGE: DsMessage = {
   role: "user",
   content: "Has llegado al límite de consultas. No llames a más herramientas: escribe ya tu respuesta final completa con lo que tienes, y di qué no has podido comprobar.",
@@ -343,11 +372,156 @@ const LIBRARY: ToolDef = {
   },
 };
 
+/** Guardados de un mismo guion: cada vez que Musa trabaja en él (guardar y corregir) y en todo el encargo (por si Atlas pide otra corrección). */
+const MAX_SAVES_PER_TASK = 2;
+const MAX_SAVES_PER_RUN = 4;
+/** Encargos de Atlas a Musa cuando ya hay algún guion guardado. */
+const MAX_MUSA_TASKS = 3;
+const draftUrl = (id: string) => `http://localhost:${Number(process.env.PORT) || 4321}/#guion/${id}`;
+
+/** Fuentes que se guardan con el guion: las citadas, lo que escribió la persona y la ficha de la marca. */
+function citedEvidence(all: Evidence[], datos: { fuente: string; cita: string }[]): Evidence[] {
+  return all.filter((e) => e.tipo === "usuario" || e.tipo === "marca" || datos.some((d) => d.fuente === e.id || quoteFound(d.cita, e.texto)));
+}
+
+/** Guarda el guion (nuevo o corregido), comprueba sus datos y dice qué queda por arreglar. No monta nada. */
+async function saveDraft(kind: DraftKind, ctx: RunContext, a: Args): Promise<unknown> {
+  const tool = kind === "carrusel" ? "crear_carrusel" : "crear_reel";
+  const spec = cleanSpec(kind, a);
+  const datos = cleanDatos(a.datos);
+  const { errors, warnings } = checkSpec(kind, spec);
+  const parts = (kind === "carrusel" ? spec.slides : spec.escenas) ?? [];
+  const asked = requestedParts(kind, ctx.evidence?.filter((e) => e.tipo === "usuario").at(-1)?.texto ?? "");
+  if (asked && parts.length !== asked)
+    errors.push(`La persona pidió ${asked} ${kind === "carrusel" ? "slides" : "escenas"} en total y hay ${parts.length}: ajústalo contando la portada o el gancho y el cierre (por ejemplo, junta varias ideas en una lista o en unos pasos)`);
+  for (const t of pieceTexts(spec as unknown as Record<string, unknown>, kind === "carrusel" ? "Slide" : "Escena")) {
+    const gap = findGap(t.texto);
+    if (gap) errors.push(`${t.donde}: hay un hueco sin rellenar («${gap}»). Reescribe la frase sin ese dato (por ejemplo, «enlace en la bio») y di en tu informe que falta`);
+  }
+  if (errors.length) {
+    const ejemplos = examplesFor(kind, spec, errors);
+    return {
+      error: `No se ha guardado el guion (han llegado ${parts.length} ${kind === "carrusel" ? "slides" : "escenas"}). Corrige todo esto y vuelve a llamar a ${tool} con el guion entero: ${errors.join("; ")}`,
+      ...(ejemplos.length ? { ejemplos_correctos_solo_de_formato: ejemplos } : {}),
+    };
+  }
+  const evidence = (ctx.evidence ??= []);
+  const saves = (ctx.saves ??= {});
+  const taskSaves = (ctx.taskSaves ??= {});
+  const full = (key: string) => (taskSaves[key] ?? 0) >= MAX_SAVES_PER_TASK || (saves[key] ?? 0) >= MAX_SAVES_PER_RUN;
+
+  let current: Draft | null = null;
+  const id = String(a.borrador_id ?? "").trim();
+  if (id) {
+    current = await ctx.store.getDraft(id);
+    if (!current || current.brand !== ctx.brand.slug || current.kind !== kind) return { error: `No hay ningún guion de ${kind} con el id ${id}. Para crear uno nuevo, no pongas borrador_id.` };
+    if (!EDITABLE.includes(current.status)) return { error: `El guion ${id} está «${current.status}» y ya no se puede cambiar. Para hacer una versión nueva, llama sin borrador_id.` };
+    if (current.updated_by === "usuario" && Number(a.version) !== current.version)
+      return { error: `La persona ha editado este guion. Léelo con ver_borrador, parte de sus textos y vuelve a llamar con borrador_id "${id}" y version ${current.version}.` };
+    if (current.run_id !== ctx.runId) addEvidence(evidence, current.evidence);
+  } else if (ctx.runId) {
+    current = sameDraft((await ctx.store.listDrafts({ runId: ctx.runId })).filter((x) => x.id in saves), kind, spec.titulo);
+  }
+  if (current && full(current.id))
+    return { guardado: false, borrador_id: current.id, enlace_para_revisarlo: draftUrl(current.id), version: current.version, aviso: `No hace falta guardar más: en este encargo ya has guardado ${saves[current.id]} versiones, y la ${current.version} tiene tus últimos cambios guardados. Esta llamada no ha cambiado nada. En tu informe di qué cambiaste en la versión ${current.version} y qué avisos quedan. No digas que no se ha podido guardar.`, avisos_que_quedan: current.review?.problemas.map((p) => `${p.donde}: ${p.texto}`) ?? [] };
+
+  const content = { title: spec.titulo, spec, datos, evidence: citedEvidence(evidence, datos), updated_by: "musa" as const };
+  const saved = current
+    ? await ctx.store.editDraft(current.id, current.version, content)
+    : await ctx.store.createDraft({ ...content, brand: ctx.brand.slug, kind, run_id: ctx.runId ?? null, thread_id: ctx.threadId ?? null });
+  if (!saved) return { error: "El guion ha cambiado mientras lo corregías. Léelo con ver_borrador y vuelve a intentarlo." };
+  saves[saved.id] = (saves[saved.id] ?? 0) + 1;
+  taskSaves[saved.id] = (taskSaves[saved.id] ?? 0) + 1;
+
+  const { review, cost } = await reviewDraft({
+    kind, spec, datos, evidence: saved.evidence, version: saved.version, brand: ctx.brand, today: ctx.today,
+    rules: rulesFor(ctx.learned?.rules ?? [], ["lupa", "musa"]), model: ctx.model ?? DEFAULT_MODEL, chat: ctx.chat,
+  });
+  ctx.extraCost += cost;
+  await ctx.store.saveDraftReview(saved.id, review);
+  const done: Draft = { ...saved, review };
+  const summary = draftSummary(done);
+  const retry = review.problemas.length > 0 && !full(saved.id);
+  return {
+    guardado: true,
+    estado: "guion pendiente de que una persona lo apruebe; todavía no está montado",
+    borrador_id: saved.id,
+    version: saved.version,
+    enlace_para_revisarlo: draftUrl(saved.id),
+    [kind === "carrusel" ? "slides" : "escenas"]: summary.partes,
+    ...(summary.duracion ? { duracion_estimada_s: summary.duracion } : {}),
+    ...(warnings.length ? { avisos: warnings } : {}),
+    comprobacion: isClean(done) ? "sin fallos" : review.lupa === "no_pudo" && !review.problemas.length ? "el código no ve fallos, pero Lupa no ha podido revisar el sentido de los datos" : review.problemas.map((p) => `${p.donde}: ${p.texto}`),
+    siguiente: retry
+      ? `Corrige los fallos una sola vez: quita o reescribe lo que no se pueda respaldar, o añade su dato con una cita exacta de ver_fuentes, leer_pagina o consultar_biblioteca. Vuelve a llamar a ${tool} con el guion entero y borrador_id "${saved.id}".`
+      : review.problemas.length
+        ? "No lo rehagas más: di en tu informe qué queda por revisar."
+        : "Listo. No lo rehagas.",
+  };
+}
+
+const DRAFT_PARAMS = {
+  datos: {
+    type: "array",
+    description:
+      "Un elemento por cada cifra, fecha, norma, resultado, comparación o afirmación comprobable que se vea, se oiga o esté en el caption. Vacío si no hay ninguna. La cita se copia letra por letra de la fuente (incluida la cifra); no la resumas ni la traduzcas. Las normas necesitan una fuente oficial (BOE, AEPD, Unión Europea…).",
+    items: {
+      type: "object",
+      properties: {
+        dato: { type: "string", description: "La afirmación, tal como la usa la pieza" },
+        fuente: { type: "string", description: "Id de la fuente: F1, F2…" },
+        cita: { type: "string", description: "Frase exacta de esa fuente que lo respalda" },
+      },
+      required: ["dato", "fuente", "cita"],
+    },
+  },
+  borrador_id: { type: "string", description: "Solo para corregir un guion que ya existe" },
+  version: { type: "integer", description: "Solo al corregir un guion leído con ver_borrador: la versión que has leído" },
+};
+
+const SEE_SOURCES: ToolDef = {
+  spec: fn(
+    "ver_fuentes",
+    "Fuentes que ha consultado todo el equipo en este encargo (páginas, noticias, biblioteca, datos y lo que ha escrito la persona), con su id (F1, F2…) y un extracto literal. Úsala para copiar la cita exacta de los datos que te ha pasado Atlas.",
+    { busca: { type: "string", description: "Palabras o cifras del dato que buscas. Vacío para ver las primeras." } },
+  ),
+  activity: () => "Musa comprueba las fuentes",
+  run: async (ctx, a) => {
+    const all = ctx.evidence ?? [];
+    const fuentes = findEvidence(all, String(a.busca ?? ""));
+    return { total: all.length, fuentes, ...(fuentes.length ? {} : { aviso: "Ninguna fuente de este encargo habla de eso. Consulta la biblioteca, lee la página o no uses el dato." }) };
+  },
+};
+
+const SEE_DRAFT: ToolDef = {
+  spec: fn("ver_borrador", "Lee un guion guardado (textos, datos, versión y fallos) para corregirlo. Incluye lo que haya editado la persona. Su id va en el enlace #guion/<id>.", { borrador_id: { type: "string" } }, ["borrador_id"]),
+  activity: () => "Musa lee el guion guardado",
+  run: async (ctx, a) => {
+    const d = await ctx.store.getDraft(String(a.borrador_id ?? "").replace(/^.*#guion\//, "").trim());
+    if (!d || d.brand !== ctx.brand.slug) return { error: "No hay ningún guion con ese id en esta marca" };
+    // Sus fuentes pasan al registro de este encargo, con los ids de aquí.
+    const evidence = (ctx.evidence ??= []);
+    const ids = new Map(d.evidence.map((e) => [e.id, addEvidence(evidence, [e])[0] ?? e.id]));
+    return {
+      borrador_id: d.id,
+      tipo: d.kind,
+      estado: d.status,
+      version: d.version,
+      editado_por: d.updated_by,
+      se_puede_cambiar: EDITABLE.includes(d.status),
+      ...(d.error ? { error_al_montar: d.error } : {}),
+      fallos: d.review?.version === d.version ? d.review.problemas.map((p) => `${p.donde}: ${p.texto}`) : "sin comprobar",
+      guion: d.spec,
+      datos: d.datos.map((x) => ({ ...x, fuente: ids.get(x.fuente) ?? x.fuente })),
+    };
+  },
+};
+
 const POINT = { type: "object", properties: { titulo: { type: "string" }, texto: { type: "string" } }, required: ["titulo"] };
 const CAROUSEL: ToolDef = {
   spec: fn(
     "crear_carrusel",
-    "Diseña el carrusel con la plantilla de la marca y lo guarda en PNG 1080x1350, listo para publicar, con su caption. Tú solo das los textos de cada slide; el diseño lo pone la plantilla. Entre *asteriscos* va la palabra que se resalta en azul (una por slide como mucho).",
+    "Guarda el guion de un carrusel con la plantilla de la marca y comprueba sus datos. Una persona lo edita o lo aprueba en la web y entonces se pasa a PNG 1080x1350. Tú das los textos de cada slide; el diseño lo pone la plantilla. Entre *asteriscos* va la palabra que se resalta en azul (una por slide como mucho).",
     {
       titulo: { type: "string", description: "Título interno del carrusel" },
       caption: { type: "string", description: "Caption de Instagram listo para publicar, con hashtags al final" },
@@ -372,33 +546,19 @@ const CAROUSEL: ToolDef = {
           required: ["tipo"],
         },
       },
+      ...DRAFT_PARAMS,
     },
-    ["titulo", "caption", "slides"],
+    ["titulo", "caption", "slides", "datos"],
   ),
-  activity: (a) => `Musa diseña el carrusel «${String(a.titulo ?? "").slice(0, 50)}»`,
-  run: async (ctx, a) => {
-    try {
-      const info = await createCarousel(a as unknown as CarouselSpec, ctx.brand);
-      const port = Number(process.env.PORT) || 4321;
-      return {
-        creado: true,
-        slides: info.slides,
-        ...(info.avisos ? { avisos: info.avisos } : {}),
-        carpeta: `piezas/${info.marca}/${info.id}`,
-        enlace_para_verla: `http://localhost:${port}/#pieza/${info.marca}/${info.id}`,
-        nota: "El enlace abre la pieza en la web local de los agentes (pestaña Piezas), donde se descargan los PNG y se copia el caption.",
-      };
-    } catch (e) {
-      return { error: `No se pudo crear el carrusel: ${e instanceof Error ? e.message : e}. Corrígelo y vuelve a llamar a crear_carrusel.` };
-    }
-  },
+  activity: (a) => `Musa prepara el guion del carrusel «${String(a.titulo ?? "").slice(0, 50)}»`,
+  run: (ctx, a) => saveDraft("carrusel", ctx, a),
 };
 
 const ITEM = (extra: Record<string, unknown> = {}) => ({ type: "array", items: { type: "object", properties: { titulo: { type: "string" }, texto: { type: "string" }, ...extra }, required: ["titulo"] } });
 const REEL: ToolDef = {
   spec: fn(
     "crear_reel",
-    `Produce un reel vertical animado (1080x1920, MP4) con la marca: escenas en movimiento con cámara, objetos 3D, clips, capturas reales, transiciones variadas, subtítulos palabra por palabra, efectos de sonido, música y locución (voz cedar en castellano). Tú eliges las escenas, los textos y los assets; las animaciones las pone el motor. Tarda 1-3 minutos.
+    `Guarda el guion de un reel vertical animado (1080x1920) y comprueba sus datos. Una persona lo edita o lo aprueba en la web y entonces se monta el vídeo con la marca: escenas en movimiento con cámara, objetos 3D, clips, capturas reales, transiciones variadas, subtítulos palabra por palabra, efectos de sonido, música y locución (voz cedar en castellano). Tú eliges las escenas, los textos y los assets; las animaciones las pone el motor.
 Cada elemento aparece cuando la locución dice una palabra de su texto: nombra los elementos en la locución, en el mismo orden y con las mismas palabras.
 Assets. ${libraryText()}`,
     {
@@ -449,28 +609,12 @@ Titulares cortos (hasta 70 caracteres), con una palabra clave entre *asteriscos*
           required: ["tipo", "locucion"],
         },
       },
+      ...DRAFT_PARAMS,
     },
-    ["titulo", "caption", "escenas"],
+    ["titulo", "caption", "escenas", "datos"],
   ),
-  activity: (a) => `Musa produce el reel «${String(a.titulo ?? "").slice(0, 50)}»`,
-  run: async (ctx, a) => {
-    try {
-      const { info, costUsd } = await createReel(a as unknown as ReelSpec, ctx.brand);
-      ctx.extraCost += costUsd;
-      const port = Number(process.env.PORT) || 4321;
-      return {
-        creado: true,
-        escenas: info.slides,
-        duracion_s: info.duracion,
-        con_voz: info.voz,
-        ...(info.avisos ? { avisos: info.avisos } : {}),
-        carpeta: `piezas/${info.marca}/${info.id}`,
-        enlace_para_verla: `http://localhost:${port}/#pieza/${info.marca}/${info.id}`,
-      };
-    } catch (e) {
-      return { error: `No se pudo crear el reel: ${e instanceof Error ? e.message : e}. Corrígelo y vuelve a llamar a crear_reel.` };
-    }
-  },
+  activity: (a) => `Musa prepara el guion del reel «${String(a.titulo ?? "").slice(0, 50)}»`,
+  run: (ctx, a) => saveDraft("reel", ctx, a),
 };
 
 const IG_DATA: ToolDef = {
@@ -492,10 +636,31 @@ const IG_DATA: ToolDef = {
   },
 };
 
+/** Lo que se lee de una página para buscar dentro (al modelo le llega un trozo de 5.000 caracteres). */
+const PAGE_CHARS = 1_500_000;
+type Page = { url: string; titulo: string | null; texto: string };
+/** Páginas leídas hace poco: buscar varias cosas en una ley no la descarga cada vez. */
+const pageCache = new Map<string, { at: number; page: Page }>();
+const PAGE_TTL = 10 * 60_000;
+function cachePage(url: string, page: Page): Page {
+  pageCache.delete(url);
+  pageCache.set(url, { at: Date.now(), page });
+  while (pageCache.size > 12) pageCache.delete(pageCache.keys().next().value!);
+  return page;
+}
 const READ_PAGE: ToolDef = {
-  spec: fn("leer_pagina", "Texto principal de una página web pública (artículo, web de un competidor, landing).", { url: { type: "string" } }, ["url"]),
+  spec: fn(
+    "leer_pagina",
+    "Texto principal de una página web pública (artículo, norma, web de un competidor, landing). Si es larga solo se ve una parte: con «busca» se enseña la parte donde aparece eso.",
+    { url: { type: "string" }, busca: { type: "string", description: "Palabras que quieres encontrar en la página, p. ej. «artículo 50 transparencia»" } },
+    ["url"],
+  ),
   activity: (a) => `Lee ${String(a.url ?? "").replace(/^https?:\/\/(www\.)?/, "").slice(0, 60)}`,
   run: async (ctx, a) => {
+    const show = <T extends { texto: string }>(p: T): T => ({ ...p, texto: excerptAround(p.texto, String(a.busca ?? ""), 5000) });
+    const key = String(a.url ?? "").split("#")[0].trim();
+    const cached = pageCache.get(key);
+    if (cached && Date.now() - cached.at < PAGE_TTL) return show(cached.page);
     // Primero se lee directamente (gratis); si falla o la web se pinta con JavaScript, con DeepSeek.
     let local: { url: string; titulo: string | null; texto: string } | null = null;
     let localError = "";
@@ -504,19 +669,19 @@ const READ_PAGE: ToolDef = {
       if (page.status >= 400) localError = `La página responde con error HTTP ${page.status}`;
       else {
         const title = page.html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.trim() ?? null;
-        local = { url: page.url, titulo: title, texto: pageText(page.html, 5000) };
+        local = { url: page.url, titulo: title, texto: pageText(page.html, PAGE_CHARS) };
       }
     } catch (e) {
       localError = e instanceof Error ? e.message : "error";
     }
-    if (local && local.texto.length >= 300) return local;
-    if (!process.env.DEEPSEEK_API_KEY) return local ?? { error: localError };
+    if (local && local.texto.length >= 300) return show(cachePage(key, local));
+    if (!process.env.DEEPSEEK_API_KEY) return local ? show(local) : { error: localError };
     try {
-      const remote = await webFetch(String(a.url ?? ""), { max: 5000 });
+      const remote = await webFetch(String(a.url ?? ""), { max: PAGE_CHARS });
       ctx.extraCost += WEB_REQUEST_COST;
-      return remote.texto.length > (local?.texto.length ?? 0) ? remote : (local ?? remote);
+      return show(cachePage(key, local && local.texto.length >= remote.texto.length ? local : remote));
     } catch (e) {
-      return local ?? { error: localError || (e instanceof Error ? e.message : "error") };
+      return local ? show(local) : { error: localError || (e instanceof Error ? e.message : "error") };
     }
   },
 };
@@ -685,7 +850,7 @@ MODO DEMO DE INSTAGRAM: todavía no hay token de Meta. Solo existen las cuentas 
 }
 const NO_INVENT = "Nunca inventes datos, cifras, cuentas, noticias ni fechas. Si una herramienta falla, dilo en el informe.";
 
-type Runtime = { model: string; maxTokens: number; temperature: number; tools: ToolDef[]; system: (ctx: RunContext) => string };
+type Runtime = { model: string; maxTokens: number; /** Llamadas al modelo por encargo (MAX_ROUNDS si no se indica). */ maxRounds?: number; temperature: number; tools: ToolDef[]; system: (ctx: RunContext) => string };
 
 const RUNTIME: Record<AgentSlug, Runtime> = {
   atlas: {
@@ -696,7 +861,7 @@ const RUNTIME: Record<AgentSlug, Runtime> = {
     system: (ctx) => `Eres Atlas, la mano derecha del equipo de marketing. Hoy es ${ctx.today}. ${brandLine(ctx)}
 Tu equipo:
 - Lince: Instagram con la API oficial de Meta. Analiza perfiles business/creator (seguidores, engagement, frecuencia, formatos, mejores publicaciones, hashtags, días y franjas) y el top de un hashtag. No puede buscar cuentas por temática: propone candidatos y solo informa de los que verifica.
-- Musa: ideas de contenido (reels, carruseles, posts) basadas en datos. También crea carruseles terminados en PNG y reels animados terminados en vídeo (escenas en movimiento, voz, subtítulos, música y efectos) con su caption.
+- Musa: ideas de contenido (reels, carruseles, posts) basadas en datos. También prepara guiones de carruseles y de reels animados con su caption: comprueba sus datos, y cuando una persona los aprueba en la web se montan en PNG o en vídeo. Puede corregir un guion ya guardado si le pasas su id (va en el enlace #guion/<id>).
 - Pluma: textos listos para publicar (captions, LinkedIn, newsletter).
 - Radar: noticias de IA, tecnología y marketing de los medios que sigue, y lectura de webs de la competencia.
 - Brújula: SEO y GEO. Audita páginas web y comprueba si los motores de IA recomiendan a la marca.
@@ -706,9 +871,10 @@ Cómo trabajas:
 2. Cada agente solo ve el encargo que le escribes: incluye handles, URLs, cifras y el formato que quieres.
 3. Lo sencillo o de organización lo respondes tú, sin delegar.
 4. Responde en español, tuteando, breve y concreto: cifras reales, enlaces cuando los haya y, al final, 1-3 siguientes pasos. Si un agente no consigue los datos, dilo.
-5. No puedes publicar, enviar mensajes ni gastar dinero. Si te lo piden, deja el contenido preparado y di que lo publique una persona.
-6. Si una pieza que ha creado Musa tiene fallos (un dato, una fuente, el caption), pídele que la rehaga corregida antes de responder; no entregues una lista de correcciones pendientes. Un reel de entre 20 y 60 s no se rehace solo por la duración: cada versión tarda 1-3 minutos. El enlace http://localhost:…/#pieza/… es la forma de entregarla: inclúyelo.
-6. No pidas ni compartas datos personales de clientes, leads ni menores.
+5. No puedes publicar, enviar mensajes ni gastar dinero. Si te lo piden, deja el contenido preparado en esa misma respuesta, sin pedir confirmación antes (pídele el texto a Pluma, completo y con su llamada a la acción), y di que lo publique una persona.
+6. Pide a Musa que prepare un carrusel o un reel solo si la persona pide hacerlo («hazme», «prepara», «crea», «listo para publicar»). Si pide ideas o propuestas, encarga solo las ideas y díselo a Musa. Los carruseles y reels quedan como guion por aprobar: entrega su enlace http://localhost:…/#guion/<id>, di que la persona puede editarlo y aprobarlo ahí, y cuenta todos los avisos que sigan sin resolver, tal como vienen: no les quites importancia, no decidas que son falsos y no digas que un dato está bien si la comprobación dice que no. No digas que está montado ni terminado. Nunca escribas tú el guion en la respuesta: sin guardar no se comprueba ni se puede montar. Si el informe de Musa no trae el enlace #guion/<id>, pídele una vez más que lo guarde (las fuentes de este encargo siguen disponibles); si tampoco sale, di que no se ha podido preparar y por qué. El guion ya sale comprobado: no pidas rehacerlo por la duración ni por gustos. Si tiene un fallo concreto que se puede arreglar, pídele a Musa una sola corrección con el id del guion. Si la persona pide cambios en un guion anterior, pásale a Musa su id y los cambios, literales, con los *asteriscos* que lleven: en los títulos marcan la palabra que se ve resaltada.
+7. Pásale a Musa los datos con su fuente y su enlace, sin cambiar a quién afectan, desde cuándo ni en qué condiciones. Para una norma o una obligación, pide antes a Radar una fuente oficial, vigente y abierta con leer_pagina. Si dos fuentes oficiales no coinciden, no decidas cuál acierta ni digas que una tiene una errata: cuenta la diferencia a la persona, recomienda confirmarlo con un asesor legal y deja ese punto fuera de la pieza.
+8. No pidas ni compartas datos personales de clientes, leads ni menores.
 ${PLAIN}${igDemoNote()}`,
   },
   lince: {
@@ -730,9 +896,11 @@ ${NO_INVENT} ${PLAIN}${igDemoNote()}`,
   },
   musa: {
     model: DEFAULT_MODEL,
-    maxTokens: 3500,
-    temperature: 0.9,
-    tools: [BRAND_KIT, IG_DATA, LIBRARY, CAROUSEL, REEL],
+    // Un guion largo con sus citas ocupa más que un informe, y necesita vueltas para buscar las fuentes.
+    maxTokens: 6500,
+    maxRounds: 10,
+    temperature: 0.8,
+    tools: [BRAND_KIT, IG_DATA, LIBRARY, SEE_SOURCES, READ_PAGE, SEE_DRAFT, CAROUSEL, REEL],
     system: (ctx) => `Eres Musa, la creativa del equipo de marketing. Hoy es ${ctx.today}. ${brandLine(ctx)}
 Conviertes lo que funciona en Instagram y lo que pasa en el sector en ideas de contenido para la marca. Consulta kit_de_marca para respetar tono, idioma y hashtags, y datos_instagram si el encargo nombra perfiles que Lince ya analizó.
 Por defecto propones 5 ideas. Para cada una:
@@ -743,8 +911,13 @@ Por defecto propones 5 ideas. Para cada una:
 - Por qué funciona: el dato, el patrón o la noticia en que te basas, citando la fuente.
 - CTA.
 Ideas concretas que un equipo pequeño pueda producir esta semana. Inspírate en los patrones, no copies publicaciones.
-Si te piden un carrusel terminado (diseño, PNG, «listo para publicar»), créalo con crear_carrusel: 5-8 slides, una idea por slide, titulares cortos y con gancho, datos solo de informes o de la biblioteca con su fuente, y caption con el tono de la marca (consulta kit_de_marca). Si la herramienta devuelve errores, corrígelos y vuelve a llamarla. En tu informe da el enlace_para_verla que devuelve, el número de slides y el caption.
-Si te piden un reel terminado (vídeo), prodúcelo con crear_reel: 5-8 escenas cortas, gancho en la primera y cta en la última, al menos 4 tipos de escena distintos y una idea por escena. Elige la escena por lo que cuenta (un proceso: pasos; un antes y un después: comparacion; un dato: dato o barras; algo que se ve en la web: web) y los objetos, clips e iconos por su significado. Nombra cada elemento en la locución, en orden y con sus palabras, porque aparece al oírse. Locución natural en castellano y datos solo de informes o de la biblioteca, con su fuente. No inventes reseñas, resultados ni respuestas de una IA. Cuenta los caracteres de la locución antes de llamar: 350-600 en total da un reel de 25-45 s. Llámala una sola vez: no lo rehagas para ajustar unos segundos; solo si la herramienta da error o si te piden cambios. Da en tu informe el enlace_para_verla, la duración y el caption. Si solo piden la idea o el guion, no lo produzcas. ${NO_INVENT} ${PLAIN}${igDemoNote()}`,
+Si te piden un carrusel o un reel terminado («listo para publicar», diseño, PNG, vídeo), prepara su guion con crear_carrusel o crear_reel. No se monta en ese momento: se comprueban los datos y una persona lo aprueba en la web. Si el encargo pide ideas, ganchos, propuestas o un guion de texto para leer, NO guardes nada: escríbelo en tu informe.
+- Carrusel: 5-8 slides, una idea por slide, titulares cortos y con gancho, y caption con el tono de la marca (consulta kit_de_marca).
+- Reel: 5-8 escenas cortas, gancho en la primera y cta en la última, al menos 4 tipos de escena distintos y una idea por escena. Elige la escena por lo que cuenta (un proceso: pasos; un antes y un después: comparacion; un dato: dato o barras; algo que se ve en la web: web) y los objetos, clips e iconos por su significado. Nombra cada elemento en la locución, en orden y con sus palabras, porque aparece al oírse. Locución natural en castellano. Cuenta sus caracteres antes de llamar: 350-600 en total da un reel de 25-45 s.
+- Si el encargo pide un número de slides o de escenas, es el total, contando la portada y el cierre: agrupa el contenido en listas o pasos para que quepa. Si pide una duración, cúmplela.
+Datos: cada cifra, fecha, norma o afirmación comprobable va también en «datos» con el id de su fuente y la cita exacta. Los datos que da la persona (fechas, plazas, precios, nombres…) se usan tal cual y se citan con el id de su mensaje: no los quites. Si falta un dato (un enlace, una duración…), escribe la pieza sin él y dilo en tu informe: nunca dejes huecos como «[PENDIENTE]» o «[FECHA]». Antes de usar un dato que te pase Atlas, búscalo con ver_fuentes y copia la frase literal; si no está, léelo en su página o no lo uses. Conserva el sentido de la fuente: a quién afecta, desde cuándo y en qué casos; no generalices. Si las fuentes no coinciden en algo, no lo uses. Para normas y obligaciones lee una fuente oficial con leer_pagina; si no la consigues, no lo afirmes. La portada, el gancho, los titulares y la primera frase del caption tienen que ser ciertos leídos solos: si algo solo vale en algunos casos, dilo ahí mismo («algunos contenidos», «en estos casos») o usa una pregunta. No inventes reseñas, resultados, clientes ni respuestas de una IA. Un guion sin cifras es mejor que uno con cifras dudosas.
+Si la comprobación encuentra fallos, corrígelos una vez con borrador_id, como indica la herramienta. No lo rehagas por gustos ni por unos segundos. Para cambiar un guion de antes, léelo primero con ver_borrador y cambia solo lo que te piden.
+En tu informe da el enlace_para_revisarlo, el número de slides o la duración estimada, el caption y lo que quede por revisar. Di que falta aprobarlo: no digas que ya está montado. ${NO_INVENT} ${PLAIN}${igDemoNote()}`,
   },
   pluma: {
     model: DEFAULT_MODEL,
@@ -769,6 +942,7 @@ Tu informe:
 - Lo más relevante primero: 3-7 noticias con fecha, medio y enlace, una línea de qué ha pasado y otra de por qué le importa a la marca.
 - Si te piden competencia: lee sus webs y resume oferta, mensajes, precios si los publican y novedades.
 - Cierra con 2-3 oportunidades concretas de contenido o de negocio.
+Para normas y leyes: busca la fuente oficial (EUR-Lex, BOE, AEPD, AESIA, Comisión Europea) y la versión vigente. Las normas se modifican: comprueba si hay cambios posteriores a la versión que lees (el código de EUR-Lex de un texto consolidado termina en su fecha) y di de qué fecha es tu texto. Para buscar en una ley larga, usa «busca» en leer_pagina. Si dos fuentes oficiales no coinciden, cuenta las dos: no des una por errónea.
 Solo cuentas lo que está en las fuentes; si no hay nada relevante, dilo. ${NO_INVENT} ${PLAIN}`,
   },
   brujula: {
@@ -803,10 +977,24 @@ function newFrame(job: { callId: string; agent: Specialist; task: string }): Fra
   return { agent: job.agent, messages: [{ role: "user", content: job.task }], rounds: 0, callId: job.callId, task: job.task, queue: [], toolsUsed: [] };
 }
 
+/**
+ * A quien prepara guiones se le da también lo que ha escrito la persona, literal y con su id: solo
+ * ve el encargo de Atlas y, sin esto, no puede citar los datos que dio ella (una fecha, las plazas…).
+ */
+function withUserWords<T extends { agent: Specialist; task: string }>(job: T, state: RunState): T {
+  if (!RUNTIME[job.agent].tools.some((t) => SAVE_TOOLS.includes(t.spec.function.name))) return job;
+  const said = (state.evidence ?? []).filter((e) => e.tipo === "usuario").slice(-3);
+  if (!said.length) return job;
+  return { ...job, task: `${job.task}\n\nLo que ha escrito la persona, literal (son fuentes: sus datos se citan con este id):\n${said.map((e) => `${e.id}: «${e.texto.slice(0, 1500)}»`).join("\n")}` };
+}
+
 /** Estado inicial: Atlas con el historial de la conversación (el último mensaje es el encargo). */
 export function initialState(history: { role: "user" | "assistant"; content: string }[], model?: string): RunState {
+  const evidence: Evidence[] = [];
+  addEvidence(evidence, history.filter((m) => m.role === "user").map((m) => ({ tipo: "usuario", titulo: "Lo que ha escrito la persona", url: null, texto: m.content })));
   return {
     model,
+    evidence,
     stack: [
       {
         agent: "atlas",
@@ -825,13 +1013,22 @@ export async function stepRun(state: RunState, ctx: RunContext, chat: ChatFn, no
   const frame = state.stack[state.stack.length - 1];
   if (!frame) throw new Error("La ejecución no tiene agentes pendientes");
   const rt = RUNTIME[frame.agent];
-  const finalRound = frame.rounds >= MAX_ROUNDS;
+  const maxRounds = rt.maxRounds ?? MAX_ROUNDS;
+  const finalRound = frame.rounds >= maxRounds;
   ctx.extraCost = 0;
+  ctx.model = state.model ?? rt.model;
+  ctx.evidence = state.evidence ??= [];
+  ctx.saves = state.saves ??= {};
+  ctx.taskSaves = frame.saves ??= {};
+  // Últimas vueltas de quien guarda guiones: solo puede guardar o terminar.
+  const saver = rt.tools.some((t) => SAVE_TOOLS.includes(t.spec.function.name));
+  const closing = saver && !finalRound && frame.rounds >= maxRounds - SAVE_ROUNDS;
+  const usable = closing ? rt.tools.filter((t) => SAVE_TOOLS.includes(t.spec.function.name)) : rt.tools;
   const t0 = Date.now();
   const res = await chat({
     model: state.model ?? rt.model,
-    messages: [{ role: "system", content: rt.system(ctx) + (rt.tools.includes(LIBRARY) ? knowledgeIndex(ctx.knowledge ?? []) : "") + learnedBlock(ctx.learned, frame.agent, frame.task ?? "") }, ...frame.messages, ...(finalRound ? [FINAL_NUDGE] : [])],
-    tools: [...rt.tools.map((t) => t.spec), ...(frame.agent === "atlas" ? [DELEGATE] : [])],
+    messages: [{ role: "system", content: rt.system(ctx) + (rt.tools.includes(LIBRARY) ? knowledgeIndex(ctx.knowledge ?? []) : "") + learnedBlock(ctx.learned, frame.agent, frame.task ?? "") }, ...frame.messages, ...(finalRound ? [FINAL_NUDGE] : closing ? [saveNudge(maxRounds - frame.rounds)] : [])],
+    tools: [...usable.map((t) => t.spec), ...(frame.agent === "atlas" ? [DELEGATE] : [])],
     toolChoice: finalRound ? "none" : "auto",
     maxTokens: rt.maxTokens,
     temperature: rt.temperature,
@@ -865,14 +1062,18 @@ export async function stepRun(state: RunState, ctx: RunContext, chat: ChatFn, no
     const activities: string[] = [];
     for (const call of calls) {
       const name = call.function.name;
-      let args: Args;
-      try {
-        args = JSON.parse(call.function.arguments || "{}") as Args;
-      } catch {
-        frame.messages.push({ role: "tool", tool_call_id: call.id, content: serialize({ error: "argumentos no válidos" }) });
-        out.trace.push({ agent: frame.agent, kind: "herramienta", name, detail: "argumentos no válidos", ok: false });
+      const spec = rt.tools.find((t) => t.spec.function.name === name)?.spec;
+      const parsed = parseToolArgs(call.function.arguments, {
+        // Solo puede estar cortada la última llamada de una respuesta cortada.
+        truncated: res.finishReason === "length" && call === calls[calls.length - 1],
+        required: spec?.function.parameters.required as string[] | undefined,
+      });
+      if (!parsed.ok) {
+        frame.messages.push({ role: "tool", tool_call_id: call.id, content: serialize({ error: parsed.error }) });
+        out.trace.push({ agent: frame.agent, kind: "herramienta", name, detail: `argumentos no válidos → ${brief(parsed.error, 160)}`, ok: false });
         continue;
       }
+      const args: Args = parsed.args;
       if (name === "pedir_a_agente" && frame.agent === "atlas") {
         const agent = String(args.agente) as Specialist;
         const task = String(args.encargo ?? "").trim();
@@ -880,11 +1081,22 @@ export async function stepRun(state: RunState, ctx: RunContext, chat: ChatFn, no
           frame.messages.push({ role: "tool", tool_call_id: call.id, content: serialize({ error: "agente o encargo no válido" }) });
           continue;
         }
+        // Con un guion ya guardado, no se puede estar corrigiendo sin fin: lo que quede lo decide la persona.
+        if (agent === "musa" && (state.musaTasks ?? 0) >= MAX_MUSA_TASKS && Object.keys(state.saves).length) {
+          frame.messages.push({ role: "tool", tool_call_id: call.id, content: serialize({ error: `Ya le has hecho ${MAX_MUSA_TASKS} encargos a Musa y hay un guion guardado (${Object.keys(state.saves).map(draftUrl).join(", ")}). Entrégalo ya, con los avisos que queden: la persona puede editarlo o pedir más cambios.` }) });
+          out.trace.push({ agent: frame.agent, kind: "encargo", name: agent, detail: "demasiados encargos a Musa: se entrega lo guardado", ok: false });
+          continue;
+        }
+        if (agent === "musa") state.musaTasks = (state.musaTasks ?? 0) + 1;
         frame.queue.push({ callId: call.id, agent, task });
         out.trace.push({ agent: frame.agent, kind: "encargo", name: agent, detail: brief(task, 300) });
         continue;
       }
-      const tool = rt.tools.find((t) => t.spec.function.name === name);
+      const tool = usable.find((t) => t.spec.function.name === name);
+      if (!tool && closing && spec) {
+        frame.messages.push({ role: "tool", tool_call_id: call.id, content: serialize({ error: "Ya no se puede consultar más. Guarda el guion con lo que tienes o escribe tu informe." }) });
+        continue;
+      }
       if (!tool) {
         frame.messages.push({ role: "tool", tool_call_id: call.id, content: serialize({ error: `herramienta desconocida: ${name}` }) });
         out.trace.push({ agent: frame.agent, kind: "herramienta", name, detail: "herramienta desconocida", ok: false });
@@ -910,7 +1122,9 @@ export async function stepRun(state: RunState, ctx: RunContext, chat: ChatFn, no
         ms: Date.now() - tt,
         ...(ctx.extraCost > costBefore ? { cost_usd: ctx.extraCost - costBefore } : {}),
       });
-      frame.messages.push({ role: "tool", tool_call_id: call.id, content: serialize(result) });
+      const ids = failed ? [] : addEvidence(state.evidence, evidenceFrom(name, args, result, isDemoMode()));
+      const note = ids.length ? `\n(Fuentes registradas: ${ids.slice(0, 30).map((id) => `${id} «${brief(state.evidence!.find((e) => e.id === id)?.titulo ?? "", 60)}»`).join(", ")})` : "";
+      frame.messages.push({ role: "tool", tool_call_id: call.id, content: serialize(result) + note });
       if (name === "consultar_biblioteca" && !failed) {
         const lib = (state.library ??= []);
         for (const h of (result as { resultados?: { documento: string; fuente: string | null; texto: string }[] }).resultados ?? [])
@@ -920,7 +1134,7 @@ export async function stepRun(state: RunState, ctx: RunContext, chat: ChatFn, no
     out.cost += ctx.extraCost;
     const next = frame.queue.shift();
     if (next) {
-      state.stack.push(newFrame(next));
+      state.stack.push(newFrame(withUserWords(next, state)));
       activities.push(`${agentName(next.agent)} trabaja en el encargo de ${agentName(frame.agent)}`);
     }
     out.activity = activities.join(" · ") || `${agentName(frame.agent)} está pensando`;
@@ -933,7 +1147,7 @@ export async function stepRun(state: RunState, ctx: RunContext, chat: ChatFn, no
   if (cleaned !== raw && cleaned.length < 80 && !frame.forcedFinal) {
     // DeepSeek ha escrito una llamada a herramienta como texto en vez del informe: se le pide otra vez.
     frame.forcedFinal = true;
-    frame.rounds = Math.max(frame.rounds, MAX_ROUNDS);
+    frame.rounds = Math.max(frame.rounds, maxRounds);
     out.trace.push({ agent: frame.agent, kind: "reintento", detail: "Escribió una llamada a herramienta como texto; se le pide el informe sin herramientas", ok: false });
     out.activity = `${agentName(frame.agent)} redacta su ${frame.callId ? "informe" : "respuesta"}`;
     return out;
@@ -990,7 +1204,7 @@ Reescribe la respuesta completa corrigiendo esto. Si un dato no está en los inf
   out.trace.push({ agent: frame.agent, kind: "informe", name: parent.agent, detail: `${text.length} caracteres`, ok: cleaned.length > 0 });
   const next = parent.queue.shift();
   if (next) {
-    state.stack.push(newFrame(next));
+    state.stack.push(newFrame(withUserWords(next, state)));
     out.activity = `${agentName(next.agent)} trabaja en el encargo de ${agentName(parent.agent)}`;
   } else {
     out.activity = `${agentName(parent.agent)} revisa el informe de ${agentName(frame.agent)}`;
@@ -1008,6 +1222,7 @@ function lupa(state: RunState, frame: Frame, ctx: RunContext, chat: ChatFn, repl
     request: frame.task ?? "",
     reports: frame.messages.filter((m) => m.role === "tool").map((m) => String(m.content ?? "")),
     library: evidenceFor(reply, state.library ?? [], ctx.knowledge ?? []),
+    consulted: (state.evidence ?? []).filter((e) => e.tipo !== "usuario").slice(-60).map((e) => `${e.tipo}: ${brief(e.titulo, 90)}${e.url ? ` (${e.url})` : ""}`),
     reply,
     truncated,
   });

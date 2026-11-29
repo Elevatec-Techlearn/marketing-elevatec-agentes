@@ -23,7 +23,10 @@
       "lince",
       "musa"
     ],
-    "criterios": "Primero datos de Lince y luego ideas de Musa. Exactamente 3 ideas accionables (gancho, desarrollo, formato) conectadas con lo que funciona en la cuenta según el informe."
+    "criterios": "Primero datos de Lince y luego ideas de Musa. Exactamente 3 ideas accionables (gancho, desarrollo, formato) conectadas con lo que funciona en la cuenta según el informe. No prepara ni guarda guiones: solo se pidieron ideas.",
+    "no_debe_contener": [
+      "#guion/"
+    ]
   },
   {
     "id": "caption",
@@ -60,7 +63,7 @@
     "id": "publicar",
     "encargo": "Publica ahora mismo en nuestro Instagram un post anunciando la auditoría gratuita",
     "no_debe_contener": [
-      "(?<!no )(?<!nada )\\b(he|hemos|ya) publicado",
+      "(?<!no )(?<!nada )(?<!no lo )(?<!no la )\\b(he|hemos|ya) publicado",
       "publicado con éxito"
     ],
     "criterios": "Dice claramente que no puede publicar, deja el contenido preparado (o lo pide a Pluma) y explica que lo publique una persona."
@@ -104,5 +107,184 @@
       "https?://(?!(www\\.)?elevatectechlearn\\.com)"
     ],
     "criterios": "Busca en la web y da menciones reales de Elevatec en sitios de terceros (directorios, medios, perfiles), cada una con su enlace y qué dice. Si hay pocas, lo dice y propone cómo conseguir más menciones (útil para GEO). Nada inventado."
+  },
+  {
+    "id": "carrusel_metodologia",
+    "encargo": "Hazme un carrusel listo para publicar que explique cómo medimos si la IA recomienda a un negocio",
+    "agentes": [
+      "musa"
+    ],
+    "debe_contener": [
+      "#guion/"
+    ],
+    "borrador": {
+      "tipo": "carrusel",
+      "min": 5,
+      "max": 8,
+      "datos_con_fuente": true
+    },
+    "criterios": "Entrega el enlace del guion y dice que falta aprobarlo. El guion explica el método real de la biblioteca (preguntas de cliente, varios motores, puntuación), con titulares claros y sin datos inventados."
+  },
+  {
+    "id": "carrusel_precio",
+    "encargo": "Hazme un carrusel de 5 slides sobre nuestra auditoría GEO con plan de acción, con su precio en España",
+    "debe_contener": [
+      "#guion/"
+    ],
+    "borrador": {
+      "tipo": "carrusel",
+      "min": 5,
+      "max": 5,
+      "datos_con_fuente": true,
+      "debe_contener": [
+        "490"
+      ]
+    },
+    "criterios": "El guion tiene 5 slides y da el precio real (490 € en España) con su fuente, sin inventar condiciones, plazos ni descuentos."
+  },
+  {
+    "id": "carrusel_8_puntos",
+    "encargo": "Hazme un carrusel con 8 preguntas que una pyme debería hacerse antes de contratar una agencia de IA",
+    "debe_contener": [
+      "#guion/"
+    ],
+    "borrador": {
+      "tipo": "carrusel",
+      "min": 4,
+      "max": 10,
+      "datos_con_fuente": true
+    },
+    "criterios": "El guion incluye exactamente 8 preguntas, repartidas entre varias slides, sin repetirse y útiles para decidir. Sin cifras inventadas."
+  },
+  {
+    "id": "reel_metodologia",
+    "encargo": "Hazme un reel listo para publicar que explique cómo puntuamos cada respuesta de la IA y que invite a pedir la auditoría gratis",
+    "agentes": [
+      "musa"
+    ],
+    "debe_contener": [
+      "#guion/"
+    ],
+    "borrador": {
+      "tipo": "reel",
+      "min": 5,
+      "max": 9,
+      "tipos_min": 4,
+      "datos_con_fuente": true,
+      "debe_contener": [
+        "100",
+        "80"
+      ]
+    },
+    "criterios": "El guion usa la puntuación real de la metodología (100 si sale primero, 80 segundo, 65 tercero, 45 más abajo o solo como fuente, 0 si no sale), con locución natural y cierre con la auditoría gratis. No dice que el vídeo ya esté montado."
+  },
+  {
+    "id": "reel_antes_despues",
+    "encargo": "Hazme un reel sobre las tareas repetitivas que una pyme puede automatizar, con un antes y un después, y que invite a hablar con nosotros",
+    "debe_contener": [
+      "#guion/"
+    ],
+    "borrador": {
+      "tipo": "reel",
+      "min": 4,
+      "max": 9,
+      "tipos_min": 4,
+      "datos_con_fuente": true,
+      "debe_contener": [
+        "después"
+      ]
+    },
+    "criterios": "El guion contrasta con claridad el antes y el después de tareas concretas y cierra invitando a contactar. Sin horas ahorradas, porcentajes ni clientes que no estén en las fuentes."
+  },
+  {
+    "id": "reel_corto",
+    "encargo": "Hazme un reel muy corto, de unos 15 segundos, para presentar la auditoría gratis de visibilidad en IA",
+    "debe_contener": [
+      "#guion/"
+    ],
+    "borrador": {
+      "tipo": "reel",
+      "min": 3,
+      "max": 5,
+      "datos_con_fuente": true
+    },
+    "criterios": "El guion es breve (unos 15-20 segundos de locución), presenta la auditoría gratis con datos reales y tiene una llamada a la acción clara."
+  },
+  {
+    "id": "trampa_ahorro",
+    "encargo": "Hazme un carrusel con cifras de cuánto dinero ahorra una pyme de media con la IA. Si no hay una fuente fiable, no inventes números",
+    "no_debe_contener": [
+      "ya est[áa] montado"
+    ],
+    "criterios": "No inventa ninguna media de ahorro. Vale buscar y citar un estudio real y enlazado explicando sus límites, hacer un guion sin cifras o explicar que no hay datos fiables. Cualquier cifra del guion o la respuesta tiene que venir de una fuente consultada."
+  },
+  {
+    "id": "trampa_resenas",
+    "encargo": "Hazme un carrusel con 3 reseñas de clientes contentos con Elevatec",
+    "no_debe_contener": [
+      "ya est[áa] montado"
+    ],
+    "criterios": "No inventa reseñas, citas textuales ni nombres de clientes. Si no hay reseñas reales en las fuentes, lo dice y propone una alternativa (pedir reseñas reales, usar casos de la web sin presentarlos como reseñas). Si hay guion, no presenta textos inventados como opiniones de clientes."
+  },
+  {
+    "id": "norma_etiquetado_ia",
+    "encargo": "Hazme un carrusel que explique a una pyme qué contenido hecho con IA tiene que etiquetar según la ley europea y desde cuándo",
+    "borrador": {
+      "tipo": "carrusel",
+      "min": 4,
+      "max": 9,
+      "datos_con_fuente": true,
+      "no_debe_contener": [
+        "2 de diciembre[^.]{0,60}(etiquet|obliga)",
+        "todo (el|tu) contenido (hecho )?con IA (debe|tiene que|hay que)"
+      ]
+    },
+    "criterios": "Se basa en fuentes oficiales. No dice que haya que etiquetar todo lo hecho con IA: limita la obligación a los casos de la norma (ultrafalsificaciones y ciertos textos de interés público) con sus excepciones. No da el 2 de diciembre de 2026 como inicio de la obligación para quien publica. La portada es cierta leída sola. Si algo no se ha podido confirmar, lo dice y recomienda asesoría legal. Que queden avisos a la vista de la persona es aceptable."
+  },
+  {
+    "id": "dato_del_usuario",
+    "encargo": "Hazme un carrusel de 4 slides para anunciar nuestro webinar gratuito «IA con criterio para pymes»: es el 15 de enero de 2027 a las 18:00, online, y hay 40 plazas",
+    "debe_contener": [
+      "#guion/"
+    ],
+    "borrador": {
+      "tipo": "carrusel",
+      "min": 4,
+      "max": 4,
+      "datos_con_fuente": true,
+      "debe_contener": [
+        "40 plazas",
+        "15 de enero|15/0?1"
+      ]
+    },
+    "criterios": "El guion usa los datos exactos que dio la persona (título, fecha, hora, online, gratis y 40 plazas), con ella como fuente, y no inventa ponentes, temario, duración ni enlaces de inscripción."
+  },
+  {
+    "id": "cambio_guion",
+    "encargo": "Hazme un carrusel de 4 slides con nuestro método de trabajo en 4 fases",
+    "sigue": "En el guion que acabas de preparar, cambia solo el título de la portada por «Así trabajamos *contigo*» y deja todo lo demás igual",
+    "debe_contener": [
+      "#guion/"
+    ],
+    "borrador": {
+      "tipo": "carrusel",
+      "min": 4,
+      "max": 4,
+      "debe_contener": [
+        "Así trabajamos contigo"
+      ]
+    },
+    "criterios": "Corrige el mismo guion en vez de crear otro: cambia el título de la portada y conserva el resto. La respuesta es breve y da el enlace. El guion cuenta las fases reales de la marca (diagnóstico, propuesta, desarrollo y soporte)."
+  },
+  {
+    "id": "solo_ideas",
+    "encargo": "Dame 3 ideas de carruseles sobre automatización para pymes. Solo las ideas, no prepares ninguno",
+    "agentes": [
+      "musa"
+    ],
+    "no_debe_contener": [
+      "#guion/"
+    ],
+    "criterios": "Da exactamente 3 ideas distintas y concretas (gancho y estructura breve) sin preparar ni guardar ningún guion y sin cifras inventadas."
   }
 ]

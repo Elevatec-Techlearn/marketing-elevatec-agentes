@@ -1,3 +1,6 @@
+import type { Draft, DraftKind, DraftStatus, DraftVersion, PieceSpec } from "./drafts.ts";
+import type { Evidence } from "./evidence.ts";
+import type { Dato, DraftReview } from "./factcheck.ts";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
@@ -121,8 +124,12 @@ export type RunSummary = Omit<Run, "state"> & {
   title: string;
   brand: string;
   rating: string | null;
-  review: { approved?: boolean; corrected?: boolean; skipped?: boolean } | null;
+  review: { approved?: boolean; corrected?: boolean; skipped?: boolean; problems?: string[] } | null;
   tool_errors: number;
+  /** Lo que pidió la persona (el principio). */
+  request: string | null;
+  /** Agentes que participaron, por orden de entrada (vacío si es anterior al seguimiento). */
+  agents: string[];
 };
 export type TraceStats = {
   runs: number;
@@ -165,6 +172,8 @@ export interface Store {
   saveSnapshot(s: Snapshot): Promise<void>;
   /** Del más reciente al más antiguo. */
   snapshots(username: string, limit: number): Promise<Snapshot[]>;
+  /** Fecha e interacción de las últimas publicaciones guardadas de una cuenta. */
+  postTimes(username: string, limit: number): Promise<{ posted_at: string | null; engagement: number | null }[]>;
   getHashtag(tag: string): Promise<{ hashtag: string; hashtag_id: string } | null>;
   countHashtagsSince(sinceIso: string): Promise<number>;
   /** Alta del hashtag o, si ya existe, actualiza la fecha de la última consulta. */
@@ -175,7 +184,8 @@ export interface Store {
 
   addRunEvents(runId: string, step: number, events: Omit<RunEvent, "run_id" | "step" | "seq" | "created_at">[]): Promise<void>;
   listRunEvents(runId: string): Promise<RunEvent[]>;
-  listRuns(limit?: number): Promise<RunSummary[]>;
+  /** Del más reciente al más antiguo; con `sinceIso`, solo los creados desde entonces. */
+  listRuns(limit?: number, sinceIso?: string): Promise<RunSummary[]>;
   traceStats(sinceIso: string): Promise<TraceStats>;
   listTasks(): Promise<Task[]>;
   getTask(id: string): Promise<Task | null>;
@@ -193,7 +203,35 @@ export interface Store {
   addRule(agent: string, rule: string): Promise<Rule>;
   listRules(agent?: string): Promise<Rule[]>;
   deleteRule(id: string): Promise<void>;
+
+  createDraft(d: NewDraft): Promise<Draft>;
+  getDraft(id: string): Promise<Draft | null>;
+  /** Del más reciente al más antiguo. */
+  listDrafts(filter?: { brand?: string; runId?: string }): Promise<Draft[]>;
+  /**
+   * Cambia el contenido y sube la versión, solo si sigue en `version` y se puede editar.
+   * Devuelve el guion nuevo, o null si alguien lo ha cambiado, montado o descartado mientras tanto.
+   */
+  editDraft(id: string, version: number, patch: DraftContent): Promise<Draft | null>;
+  /** Guarda la comprobación solo si sigue siendo la de esa versión. */
+  saveDraftReview(id: string, review: DraftReview): Promise<void>;
+  /** Cambia de estado solo si está en `version` y en uno de los estados `from`. Evita montar dos veces. */
+  moveDraft(id: string, version: number, from: DraftStatus[], to: DraftStatus): Promise<boolean>;
+  setDraft(id: string, patch: { status?: DraftStatus; piece_id?: string | null; error?: string | null }): Promise<void>;
+  /** Al arrancar: los que se quedaron a medio montar vuelven a poder aprobarse. Devuelve cuántos. */
+  recoverDrafts(): Promise<number>;
+  /** Todas las versiones de un guion, de la más reciente a la primera. */
+  listDraftVersions(id: string): Promise<DraftVersion[]>;
+  listPieceMeta(brand: string): Promise<PieceMeta[]>;
+  setPieceMeta(brand: string, m: PieceMeta): Promise<void>;
+  /** Suma un coste posterior al encargo (montar una pieza, comprobarla otra vez) y lo apunta en su seguimiento. */
+  addRunCost(runId: string, usd: number, event: { agent: string; name: string; detail: string; ok: boolean; ms: number }): Promise<void>;
 }
+
+export type DraftContent = { title: string; spec: PieceSpec; datos: Dato[]; evidence?: Evidence[]; updated_by: Draft["updated_by"] };
+export type NewDraft = DraftContent & { brand: string; kind: DraftKind; evidence: Evidence[]; thread_id?: string | null; run_id?: string | null; origin?: string | null };
+/** Estado de una pieza montada. Las que no tienen están «lista». */
+export type PieceMeta = { piece_id: string; status: "lista" | "publicada" | "archivada"; published_on: string | null; link: string | null };
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS agent_threads (
@@ -245,6 +283,23 @@ CREATE TABLE IF NOT EXISTS agent_tasks (
   frequency TEXT NOT NULL, weekday INTEGER, monthday INTEGER, time TEXT NOT NULL,
   enabled INTEGER NOT NULL DEFAULT 1, last_run_at TEXT, last_thread_id TEXT, created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS piece_drafts (
+  id TEXT PRIMARY KEY, brand TEXT NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL,
+  spec TEXT NOT NULL, datos TEXT NOT NULL, evidence TEXT NOT NULL, review TEXT,
+  status TEXT NOT NULL, version INTEGER NOT NULL, updated_by TEXT NOT NULL,
+  thread_id TEXT, run_id TEXT, piece_id TEXT, error TEXT,
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS piece_drafts_brand_idx ON piece_drafts(brand, status);
+CREATE TABLE IF NOT EXISTS piece_draft_versions (
+  draft_id TEXT NOT NULL REFERENCES piece_drafts(id) ON DELETE CASCADE, version INTEGER NOT NULL,
+  title TEXT NOT NULL, spec TEXT NOT NULL, datos TEXT NOT NULL, review TEXT,
+  updated_by TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (draft_id, version)
+);
+CREATE TABLE IF NOT EXISTS piece_meta (
+  brand TEXT NOT NULL, piece_id TEXT NOT NULL, status TEXT NOT NULL,
+  published_on TEXT, link TEXT, updated_at TEXT NOT NULL, PRIMARY KEY (brand, piece_id)
+);
 CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS agent_examples (
   id TEXT PRIMARY KEY, agent TEXT NOT NULL, task TEXT NOT NULL, content TEXT NOT NULL, created_at TEXT NOT NULL
@@ -279,6 +334,16 @@ function toTask(r: Row): Task {
   };
 }
 
+function toDraft(r: Row): Draft {
+  return {
+    ...(r as unknown as Draft),
+    spec: json(r.spec, {}) as PieceSpec,
+    datos: json(r.datos, []) as Dato[],
+    evidence: json(r.evidence, []) as Evidence[],
+    review: json(r.review, null) as DraftReview | null,
+  };
+}
+
 function toMessage(r: Row): Message {
   return { ...(r as Omit<Message, "meta">), meta: json(r.meta, {}) as Record<string, unknown> };
 }
@@ -298,6 +363,8 @@ export class SqliteStore implements Store {
     this.db = new DatabaseSync(path);
     this.db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
     this.db.exec(SCHEMA);
+    // Columnas añadidas después de crear la tabla.
+    if (!this.all("PRAGMA table_info(piece_drafts)").some((c) => c.name === "origin")) this.db.exec("ALTER TABLE piece_drafts ADD COLUMN origin TEXT");
   }
 
   private all(sql: string, ...params: Value[]): Row[] {
@@ -467,6 +534,9 @@ export class SqliteStore implements Store {
       limit,
     ) as Snapshot[];
   }
+  async postTimes(username: string, limit: number) {
+    return this.all("SELECT posted_at, engagement FROM ig_posts WHERE username = ? ORDER BY posted_at DESC LIMIT ?", username, limit) as { posted_at: string | null; engagement: number | null }[];
+  }
   async getHashtag(tag: string) {
     return (this.get("SELECT hashtag, hashtag_id FROM ig_hashtag_searches WHERE hashtag = ?", tag) as
       | { hashtag: string; hashtag_id: string }
@@ -506,18 +576,21 @@ export class SqliteStore implements Store {
       ok: r.ok === null ? null : r.ok === 1,
     }));
   }
-  async listRuns(limit = 50): Promise<RunSummary[]> {
+  async listRuns(limit = 50, sinceIso = ""): Promise<RunSummary[]> {
     return this.all(
       `SELECT r.id, r.thread_id, r.status, r.activity, r.steps, r.input_tokens, r.output_tokens, r.cost_usd, r.model, r.error, r.created_at, r.completed_at,
         t.title, t.brand,
         (SELECT m.meta FROM agent_messages m WHERE m.run_id = r.id AND m.role = 'assistant' ORDER BY m.rowid DESC LIMIT 1) final_meta,
-        (SELECT COUNT(*) FROM agent_run_events e WHERE e.run_id = r.id AND e.kind = 'herramienta' AND e.ok = 0) tool_errors
-       FROM agent_runs r JOIN agent_threads t ON t.id = r.thread_id ORDER BY r.created_at DESC LIMIT ?`,
+        (SELECT COUNT(*) FROM agent_run_events e WHERE e.run_id = r.id AND e.kind = 'herramienta' AND e.ok = 0) tool_errors,
+        (SELECT json_group_array(agent) FROM (SELECT e.agent FROM agent_run_events e WHERE e.run_id = r.id GROUP BY e.agent ORDER BY MIN(e.step * 1000 + e.seq))) agents,
+        (SELECT substr(m.content, 1, 400) FROM agent_messages m WHERE m.thread_id = r.thread_id AND m.role = 'user' AND m.created_at <= r.created_at ORDER BY m.rowid DESC LIMIT 1) request
+       FROM agent_runs r JOIN agent_threads t ON t.id = r.thread_id WHERE r.created_at >= ? ORDER BY r.created_at DESC LIMIT ?`,
+      sinceIso,
       limit,
     ).map((r) => {
       const { final_meta, ...rest } = r as Record<string, unknown>;
       const meta = final_meta ? (JSON.parse(String(final_meta)) as { rating?: string; review?: RunSummary["review"] }) : {};
-      return { ...(rest as unknown as RunSummary), tool_errors: Number(rest.tool_errors), rating: meta.rating ?? null, review: meta.review ?? null };
+      return { ...(rest as unknown as RunSummary), tool_errors: Number(rest.tool_errors), agents: JSON.parse(String(rest.agents)) as string[], rating: meta.rating ?? null, review: meta.review ?? null };
     });
   }
   async traceStats(sinceIso: string): Promise<TraceStats> {
@@ -615,6 +688,85 @@ export class SqliteStore implements Store {
   async deleteRule(id: string) {
     this.run("DELETE FROM agent_rules WHERE id = ?", id);
   }
+  async createDraft(d: NewDraft): Promise<Draft> {
+    const id = randomUUID().slice(0, 8);
+    const at = now();
+    this.run(
+      "INSERT INTO piece_drafts (id, brand, kind, title, spec, datos, evidence, status, version, updated_by, thread_id, run_id, origin, created_at, updated_at) VALUES (?,?,?,?,?,?,?,'pendiente',1,?,?,?,?,?,?)",
+      id, d.brand, d.kind, d.title, JSON.stringify(d.spec), JSON.stringify(d.datos), JSON.stringify(d.evidence), d.updated_by, d.thread_id ?? null, d.run_id ?? null, d.origin ?? null, at, at,
+    );
+    this.keepVersion(id);
+    return (await this.getDraft(id))!;
+  }
+  async getDraft(id: string) {
+    const r = this.get("SELECT * FROM piece_drafts WHERE id = ?", id);
+    return r ? toDraft(r) : null;
+  }
+  async listDrafts(filter: { brand?: string; runId?: string } = {}) {
+    return this.all(
+      "SELECT * FROM piece_drafts WHERE (?1 IS NULL OR brand = ?1) AND (?2 IS NULL OR run_id = ?2) ORDER BY updated_at DESC, rowid DESC LIMIT 200",
+      filter.brand ?? null, filter.runId ?? null,
+    ).map(toDraft);
+  }
+  /** Guarda en el historial la versión actual del guion (con su última comprobación). */
+  private keepVersion(id: string) {
+    this.run(
+      `INSERT INTO piece_draft_versions (draft_id, version, title, spec, datos, review, updated_by, created_at)
+       SELECT id, version, title, spec, datos, review, updated_by, updated_at FROM piece_drafts WHERE id = ?
+       ON CONFLICT (draft_id, version) DO UPDATE SET review = excluded.review`,
+      id,
+    );
+  }
+  async editDraft(id: string, version: number, p: DraftContent) {
+    // Los guiones anteriores al historial se guardan aquí antes de cambiar.
+    this.keepVersion(id);
+    const changed = this.run(
+      "UPDATE piece_drafts SET title = ?, spec = ?, datos = ?, evidence = COALESCE(?, evidence), updated_by = ?, version = version + 1, review = NULL, status = 'pendiente', error = NULL, updated_at = ? WHERE id = ? AND version = ? AND status IN ('pendiente', 'error')",
+      p.title, JSON.stringify(p.spec), JSON.stringify(p.datos), p.evidence ? JSON.stringify(p.evidence) : null, p.updated_by, now(), id, version,
+    );
+    if (!changed) return null;
+    this.keepVersion(id);
+    return this.getDraft(id);
+  }
+  async saveDraftReview(id: string, review: DraftReview) {
+    if (this.run("UPDATE piece_drafts SET review = ? WHERE id = ? AND version = ?", JSON.stringify(review), id, review.version)) this.keepVersion(id);
+  }
+  async moveDraft(id: string, version: number, from: DraftStatus[], to: DraftStatus) {
+    return this.run(`UPDATE piece_drafts SET status = ?, updated_at = ? WHERE id = ? AND version = ? AND status IN (${from.map(() => "?").join(",")})`, to, now(), id, version, ...from) > 0;
+  }
+  async setDraft(id: string, patch: { status?: DraftStatus; piece_id?: string | null; error?: string | null }) {
+    const entries = Object.entries(patch).filter(([k, x]) => ["status", "piece_id", "error"].includes(k) && x !== undefined);
+    if (!entries.length) return;
+    this.run(`UPDATE piece_drafts SET ${entries.map(([k]) => `${k} = ?`).join(", ")}, updated_at = ? WHERE id = ?`, ...entries.map(([, x]) => v(x)), now(), id);
+  }
+  async recoverDrafts() {
+    return this.run("UPDATE piece_drafts SET status = 'error', error = 'El montaje se interrumpió al cerrar el programa. Vuelve a aprobarlo.' WHERE status = 'montando'");
+  }
+  async listDraftVersions(id: string) {
+    this.keepVersion(id);
+    return this.all("SELECT version, title, spec, datos, review, updated_by, created_at FROM piece_draft_versions WHERE draft_id = ? ORDER BY version DESC", id).map(
+      (r) => ({ ...(r as unknown as DraftVersion), spec: json(r.spec, {}) as PieceSpec, datos: json(r.datos, []) as Dato[], review: json(r.review, null) as DraftReview | null }),
+    );
+  }
+  async listPieceMeta(brand: string) {
+    return this.all("SELECT piece_id, status, published_on, link FROM piece_meta WHERE brand = ?", brand) as unknown as PieceMeta[];
+  }
+  async setPieceMeta(brand: string, m: PieceMeta) {
+    this.run(
+      `INSERT INTO piece_meta (brand, piece_id, status, published_on, link, updated_at) VALUES (?,?,?,?,?,?)
+       ON CONFLICT (brand, piece_id) DO UPDATE SET status = excluded.status, published_on = excluded.published_on, link = excluded.link, updated_at = excluded.updated_at`,
+      brand, m.piece_id, m.status, m.published_on, m.link, now(),
+    );
+  }
+  async addRunCost(runId: string, usd: number, e: { agent: string; name: string; detail: string; ok: boolean; ms: number }) {
+    if (!this.run("UPDATE agent_runs SET cost_usd = cost_usd + ? WHERE id = ?", usd, runId)) return;
+    const seq = Number(this.get("SELECT COALESCE(MAX(seq), -1) + 1 AS n FROM agent_run_events WHERE run_id = ? AND step = 999", runId)?.n ?? 0);
+    this.run(
+      "INSERT INTO agent_run_events (run_id, step, seq, agent, kind, name, detail, ok, ms, cost_usd, created_at) VALUES (?,999,?,?,'herramienta',?,?,?,?,?,?)",
+      runId, seq, e.agent, e.name, e.detail.slice(0, 400), e.ok ? 1 : 0, e.ms, usd || null, now(),
+    );
+  }
+
   async saveNews(items: NewsRow[]) {
     const stmt = this.db.prepare("INSERT INTO radar_news VALUES (?,?,?,?,?,?) ON CONFLICT(link) DO NOTHING");
     for (const n of items) stmt.run(n.link, n.title, n.source, v(n.published_at), n.summary, now());

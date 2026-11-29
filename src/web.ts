@@ -39,7 +39,7 @@ export async function fetchHtml(raw: string): Promise<{ url: string; status: num
   });
   const type = res.headers.get("content-type") ?? "";
   if (!/html|xml|text/i.test(type)) throw new Error(`No es una página web (${type || "sin tipo"})`);
-  const html = (await res.text()).slice(0, 2_000_000);
+  const html = (await res.text()).slice(0, 8_000_000);
   return { url: res.url || u.toString(), status: res.status, html };
 }
 
@@ -59,6 +59,30 @@ export function pageText(html: string, max = 6000): string {
     .filter(Boolean)
     .join("\n");
   return text.length > max ? text.slice(0, max) + "…" : text;
+}
+
+/**
+ * Trozo literal de un texto largo donde más aparece lo que se busca (o el principio si no se busca
+ * nada o no está). Sirve para encontrar un artículo concreto en una ley o en una página muy larga.
+ */
+export function excerptAround(text: string, query: string, max: number): string {
+  if (text.length <= max) return text;
+  const norm = (t: string) => t.toLowerCase().replace(/[áàä]/g, "a").replace(/[éèë]/g, "e").replace(/[íìï]/g, "i").replace(/[óòö]/g, "o").replace(/[úùü]/g, "u");
+  const hay = norm(text);
+  const terms = [...new Set(norm(query).split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 3 || /\d/.test(w)))];
+  let best = { score: 0, at: 0 };
+  const step = Math.max(200, Math.floor(max / 3));
+  for (let at = 0; at < text.length; at += step) {
+    const part = hay.slice(at, at + max);
+    let score = 0;
+    for (const t of terms) {
+      const times = part.split(t).length - 1;
+      if (times) score += 10 + Math.min(times, 5);
+    }
+    if (score > best.score) best = { score, at };
+  }
+  if (!best.score) return text.slice(0, max) + "…";
+  return (best.at ? "…" : "") + text.slice(best.at, best.at + max) + (best.at + max < text.length ? "…" : "");
 }
 
 function attr(tagHtml: string, name: string): string | null {

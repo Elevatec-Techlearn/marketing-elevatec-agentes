@@ -71,7 +71,7 @@ export function checkScenes(escenas: ReelScene[]): { errors: string[]; warnings:
     const s = raw as unknown as Record<string, unknown>;
     const n = `Escena ${i + 1}`;
     const tipo = s?.tipo as SceneType;
-    if (!SCENE_TYPES.includes(tipo)) return errors.push(`${n}: tipo no válido (usa ${SCENE_TYPES.join(", ")})`);
+    if (!SCENE_TYPES.includes(tipo)) return errors.push(`${n}: tipo ${tipo ? `«${String(tipo).slice(0, 30)}» ` : "vacío o "}no válido (usa ${SCENE_TYPES.join(", ")})`);
     const long = (name: string, v: unknown, max: number) => {
       if (typeof v !== "string" || v.length <= max) return;
       if (v.length > Math.round(max * 1.5)) errors.push(`${n}: «${name}» tiene ${v.length} caracteres; acórtalo a unos ${max}`);

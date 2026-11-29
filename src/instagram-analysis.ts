@@ -127,6 +127,21 @@ function band(hour: number): (typeof HOUR_BANDS)[number] {
   return HOUR_BANDS[4];
 }
 
+export type SlotCell = { dia: string; franja: number; posts: number; engagement: number };
+/** Interacción media por día de la semana y franja horaria de Madrid (franja: posición en HOUR_BANDS). */
+export function slotGrid(posts: { posted_at: string | null; engagement: number | null }[]): SlotCell[] {
+  const cells = new Map<string, { dia: string; franja: number; list: number[] }>();
+  for (const p of posts) {
+    if (!p.posted_at || p.engagement == null) continue;
+    const { weekday, hour } = madridSlot(p.posted_at);
+    const franja = HOUR_BANDS.indexOf(band(hour));
+    const key = `${weekday}:${franja}`;
+    if (!cells.has(key)) cells.set(key, { dia: weekday, franja, list: [] });
+    cells.get(key)!.list.push(p.engagement);
+  }
+  return [...cells.values()].map((c) => ({ dia: c.dia, franja: c.franja, posts: c.list.length, engagement: avg(c.list)! }));
+}
+
 export function analyzeProfile(followers: number | null, posts: IgMedia[], now = new Date()): ProfileStats {
   const rows = posts.map((p) => ({ p, format: formatOf(p), er: engagementOf(p, followers) }));
   const ers = rows.map((r) => r.er).filter((x): x is number => x != null);

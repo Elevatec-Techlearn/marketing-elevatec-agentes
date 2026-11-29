@@ -60,10 +60,16 @@ export async function stepOnce(store: Store, runId: string, chat: ChatFn = model
   if (!run) throw new Error("Ejecución no encontrada");
   if (run.status !== "running") return { status: run.status, activity: null, error: run.error ?? undefined, handoffs: [] };
 
+  /** Guiones guardados en este encargo: se enseñan con un botón para revisarlos. */
+  const savedDrafts = async (state: RunState): Promise<{ id: string; tipo: string; titulo: string }[]> => {
+    const all = await Promise.all(Object.keys(state.saves ?? {}).map((id) => store.getDraft(id)));
+    return all.flatMap((d) => (d ? [{ id: d.id, tipo: d.kind, titulo: d.title }] : []));
+  };
   const fail = async (message: string): Promise<StepReport> => {
+    const drafts = await savedDrafts(run.state as RunState);
     await store.updateRun(run.id, { status: "failed", error: message, completed_at: new Date().toISOString() });
     await store.addMessages([
-      { thread_id: run.thread_id, run_id: run.id, role: "assistant", agent: "atlas", content: `No he podido terminar el encargo: ${message}`, meta: { error: true } },
+      { thread_id: run.thread_id, run_id: run.id, role: "assistant", agent: "atlas", content: `No he podido terminar el encargo: ${message}${drafts.length ? ". El guion que ya estaba guardado sigue disponible para revisarlo." : ""}`, meta: { error: true, ...(drafts.length ? { drafts } : {}) } },
     ]);
     return { status: "failed", activity: null, error: message, handoffs: [] };
   };
@@ -81,6 +87,8 @@ export async function stepOnce(store: Store, runId: string, chat: ChatFn = model
     extraCost: 0,
     learned: { rules: await store.listRules(), examples: await store.listExamples() },
     review: opts.review ?? true,
+    runId: run.id,
+    threadId: run.thread_id,
   };
   const state = run.state as RunState;
 
@@ -129,7 +137,8 @@ export async function stepOnce(store: Store, runId: string, chat: ChatFn = model
       // sin sugerencias
     }
   }
-  const finalMeta = { ...(out.review ? { review: out.review } : {}), ...(suggestions.length ? { suggestions } : {}) };
+  const drafts = out.done ? await savedDrafts(out.state) : [];
+  const finalMeta = { ...(drafts.length ? { drafts } : {}), ...(out.review ? { review: out.review } : {}), ...(suggestions.length ? { suggestions } : {}) };
   await store.addMessages([
     ...out.handoffs.map((h) => ({
       thread_id: run.thread_id,

@@ -84,11 +84,11 @@ function lupaPrompt(brand: Brand, rules: Rule[], today: string): string {
     .join("\n");
   return `Eres Lupa, el control de calidad del equipo de marketing. Hoy es ${today}. Revisas la respuesta que Atlas va a entregar a la persona del equipo de ${brand.name}.
 Comprueba solo esto:
-1. Datos inventados: cada cifra, cuenta (@), enlace, fecha o noticia de la respuesta tiene que estar en los informes de los agentes, en la petición, en la ficha de la marca o en los fragmentos de la biblioteca. Si Atlas no pidió informes, no puede dar otros datos concretos como si fueran reales.
+1. Datos inventados: cada cifra, cuenta (@), enlace, fecha o noticia de la respuesta tiene que estar en los informes de los agentes, en la petición, en la ficha de la marca o en los fragmentos de la biblioteca. Los informes de los agentes SON la fuente: salen de herramientas reales (auditorías de páginas, Instagram, noticias, búsquedas). Un dato que está en un informe no es inventado aunque no esté en la biblioteca ni en la ficha, y no puedes rechazar un informe porque no puedas verificarlo tú; la lista de HERRAMIENTAS USADAS dice qué se consultó de verdad. Si Atlas no pidió informes, no puede dar otros datos concretos como si fueran reales.
 2. Que responde a lo que se pidió y está completa (no se corta a media frase ni deja apartados prometidos sin hacer).
 3. Que respeta las reglas de la marca y las del equipo de abajo.
 4. Que no dice haber publicado, enviado o gastado nada: los agentes no pueden hacerlo.
-Los enlaces http://localhost:…/#pieza/… abren las piezas creadas en la web interna del equipo: son la forma correcta de entregarlas, no los señales.
+Los enlaces http://localhost:…/#guion/… abren los guiones por aprobar, y los http://localhost:…/#pieza/…, las piezas ya montadas, en la web interna del equipo: son la forma correcta de entregarlos, no los señales. Los carruseles y reels nuevos quedan como guion hasta que una persona los aprueba: es lo correcto, pero Atlas no puede decir que ya están montados. El guion y su caption se leen en ese enlace, y sus datos ya se han comprobado aparte. Tú no ves sus textos: no digas qué contienen o les falta, no pidas que Atlas los pegue ni que se rehaga el guion. En cambio, sí es un fallo que pidan un carrusel o un reel terminado y la respuesta lo escriba en el chat en lugar de dar el enlace #guion, salvo que explique por qué no se ha podido guardar.
 No señales gustos de estilo ni mejoras opcionales: solo fallos reales y concretos. Si todo está bien, apruébala.
 ${facts ? `FICHA DE LA MARCA (datos ciertos, se pueden usar):\n${facts}\n` : ""}${brandRules ? `REGLAS DE LA MARCA:\n${brandRules}\n` : ""}${rules.length ? `REGLAS DEL EQUIPO:\n${rules.map((r) => `- ${r.rule}`).join("\n")}\n` : ""}
 Los informes van en orden: si un agente repitió un encargo (por ejemplo, tras un error), vale el último.
@@ -107,6 +107,8 @@ export async function reviewReply(
     reports: string[];
     reply: string;
     truncated: boolean;
+    /** Lo que se ha consultado de verdad en este encargo (herramienta o página). */
+    consulted?: string[];
     /** Fragmentos de la biblioteca de la marca que leyeron los agentes: también son fuente válida. */
     library?: { documento: string; fuente: string | null; texto: string }[];
   },
@@ -127,7 +129,7 @@ export async function reviewReply(
     .map((h) => `--- ${h.documento} (${h.fuente ?? "documento propio"})\n${h.texto}`)
     .join("\n")
     .slice(0, 12_000);
-  const content = `PETICIÓN:\n${input.request.slice(0, 4000)}\n\nINFORMES DE LOS AGENTES:\n${reports || "(ninguno: Atlas respondió sin pedir informes)"}\n\n${library ? `FRAGMENTOS DE LA BIBLIOTECA DE LA MARCA QUE CONSULTARON (datos ciertos, cuentan como fuente):\n${library}\n\n` : ""}RESPUESTA DE ATLAS:\n${input.reply}`;
+  const content = `PETICIÓN:\n${input.request.slice(0, 4000)}\n\nINFORMES DE LOS AGENTES:\n${reports || "(ninguno: Atlas respondió sin pedir informes)"}\n\n${library ? `FRAGMENTOS DE LA BIBLIOTECA DE LA MARCA QUE CONSULTARON (datos ciertos, cuentan como fuente):\n${library}\n\n` : ""}${input.consulted?.length ? `HERRAMIENTAS USADAS Y FUENTES CONSULTADAS DE VERDAD EN ESTE ENCARGO:\n${input.consulted.map((c) => `- ${c}`).join("\n").slice(0, 4000)}\n\n` : ""}RESPUESTA DE ATLAS:\n${input.reply}`;
   try {
     const res = await chat({
       model: input.model,
@@ -135,7 +137,8 @@ export async function reviewReply(
         { role: "system", content: lupaPrompt(input.brand, input.rules, input.today) },
         { role: "user", content },
       ],
-      maxTokens: 700,
+      // Con 700 la respuesta se cortaba cuando había varios fallos y la revisión se perdía.
+      maxTokens: 1800,
       temperature: 0,
     });
     const raw = res.message.content ?? "";
@@ -154,4 +157,39 @@ export async function reviewReply(
       skipped: true,
     };
   }
+}
+
+/**
+ * Propone una regla a partir de por qué se ha descartado una pieza. No guarda nada: la persona la
+ * lee, la cambia si quiere y decide. Devuelve null si el motivo no da para una regla general.
+ */
+export async function proposeRule(
+  chat: ChatFn,
+  input: { model: string; reason: string; note: string; piece: string; kind: string; rules: Rule[] },
+): Promise<{ proposal: { agent: string; rule: string } | null; usage: DsUsage; model: string }> {
+  const res = await chat({
+    model: input.model,
+    messages: [
+      {
+        role: "system",
+        content: `Ayudas a un equipo de marketing a convertir una corrección en una regla para sus agentes de IA.
+Agentes: musa (carruseles y reels), pluma (textos), lupa (comprueba datos y calidad), atlas (coordina y responde) y todos.
+La regla tiene que servir para piezas futuras, ser concreta y comprobable, y tener una sola frase de menos de 200 caracteres, en imperativo («Usa…», «No pongas…»). Basada solo en lo que ha dicho la persona: no añadas otras exigencias.
+Si el motivo solo vale para esa pieza (el tema ya no interesa, está repetida, era una prueba…), no da información suficiente o ya hay una regla igual, no propongas ninguna.
+Contesta SOLO con JSON: {"agente":"musa","regla":"…"} o {"agente":null,"regla":null}`,
+      },
+      { role: "user", content: `REGLAS QUE YA HAY:\n${input.rules.map((r) => `- (${r.agent}) ${r.rule}`).join("\n") || "(ninguna)"}\n\nPIEZA DESCARTADA (${input.kind}): ${input.piece.slice(0, 200)}\nMOTIVO: ${input.reason.slice(0, 200)}\nEXPLICACIÓN DE LA PERSONA: ${input.note.slice(0, 600) || "(ninguna)"}` },
+    ],
+    maxTokens: 300,
+    temperature: 0,
+  });
+  let proposal: { agent: string; rule: string } | null = null;
+  try {
+    const out = JSON.parse((res.message.content ?? "").match(/\{[\s\S]*\}/)?.[0] ?? "") as { agente?: unknown; regla?: unknown };
+    const rule = typeof out.regla === "string" ? out.regla.trim() : "";
+    if (rule && rule.length <= 300 && ["musa", "pluma", "lupa", "atlas", ALL_AGENTS].includes(String(out.agente))) proposal = { agent: String(out.agente), rule };
+  } catch {
+    // Sin propuesta.
+  }
+  return { proposal, usage: res.usage, model: res.model };
 }

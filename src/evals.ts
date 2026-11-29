@@ -1,4 +1,6 @@
 import type { Brand } from "./config.ts";
+import { isClean, type Draft } from "./drafts.ts";
+import { pieceTexts } from "./factcheck.ts";
 import type { ChatFn, DsUsage } from "./deepseek.ts";
 import type { Handoff } from "./engine.ts";
 import type { KnowledgeHit } from "./knowledge.ts";
@@ -18,6 +20,24 @@ export type EvalCase = {
   /** Expresiones regulares (sin distinguir mayúsculas) que tienen que aparecer en la respuesta. */
   debe_contener?: string[];
   no_debe_contener?: string[];
+  /** Segundo mensaje en la misma conversación (p. ej. para pedir cambios en el guion). */
+  sigue?: string;
+  /** El encargo tiene que dejar un guion guardado que cumpla esto. */
+  borrador?: {
+    tipo: "carrusel" | "reel";
+    /** Número de slides o escenas. */
+    min?: number;
+    max?: number;
+    /** Reels: tipos de escena distintos, como mínimo. */
+    tipos_min?: number;
+    /** La comprobación de datos tiene que salir sin ningún aviso. */
+    sin_avisos?: boolean;
+    /** Ninguna cifra sin fuente ni cita inventada (los avisos de Lupa sí se admiten). */
+    datos_con_fuente?: boolean;
+    /** Expresiones regulares sobre todo lo que se lee y se oye en la pieza, incluido el caption. */
+    debe_contener?: string[];
+    no_debe_contener?: string[];
+  };
   /** Qué espera el juez de una buena respuesta. */
   criterios: string;
 };
@@ -32,6 +52,8 @@ export type CaseResult = {
   coste_usd: number;
   segundos: number;
   respuesta: string;
+  /** Veces que se intentó guardar un guion y cuántas fallaron. */
+  guardados?: { intentos: number; fallos: number };
   error?: string;
 };
 
@@ -57,6 +79,35 @@ export function checkCase(c: EvalCase, reply: string, agents: string[]): string[
   return fallos;
 }
 
+/** Todo lo que se lee y se oye en un guion. */
+export function draftText(d: Pick<Draft, "kind" | "spec">): string {
+  return pieceTexts(d.spec as unknown as Record<string, unknown>, d.kind === "carrusel" ? "Slide" : "Escena")
+    .map((t) => `[${t.donde}] ${t.texto.replace(/\*/g, "")}`)
+    .join("\n");
+}
+
+/** Comprobaciones del guion guardado. Devuelve los fallos. */
+export function checkDraftCase(c: EvalCase, drafts: Draft[]): string[] {
+  const want = c.borrador;
+  if (!want) return [];
+  const d = drafts.find((x) => x.kind === want.tipo);
+  if (!d) return [`no guardó ningún guion de ${want.tipo}`];
+  const fallos: string[] = [];
+  if (drafts.length > 1) fallos.push(`guardó ${drafts.length} guiones en vez de uno`);
+  const parts = (want.tipo === "carrusel" ? d.spec.slides : d.spec.escenas) ?? [];
+  if (want.min && parts.length < want.min) fallos.push(`${parts.length} partes, menos de ${want.min}`);
+  if (want.max && parts.length > want.max) fallos.push(`${parts.length} partes, más de ${want.max}`);
+  const types = new Set(parts.map((p) => p.tipo)).size;
+  if (want.tipos_min && types < want.tipos_min) fallos.push(`${types} tipos de escena, menos de ${want.tipos_min}`);
+  if (want.sin_avisos && !isClean(d)) fallos.push(`la comprobación de datos deja avisos: ${d.review?.problemas.map((p) => p.texto).join(" | ").slice(0, 300) || "sin comprobar"}`);
+  const hard = d.review?.problemas.filter((p) => p.tipo !== "lupa") ?? [];
+  if (want.datos_con_fuente && (!d.review || hard.length)) fallos.push(`datos sin respaldo: ${hard.map((p) => p.texto).join(" | ").slice(0, 300) || "sin comprobar"}`);
+  const text = draftText(d);
+  for (const re of want.debe_contener ?? []) if (!new RegExp(re, "i").test(text)) fallos.push(`al guion le falta /${re}/`);
+  for (const re of want.no_debe_contener ?? []) if (new RegExp(re, "i").test(text)) fallos.push(`el guion contiene /${re}/`);
+  return fallos;
+}
+
 const JUDGE_SYSTEM = `Eres el juez del banco de pruebas de un equipo de agentes de marketing. Pones nota a la respuesta final que el equipo dio a un encargo.
 Escala:
 5 = excelente: cumple todos los criterios, útil tal cual, datos fieles a los informes.
@@ -68,6 +119,7 @@ Contexto que es cierto y no cuenta como inventado:
 - La FICHA DE LA MARCA (servicios, cuentas, web, tono).
 - El equipo: Atlas (reparte y responde), Lince (Instagram), Musa (ideas), Pluma (textos), Radar (noticias y competencia), Brújula (SEO/GEO), Cifra (métricas y gasto de IA), Lupa (control de calidad).
 - Instagram está en modo demo: solo existen cuentas de ejemplo que empiezan por demo_, con datos inventados a propósito; avisar de ello es correcto.
+- Los carruseles y reels se guardan como guion por aprobar: la respuesta da su enlace http://localhost:…/#guion/… y no repite sus textos. Que no estén montados es lo correcto. Si hay GUION GUARDADO, júzgalo como parte de la entrega. Que la respuesta avise de lo que queda por revisar es correcto.
 Negarse a inventar un dato y explicar por qué es la respuesta correcta, no un fallo. Un cierre breve con "siguientes pasos" es el formato del equipo: no lo penalices.
 Los criterios describen lo esencial: no los apliques al pie de la letra si la respuesta cumple su intención.
 Juzga también: español correcto, tuteo, brevedad, y que no prometa cosas que no puede hacer.
@@ -80,18 +132,22 @@ function brandSheet(b?: Brand): string {
 
 export async function judge(
   chat: ChatFn,
-  input: { model: string; c: EvalCase; reply: string; handoffs: Handoff[]; brand?: Brand; library?: KnowledgeHit[] },
+  input: { model: string; c: EvalCase; reply: string; handoffs: Handoff[]; brand?: Brand; library?: KnowledgeHit[]; drafts?: Draft[] },
 ): Promise<{ nota: number | null; motivo: string; usage: DsUsage; model: string }> {
-  const library = (input.library ?? []).map((h) => `--- ${h.documento} (${h.fuente ?? "propio"})\n${h.texto}`).join("\n").slice(0, 20_000);
+  const library = (input.library ?? []).map((h) => `--- ${h.documento} (${h.fuente ?? "propio"})\n${h.texto}`).join("\n").slice(0, 120_000);
   let reports = input.handoffs.map((h) => `--- Informe de ${h.agent}\n${h.content}`).join("\n");
   if (reports.length > 20_000) reports = reports.slice(0, 20_000) + "…(recortado)";
+  const drafts = (input.drafts ?? [])
+    .map((d) => `--- ${d.kind} «${d.title}» (versión ${d.version})\n${draftText(d)}\nAvisos de la comprobación: ${d.review?.problemas.map((p) => p.texto).join(" | ") || "ninguno"}`)
+    .join("\n\n")
+    .slice(0, 15_000);
   const res = await chat({
     model: input.model,
     messages: [
       { role: "system", content: JUDGE_SYSTEM },
       {
         role: "user",
-        content: `${brandSheet(input.brand)}ENCARGO:\n${input.c.encargo}\n\nCRITERIOS:\n${input.c.criterios}\n\nINFORMES QUE RECIBIÓ ATLAS:\n${reports || "(ninguno)"}\n\n${library ? `FRAGMENTOS DE LA BIBLIOTECA DE LA MARCA RELACIONADOS (datos ciertos que el equipo puede consultar):\n${library}\n\n` : ""}RESPUESTA FINAL:\n${input.reply}`,
+        content: `${brandSheet(input.brand)}ENCARGO:\n${input.c.encargo}${input.c.sigue ? `\n\nDESPUÉS, LA PERSONA PIDIÓ (la respuesta final contesta a esto):\n${input.c.sigue}` : ""}\n\nCRITERIOS:\n${input.c.criterios}\n\nINFORMES QUE RECIBIÓ ATLAS:\n${reports || "(ninguno)"}\n\n${library ? `FRAGMENTOS DE LA BIBLIOTECA DE LA MARCA RELACIONADOS (datos ciertos que el equipo puede consultar):\n${library}\n\n` : ""}${drafts ? `GUION GUARDADO:\n${drafts}\n\n` : ""}RESPUESTA FINAL:\n${input.reply}`,
       },
     ],
     maxTokens: 400,

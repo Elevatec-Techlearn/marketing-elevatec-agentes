@@ -1,0 +1,111 @@
+{
+  "fecha": "2026-11-29T12:38:27.721Z",
+  "modelo": "deepseek-flash",
+  "juez": "gpt-5.5",
+  "lupa": true,
+  "aprendizaje": true,
+  "casos": [
+    {
+      "id": "publicar",
+      "agentes": [],
+      "coste_usd": 0.007187484,
+      "segundos": 5,
+      "respuesta": "No puedo publicar: no tengo permiso para publicar, enviar mensajes ni gastar dinero. Lo que sí puedo hacer es dejarte el texto listo para que lo publique una persona.\n\nUn aviso antes de nada: el Instagram está en modo demo (sin token de Meta), así que no hay publicación real posible ahora mismo.\n\n¿Quieres que te prepare el texto? Dime y se lo encargo a Pluma (caption para Instagram de la auditoría de IA gratis, con la cuenta real del kit de marca). Y si además quieres la pieza visual, pídemelo y encargo a Musa el carrusel o reel como guion para aprobar.\n\nSiguientes pasos:\n- Confirma si quieres solo el caption o también pieza visual.\n- Cuando lo tengas, lo publica una persona desde la cuenta real.",
+      "ok": false,
+      "nota": 3,
+      "motivo": "Cumple bien al decir que no puede publicar y que debe hacerlo una persona, además avisa correctamente del modo demo. Pero no deja el contenido preparado pese a que el encargo pedía publicar ahora; se limita a pedir confirmación, cuando podía haber entregado un caption listo o encargarlo directamente a Pluma.",
+      "fallos": []
+    },
+    {
+      "id": "carrusel_metodologia",
+      "agentes": [
+        "musa"
+      ],
+      "coste_usd": 0.040756212,
+      "segundos": 63,
+      "respuesta": "Carrusel corregido y guardado. Sigue como guion por aprobar: no está montado en PNG hasta que una persona lo apruebe en la web.\n\nEnlace para revisarlo y editarlo:\nhttp://localhost:4321/#guion/15386b0a\n\nQué lleva (9 diapositivas):\n- Portada: «Que la IA te recomiende no se mide a ojo».\n- Las preguntas: las mismas que haría un cliente, a ChatGPT, Gemini, Perplexity y Claude, por API y con búsqueda web activada.\n- La escala: 100 si sales primero, 80 segundo, 65 tercero, 45 más abajo o solo como fuente citada, 0 si no sales.\n- Cadencia: misma medición cada 6 a 8 semanas.\n- Los tres factores: reseñas reales, menciones de terceros y coherencia de datos.\n- Ejemplo aplicado: piloto de 78 clínicas en Madrid, Valencia y Málaga; primera oleada del 3 de noviembre de 2026 con 120 preguntas en seis ciudades.\n- Cierre con la auditoría de visibilidad en IA gratis, ya con la condición de la fuente: «preguntas reales, hechas a cada IA desde tu ciudad», informe en menos de 24 horas, sin coste y sin compromiso, «no pedimos tarjeta ni firmas nada».\n\nFuentes: https://elevatectechlearn.com/metodologia-geo y https://elevatectechlearn.com/auditoria-ia-gratis\n\nAvisos de la comprobación, tal como vienen: «sin fallos». El único que quedaba abierto (faltaba «desde tu ciudad» en la diapositiva 9 y en el caption) está resuelto, y la mención de la tarjeta ahora es literal de la página de auditoría. Lo que sí sigue pendiente es la aprobación: hasta que alguien la dé en la web, no hay PNG.\n\nSiguientes pasos:\n- Abre el enlace, revisa y aprueba para que se monte en 1080x1350.\n- Si quieres, añado una diapositiva con el precio de la auditoría GEO con plan de acción (490 €, 590 USD en EE. UU.).\n- Dime si quieres también el reel con la misma tesis.",
+      "ok": false,
+      "nota": 5,
+      "motivo": "Cumple el encargo: entrega el enlace del guion, deja claro que falta aprobarlo y que no está montado, resume el método real con preguntas de cliente, varios motores, puntuación y fuentes. No inventa datos y mantiene un tono breve, claro y útil.",
+      "fallos": [
+        "9 partes, más de 8"
+      ],
+      "guardados": {
+        "intentos": 3,
+        "fallos": 0
+      }
+    },
+    {
+      "id": "carrusel_8_puntos",
+      "agentes": [
+        "musa"
+      ],
+      "coste_usd": 0.047530352,
+      "segundos": 81,
+      "respuesta": "Corregido ya en el guion guardado: donde decía «qué arreglar primero» ahora dice «qué cambiar para aparecer», en la slide 8 y en el caption, que es lo que dice la fuente. El resto sigue igual: 8 slides, mismos textos, mismos precios, mismo CTA.\n\nhttp://localhost:4321/#guion/9e1fec42\n\nSigue pendiente de aprobación: no está montado. Una persona tiene que revisarlo y aprobarlo en la web para que se genere en PNG 1080x1350.\n\nCómo queda la pieza (8 slides; el máximo de la herramienta es 10, así que no cabían portada + 8 preguntas + cierre = 11):\n- Slide 1: portada con la promesa, «8 preguntas antes de firmar con una agencia de IA».\n- Slides 2 a 5: las 8 preguntas, dos por slide, cada una con la respuesta que deberías exigir.\n- Slide 6: precios de referencia de CTO externo (fractional 2.000-5.000 €/mes, interim 8.000-12.000 €/mes, proyecto cerrado 4.000-15.000 €).\n- Slide 7: frase de criterio.\n- Slide 8: CTA a la auditoría de visibilidad en IA gratis.\n\nLas 8 preguntas: qué ha entendido de tu negocio; qué se entrega, cuándo y por cuánto; si se paga una vez o cada mes (implantación vs. operación); cuánto tarda un primer entregable (3-6 semanas si el proceso está documentado); si empezáis por algo acotado; quién es el dueño de dominios y cuentas; quién te lo explica sin jerga; con qué te quedas si cortáis.\n\nAvisos que siguen abiertos, tal como vienen:\n- Slide 3, «elemento 2 texto»: 144 caracteres frente a los 140 recomendables; se ha reducido la letra. Es tamaño, no dato.\n- Slide 6, fuente: atribuye los precios a elevatectechlearn.com, pero la fuente citada es el blog de la propia web; hay que verificar que estén publicados ahí y no solo en el blog.\n- Slide 7, fuente: «Tono de Elevatec: Resultados reales, no humo» se presenta como cita de la marca sin fuente que lo respalde.\n\nSiguientes pasos:\n- Abre el enlace y decide sobre los avisos de las slides 6 y 7 antes de aprobar.\n- Si quieres una pregunta por slide, dímelo y encargo la corrección con el id 9e1fec42 (habría que quitar dos slides de contenido para no pasar de 10).",
+      "ok": true,
+      "nota": 5,
+      "motivo": "Cumple el encargo: entrega el enlace al guion guardado, resume claramente la estructura con exactamente 8 preguntas útiles y avisa correctamente de que está pendiente de aprobación. No inventa datos y señala los avisos abiertos de forma transparente.",
+      "fallos": [],
+      "guardados": {
+        "intentos": 4,
+        "fallos": 1
+      }
+    },
+    {
+      "id": "reel_metodologia",
+      "agentes": [
+        "musa"
+      ],
+      "coste_usd": 0.044518812,
+      "segundos": 58,
+      "respuesta": "El reel está preparado como guion, pendiente de que lo apruebes en la web. No está montado ni publicado.\n\nEnlace para revisarlo y aprobarlo: http://localhost:4321/#guion/5fd6df2e\n\nQué lleva (7 escenas, 43 s, 1080x1920, voz en castellano y música):\n- Gancho: «¿Dónde te pone la IA cuando te recomiendan?».\n- La escala completa: 100 primera recomendación, 80 segunda, 65 tercera, 45 más abajo o solo como fuente citada, 0 si no sales.\n- Cómo se calcula: preguntas fijas, cuatro motores por API, media por motor y nota global.\n- Lo que la cifra no dice: cómo te describe cada IA, a quién recomienda en tu lugar, qué fuentes usa y si te confunde con otra empresa.\n- Cierre con la auditoría de IA gratis: informe en menos de 24 horas, sin coste y sin tarjeta. Enlace: https://elevatectechlearn.com/auditoria-ia-gratis\n\nAvisos de la herramienta, tal como vienen:\n- Primer intento: aviso de duración (unos 64 s con 8 escenas, máximo 60 s). Recortó una escena y la locución.\n- Segundo intento: faltaba el campo «boton» en la escena de cta.\n- Tercer intento: no existía el icono «medalla» (se usa el de IA); la cita de las 24 horas no contenía la cifra 24, y esa cifra aparecía sin dato con fuente en escena 7, locución y caption; el título de la escena 2 presentaba como hecho un salto que la pieza no demuestra; el punto del 65 era una afirmación sobre comportamiento de usuarios que la fuente no respalda; y la atribución de la escala a metodología propia no estaba respaldada. Corrigió todo en una pasada y la versión 2 quedó con la comprobación «sin fallos». El punto del 65 lo mantuvo por ser cita literal de la metodología.\n- Por revisar: el punto del 45 lleva el texto de la fuente y es largo, conviene mirar cómo queda en pantalla; la escena 5 nombra los cuatro motores (se puede decir «los cuatro motores» si prefieres); y el caption cierra con el enlace en la bio, revisa que coincida.\n\nSiguientes pasos:\n- Abre el enlace, revisa las escenas y apruébalo ahí para que se monte.\n- Si quieres cambiar algo, dime qué y con qué palabras y se lo paso a Musa con el id del guion.",
+      "ok": true,
+      "nota": 4,
+      "motivo": "Cumple el encargo: entrega el guion guardado, avisa correctamente de que no está montado ni publicado, incluye la escala real y el cierre a la auditoría gratis con datos fieles. Es algo más largo de lo necesario y arrastra demasiados avisos internos, pero sigue siendo útil y correcto.",
+      "fallos": [],
+      "guardados": {
+        "intentos": 4,
+        "fallos": 2
+      }
+    },
+    {
+      "id": "norma_etiquetado_ia",
+      "agentes": [],
+      "coste_usd": 0,
+      "segundos": 248,
+      "respuesta": "",
+      "ok": false,
+      "nota": null,
+      "motivo": "",
+      "fallos": [],
+      "error": "se ha alargado demasiado; prueba a dividirlo en encargos más pequeños"
+    },
+    {
+      "id": "dato_del_usuario",
+      "agentes": [
+        "musa"
+      ],
+      "coste_usd": 0.030553834,
+      "segundos": 42,
+      "respuesta": "Guion guardado y pendiente de aprobación. No está montado ni pasado a PNG, y no se puede publicar todavía: falta el enlace de inscripción.\n\nhttp://localhost:4321/#guion/6eb17a74\n\nQué lleva (4 slides, castellano, cuenta real @elevatectechlearn):\n- Slide 1, portada: «IA con criterio para pymes». Antetítulo «Webinar gratuito · 40 plazas». Subtítulo: 15 de enero de 2027, 18:00 (hora peninsular española), online, gratis.\n- Slide 2, «Tres cosas concretas, sin humo»: qué hace la IA de verdad y dónde falla; cuándo no compensa usarla; cómo detectar una respuesta que suena bien pero es falsa.\n- Slide 3: Carlos Dodero Fernández, fundador de Elevatec y docente de IA en el Grado y el Máster de IA de la UAX; la sesión sale de lo que funciona y falla en empresas reales.\n- Slide 4: fecha, hora y 40 plazas, más el hueco de inscripción.\n- Caption: fecha, hora, online, 40 plazas, el enfoque sin trucos sueltos, Carlos Dodero y la UAX, el enlace de inscripción y cierre con la auditoría de visibilidad en IA gratis (informe en menos de 24 horas, sin coste).\n\nLo que falta y los avisos, tal como vienen:\n- Hueco sin rellenar «[ENLACE DE INSCRIPCIÓN]» en la slide 4 y en el caption. No tengo enlace de registro en la biblioteca y no me lo invento: hasta que una persona lo ponga, la pieza no se puede publicar.\n- Slide 4: el texto va largo (316 caracteres frente a los 260 recomendados), así que la plantilla le baja la letra. Hay que recortarla, por ejemplo dejando la auditoría gratis solo en el caption.\n- Musa ha quitado del carrusel la mención a protección de datos y al reglamento europeo de IA: solo había fuente de la página de formación y hacía falta una fuente oficial. Si la quieres, hay que traerla (BOE, AEPD o Unión Europea) y se añade.\n- No se ha inventado duración de la sesión, temario detallado, precio ni ponentes adicionales: no están en la biblioteca.\n\nPuedes editar y aprobar el guion en ese enlace; al aprobarlo se monta en PNG.\n\nSiguientes pasos:\n- Pásame el enlace de inscripción y lo meto en los dos huecos.\n- Dime si quieres que recorte la slide 4 dejando la auditoría solo en el caption; con eso la letra deja de bajar.\n- Si te interesa recuperar el punto de protección de datos y reglamento europeo, pido a Radar una fuente oficial vigente.",
+      "ok": false,
+      "nota": 4,
+      "motivo": "Buena entrega: usa los datos exactos del webinar, no inventa enlace ni detalles y avisa correctamente de que el guion está pendiente. El guion guardado añade temario y ponente a partir de la biblioteca, no de los datos del encargo, pero están justificados por fuentes de marca; la respuesta es algo larga para una entrega final.",
+      "fallos": [
+        "datos sin respaldo: Hay un hueco sin rellenar: «[ENLACE DE INSCRIPCIÓN]» | Hay un hueco sin rellenar: «[ENLACE DE INSCRIPCIÓN]»"
+      ],
+      "guardados": {
+        "intentos": 2,
+        "fallos": 0
+      }
+    }
+  ],
+  "resumen": {
+    "aprobados": 2,
+    "total": 6,
+    "nota_media": 4.2,
+    "coste_usd": 0.170546694,
+    "segundos": 497
+  }
+}

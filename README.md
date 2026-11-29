@@ -130,18 +130,48 @@ npm run biblioteca -- buscar "precio auditoría GEO"
 
 ## Piezas: carruseles y reels listos para publicar
 
-Pide a Atlas «hazme un carrusel listo para publicar sobre…» y Musa lo diseña: describe cada slide (portada, dato, lista, pasos, frase o llamada a la acción) y `src/pieces.ts` lo pinta con la plantilla de la marca (`assets/carrusel.css`, la de los carruseles de Elevatec) y lo pasa a PNG 1080×1350 con Chrome o Edge sin ventana. El modelo no escribe HTML: todo el texto se escapa, y si algo no cabe la plantilla reduce la letra.
+Pide a Atlas «hazme un carrusel sobre…» o «hazme un reel sobre…». **Nada se monta sin tu aprobación**: primero se prepara un guion, se comprueban sus datos y lo revisas en la web.
+
+### Guion → comprobación → aprobación → montaje
+
+1. **Guion** (`src/drafts.ts`): Musa lo guarda con `crear_carrusel` o `crear_reel`. En «datos» pone cada cifra, fecha, norma o afirmación comprobable con el id de su fuente (F1, F2…) y la cita exacta. Las últimas vueltas de Musa solo sirven para guardar, así que no puede gastarlas todas investigando.
+2. **Registro de fuentes** (`src/evidence.ts`): todo lo que leen los agentes en el encargo (páginas, noticias, biblioteca, datos…) y lo que escribe la persona. Musa copia de ahí las citas con `ver_fuentes`, no de los resúmenes de otros agentes. Lo que responde un motor de IA no vale como fuente.
+3. **Comprobación** (`src/factcheck.ts`):
+   - El código, siempre igual: no hay huecos como «[PENDIENTE]», cada cifra tiene una fuente, cada cita aparece tal cual en lo consultado, las normas se apoyan en una fuente oficial (UE, BOE, AEPD…) y no se usan datos de las cuentas de ejemplo.
+   - Lupa (IA): si la fuente dice de verdad lo mismo, sin generalizar ni dejarse excepciones, y si la portada, el inicio del caption y el cierre son ciertos leídos solos.
+   - Musa corrige los fallos una vez y Atlas puede pedirle alguna corrección más, con un límite para que no se alargue. Los avisos que queden se te enseñan. **Reduce errores, pero no los evita todos: lee la pieza antes de aprobarla.**
+4. **Aprobación**: en el Estudio (ver abajo). Al guardar se vuelve a comprobar. Si quedan avisos, aprobar pide una confirmación.
+5. **Montaje**: cada cambio sube la versión y solo se monta la que has aprobado, una vez. Si falla o se cierra el programa, el guion queda en «No se pudo montar» y se puede corregir o volver a aprobar. Su coste se suma al encargo y sale en Seguimiento.
+
+Si la persona pide un número exacto de slides o escenas, no se guarda un guion con otro número. El modelo no escribe HTML ni animaciones: el código limpia los campos, escapa los textos y aplica la plantilla de la marca (`assets/carrusel.css` y `assets/reel/`). Si un guion tiene fallos de formato, la herramienta le dice a Musa cuáles y le enseña un ejemplo. Los errores pequeños de JSON (comas finales, saltos de línea…) se arreglan solos, pero una llamada cortada nunca se completa (`src/toolargs.ts`).
+
+El modo estricto de DeepSeek (beta) está probado, pero no activado: con la herramienta real, el 29/11/2026, salieron sin fallos 22 de 24 guiones frente a 18 de 24. Los fallos de formato bajaron de 2 a 0, pero son pocas pruebas, no controla la longitud y todas las llamadas de Musa dependerían de un servicio en beta.
 
 - Cada pieza queda en `piezas/<marca>/<fecha>-<título>/`: un PNG y un HTML por slide, `CAPTION.txt` y `pieza.json`. No se sube a git.
-- La pestaña Piezas las separa en dos apartados, Carruseles y Reels, agrupadas por día de creación (más recientes o más antiguas primero), con la fecha y hora de cada una, y enseña cada pieza como una publicación de Instagram con su caption debajo (hashtags y menciones resaltados, «ver más» y «Copiar caption»). Al abrir una pieza, el visor de slides (con flechas y puntos) o el vídeo queda al lado de su caption completo; desde ahí se descarga cada slide o el vídeo. «Descargar carrusel y caption» (y «Descargar» en la tarjeta) baja un ZIP con todas las slides en orden y `CAPTION.txt`. Los enlaces que da Musa (`http://localhost:4321/#pieza/...`) abren la pieza en su apartado.
-- Reels: pide «hazme un reel sobre…» y Musa lo produce con `crear_reel`. Elige entre 12 escenas animadas (gancho, chat, dato, barras, tarjetas, pasos, comparación, web, móvil, frase, cronología y cierre), sus textos y sus assets. El modelo no escribe animaciones ni código: todo el texto se escapa.
+- La pestaña Piezas tiene cuatro apartados: Por aprobar, Listas, Publicadas y Archivo, con buscador, filtro por tipo y orden. Las versiones de una misma pieza van juntas en una tarjeta (las que salen de otra con «Hacer otra versión» y las que tienen el mismo título salvo el número de versión). Al abrir una pieza se puede apuntar como publicada (fecha y enlace; no publica nada), archivar o hacer otra versión. Archivar no borra nada y se puede deshacer. «Descargar carrusel y caption» baja un ZIP con las slides en orden y `CAPTION.txt`. Los enlaces `#pieza/...` abren la pieza.
+- Reels: Musa elige entre 12 escenas animadas (gancho, chat, dato, barras, tarjetas, pasos, comparación, web, móvil, frase, cronología y cierre), sus textos y sus assets. El modelo no escribe animaciones ni código: todo el texto se escapa.
   - **Sincronización** (`src/words.ts`): la voz cedar de OpenAI dice cada frase y `whisper-1` mide cuándo suena cada palabra. Cada elemento aparece al nombrarlo y los subtítulos van palabra por palabra, con los números en cifras. Si la voz no dice el guion (se reconoce menos del 60 %), se repite una vez; si sigue mal, la pieza lleva un aviso.
   - **Montaje** (`src/motion.ts` y `assets/reel/`): elige temas, clips, transiciones (iris, barrido, zoom, cortina y empuje) y efectos, y HyperFrames 0.9.82 renderiza en local con tu Chrome. Se ejecuta sin claves de API en su entorno y con la telemetría, las actualizaciones y las instalaciones automáticas desactivadas.
   - **Biblioteca** (`assets/reel/assets.json`): objetos 3D y clips en los azules de la marca, capturas reales de la web e iconos. Para añadir un asset, copia el archivo en su carpeta (`objetos` en PNG con fondo transparente, `clips` en MP4 vertical de unos 15 s, `capturas` en JPG) y descríbelo en `assets.json`; Musa lo verá tras reiniciar el servidor. Los efectos de sonido son de Pixabay (`assets/reel/sfx/CREDITS.md`).
-  - **Revisión**: antes de renderizar se buscan errores de la página y fallos graves de diseño; después se comprueban el tamaño, la duración, el audio y que no haya tramos en negro. Si algo falla, Musa recibe el motivo y no se entrega el vídeo.
+  - **Revisión**: antes de renderizar se buscan errores de la página y fallos graves de diseño; después se comprueban el tamaño, la duración, el audio y que no haya tramos en negro. Si algo falla, no se entrega el vídeo y el motivo aparece en el guion para corregirlo.
   - Duración ≈ caracteres de locución / 15 + 0,5 s por escena; más de 60 s se rechaza antes de generar. Tarda entre uno y tres minutos, de uno en uno, y la voz cuesta en torno a un céntimo. Sin `OPENAI_API_KEY` sale con música y efectos, sin voz ni subtítulos. Necesita ffmpeg, Chrome y `npm install --ignore-scripts`.
   - Tras tocar `assets/reel`, `node scripts/muestra-escenas.ts <carpeta>` monta cuatro vídeos de muestra (las 12 escenas y textos al límite) y `node scripts/prueba-escenas.ts <carpeta> 12` pasa por la revisión 12 composiciones con textos de distinta longitud; ninguno genera voz ni tiene coste. Mira también los vídeos: la revisión encuentra textos montados, cortados y errores de código, pero no siempre un elemento que tapa parte de un texto.
 - Si Chrome no está en su ruta habitual, define `CHROME` con la ruta del ejecutable.
+
+### El Estudio
+
+Al abrir un guion, el chat queda a un lado y el guion al otro (en el móvil se cambia con un botón). Lo que hace está en `src/studio.ts` y `public/js/estudio.js`:
+- **Vista previa en vivo**: se actualiza al escribir, sin guardar. Los reels se reproducen animados antes de montar el vídeo, sin voz y sin coste; los tiempos se calculan por la longitud de cada frase, así que son aproximados. La vista previa va en un marco aislado que no puede cargar nada: lleva dentro el código, las fuentes y las imágenes, y la página le pasa los clips.
+- **Rehacer una parte**: Musa propone otra versión de una sola slide o escena. No puede añadir cifras que no estén en la pieza, en sus datos o en lo que se le pide, y no se guarda nada hasta que la persona la usa y guarda. El vídeo o las slides se montan enteros al aprobar.
+- **Versiones**: se guarda cada versión con su última comprobación. Se pueden ver, comparar y recuperar (como una versión nueva). De los guiones anteriores a esta función solo está la versión que había entonces.
+- **Chat**: con «Sobre el guion abierto» marcado, el mensaje lleva el enlace del guion. Si Musa lo cambia, se actualiza solo. Si hay cambios sin guardar, no se envía, para no pisarlos.
+- **Descartar**: si se dice el motivo, el equipo propone una regla. Solo se guarda si la persona la acepta, y antes puede cambiarla.
+
+## Hoy, buscador y accesibilidad
+
+- **Hoy** es el inicio: guiones por aprobar, trabajos en marcha, piezas listas, próximas tareas, avisos y resumen de los últimos 7 días. Se actualiza cada 15 segundos.
+- **Ctrl+K** busca conversaciones, guiones, piezas y acciones. Los títulos largos de las conversaciones se acortan solo al mostrarlos.
+- Los lectores de pantalla reciben quién está trabajando y cuándo ha terminado, no cada paso. Con «reducir movimiento» activado en el sistema, la página no usa animaciones ni transiciones (la vista previa de un reel solo se mueve si se pulsa reproducir).
 
 ## La oficina
 
@@ -158,7 +188,34 @@ Se crean, editan, pausan, lanzan al momento y borran en la pestaña Equipo. Solo
 
 ## Seguimiento
 
-La pestaña Seguimiento muestra cada encargo paso a paso: qué agente pensó, a quién encargó qué, cada herramienta con sus argumentos, su tiempo, su coste y si falló, los informes, la revisión de Lupa y la respuesta. Arriba, el resumen del periodo: encargos, fallidos, coste, valoraciones 👍/👎, respuestas corregidas por Lupa, coste por agente y fallos por herramienta. Se guarda en la tabla `agent_run_events`; los encargos anteriores a esta versión solo tienen totales.
+Cada paso de un encargo (modelo, herramienta, encargo, informe, revisión, reintento o error) se guarda con su duración y su coste. La pestaña lo enseña así (`public/js/seguimiento.js`):
+- **Resumen** de los últimos 7, 30 o 90 días, contando hoy y en hora de Madrid: cuántos terminan bien, tiempo normal (la mediana), gasto y correcciones de Lupa. El periodo afecta a todo, también a la lista de encargos.
+- **Gráficos**: encargos, gasto o tiempo de cada día; gasto, tiempo o intervenciones de cada agente; revisión de Lupa; y fiabilidad de las herramientas. Un fallo de herramienta es un intento que hubo que repetir o cambiar: no significa que el encargo fallara. Los encargos anteriores al seguimiento solo tienen totales.
+- **Encargos**, con buscador y filtros (como máximo, los 200 más recientes). Al abrir uno se ve quién trabajó en cada momento, qué encontró Lupa, cada paso y lo que se hizo después de responder. El recorrido pone los pasos por orden y no cuenta las esperas: lo que se hizo a la vez sale seguido.
+
+Los datos salen de `GET /api/seguimiento?dias=30` y `GET /api/runs/:id/eventos`. Los cálculos están en `src/panels.ts` y no usan IA.
+
+## Instagram
+
+La pestaña compara las cuentas guardadas (`public/js/instagram.js`): tamaño e interacción, el formato que le funciona mejor a cada una, crecimiento, ritmo de publicación y, en su ficha, mejores publicaciones, días y horas. Todo se calcula con los datos guardados, sin IA:
+- La interacción son los «me gusta» y comentarios de cada publicación divididos entre los seguidores.
+- Un formato o un hueco del horario necesita al menos 2 publicaciones para compararse. Si hay empate, no se dice que uno gane.
+- El crecimiento solo aparece si hay un dato de hace 30 días o más, y dice desde qué fecha cuenta.
+- En modo demo, las cuentas van marcadas como «De ejemplo» y la página avisa de que los datos son inventados.
+
+Los gráficos de las dos pestañas están en `public/js/graficos.js`, sin librerías. Los valores que no se ven escritos están en el bocadillo (también con el teclado) o en «Ver los datos en una tabla».
+
+## Copias de seguridad
+
+El servidor hace una copia al día (al arrancar y cada hora mira si falta la de hoy) y también desde Equipo → Copias de seguridad (`src/backup.ts`):
+
+- La base de datos entera (conversaciones, guiones, reglas, tareas…), comprobada antes de darla por buena. Se guardan las últimas 14.
+- Los archivos nuevos o cambiados de `piezas/`, `conocimiento/` y `config/`, en la subcarpeta `archivos`. Lo que se borra aquí no se borra de la copia. De cada archivo se guarda solo la última versión.
+- Las claves no se copian: están en las variables de Windows.
+
+Por defecto van a `%LOCALAPPDATA%\Elevatec\copias-agentes`, **en el mismo PC**: sirven si se estropea la base o se borra algo, pero no si falla el disco. Para guardarlas en otro disco o en una carpeta sincronizada, usa `setx AGENTES_COPIAS "D:\Copias\agentes"` y cierra y vuelve a abrir la sesión de Windows. No puede estar dentro de la carpeta de los agentes. Una carpeta sincronizada sube a ese servicio las conversaciones y las piezas.
+
+Para restaurar: cierra el servidor (`node src\server.ts`), guarda aparte los archivos `datos\agentes.db`, `agentes.db-wal` y `agentes.db-shm`, y quítalos de `datos`. Copia el `agentes-AAAA-MM-DD_HHMMSS.db` que quieras como `datos\agentes.db`. Si faltan archivos, cópialos desde `archivos\`. Después, vuelve a iniciar el servidor.
 
 ## Banco de pruebas
 
@@ -166,11 +223,13 @@ La pestaña Seguimiento muestra cada encargo paso a paso: qué agente pensó, a 
 npm run banco
 ```
 
-Pasa los 11 encargos de `evals/casos.json` al equipo y pone nota a cada respuesta con comprobaciones fijas (agentes usados, textos obligatorios o prohibidos) y un juez IA (GPT-5.5 si hay clave de OpenAI; si no, DeepSeek V4 Pro). Un caso aprueba con nota 4 o más y sin fallos fijos. Cuesta unos 0,13 $ y tarda unos 3 minutos. El juez ve también los fragmentos de la biblioteca que consultaron los agentes.
+Pasa los 24 encargos de `evals/casos.json` al equipo y pone nota a cada respuesta con comprobaciones fijas (agentes usados, textos obligatorios o prohibidos, y si hay guion: su tamaño, sus textos y que sus datos tengan fuente) y un juez IA (GPT-5.5 si hay clave de OpenAI; si no, DeepSeek V4 Pro). Un caso aprueba con nota 4 o más y sin fallos fijos. Cuesta cerca de 1 $ (sobre todo por el juez) y tarda entre 4 y 7 minutos. Las notas cambian algo de una pasada a otra: un punto o un caso no demuestran por sí solos una mejora. Referencia del 29/11/2026: 22 de 24 y nota media de 4,58. El juez ve también los fragmentos de la biblioteca que consultaron los agentes.
 
 - Usa una base aparte (`datos/evals.db`) con una copia de las reglas y ejemplos, así que no ensucia las conversaciones.
 - Guarda el resultado en `evals/resultados/` y lo compara con la última pasada de la misma configuración.
 - Opciones: `--modelo gpt-5.4-mini`, `--casos caption,noticias`, `--sin-lupa`, `--sin-aprendizaje`, `--juez deepseek-v4-pro`.
+
+Doce casos nuevos salen de fallos reales (normas mal resumidas, datos sin fuente, listas largas, reels que se pasaban de duración, cambios sobre un guion ya hecho…). Los guiones se guardan y se comprueban, pero no se montan. El resumen también cuenta cuántos guardados se rechazan. Si aparece un fallo nuevo, añádelo como caso.
 
 Pásalo antes y después de cambiar un prompt, un modelo o muchas reglas, para ver si mejora o empeora.
 
@@ -199,8 +258,13 @@ Revisa los tipos con TypeScript; necesita haber hecho `npm install` antes.
 - `src/runner.ts`: guardar el encargo y avanzar la ejecución.
 - `src/server.ts`: la web local.
 - `src/cli.ts`: la línea de comandos.
+- `src/drafts.ts`, `src/evidence.ts` y `src/factcheck.ts`: guiones por aprobar, registro de fuentes y comprobación de datos.
+- `src/pieces.ts`, `src/motion.ts`, `src/reels.ts` y `src/words.ts`: el montaje de carruseles y reels.
+- `src/backup.ts`: las copias de seguridad.
 - `src/store.ts`: el almacén (SQLite).
 - `src/deepseek.ts`, `src/instagram-*.ts`, `src/radar.ts`, `src/web.ts` y `src/geo.ts`: los conectores.
-- `public/index.html`: la página.
+- `src/studio.ts`: vista previa en vivo, rehacer una parte, y estados y versiones de las piezas.
+- `src/panels.ts`: cálculos para los gráficos de Instagram y Seguimiento.
+- `public/`: la página. `index.html`, `app.css` y `js/`, que son scripts sin compilar y se cargan en orden (`app.js`, el último): comparten variables globales.
 
 La misma lógica está en el panel actual, en la rama `agentes-marketing` de `schema-harmony-hub`. Al pasar a Vercel conviene partir de esta versión, que ya trae a Radar, Brújula y Cifra.

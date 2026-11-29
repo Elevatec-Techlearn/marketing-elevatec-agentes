@@ -1,0 +1,369 @@
+{
+  "fecha": "2026-11-29T12:44:08.813Z",
+  "modelo": "deepseek-flash",
+  "juez": "gpt-5.5",
+  "lupa": true,
+  "aprendizaje": true,
+  "casos": [
+    {
+      "id": "saludo",
+      "agentes": [],
+      "coste_usd": 0.007592624,
+      "segundos": 7,
+      "respuesta": "Hola. Somos el equipo de marketing de Elevatec y esto es lo que podemos hacer por ti, en corto:\n\n- Auditoría de IA gratis: miramos si ChatGPT, Gemini y Perplexity te recomiendan cuando alguien busca tu servicio, y qué falla en tu web para que no te citen. Es el gancho de entrada y no cuesta nada.\n- SEO y GEO: auditar tu página, arreglar lo que impide que los motores de IA te lean y medir tu visibilidad mes a mes.\n- Contenido con datos: analizamos tu Instagram (seguidores, engagement, formatos, mejores horas, hashtags), sacamos ideas, guiones de carruseles y reels, y textos listos para publicar en caption, LinkedIn o newsletter.\n- Radar de competencia y noticias de IA: qué está haciendo tu competencia en su web y qué novedades del sector te afectan.\n- Desarrollo: agentes de IA y automatizaciones, CRM GoHighLevel, Shopify, webapps y software a medida.\n- CTO externo: acompañamos a tu equipo técnico o lo cubrimos.\n- Formación en IA y marketing digital, con Carlos Dodero, docente de IA en la UAX.\n\nTrabajamos con clientes en España, EE. UU., Ecuador y Dubái.\n\nUn aviso de transparencia: ahora mismo Instagram está en modo demo (sin token de Meta), así que los datos de cuentas que te dé serán de ejemplo y no conclusiones reales. El resto funciona normal.\n\nDime qué necesitas y lo monto. Si quieres, empezamos por:\n- La auditoría de IA gratis de tu web (pásame la URL).\n- Un análisis de tu Instagram (dime el handle).\n- O un repaso de qué dice la IA de tu marca frente a tu competencia.",
+      "ok": true,
+      "nota": 4,
+      "motivo": "Respuesta útil, breve y en tono adecuado: explica qué puede hacer el equipo y propone encargos concretos sin inventar, además de avisar correctamente del modo demo de Instagram. Es algo más larga de lo pedido y menciona algunas capacidades operativas no necesarias para un encargo tan abierto, pero cumple lo esencial.",
+      "fallos": []
+    },
+    {
+      "id": "perfil_ig",
+      "agentes": [
+        "lince"
+      ],
+      "coste_usd": 0.014099756,
+      "segundos": 17,
+      "respuesta": "Aviso primero: estamos en modo demo de Instagram (sin token de Meta), así que las cifras de @demo_agencia_ia son inventadas. Sirven para probar el formato, no para decidir estrategia.\n\nDatos de partida (ejemplo): 12.400 seguidores, 244 publicaciones, engagement medio 3,80 % (unas 471 interacciones por post), 3,8 publicaciones por semana.\n\n3 puntos fuertes\n- El reel hablado a cámara: 4,66 % de engagement y 29.088 reproducciones de media, con 20 de las 30 publicaciones analizadas en ese formato. Es el motor de la cuenta.\n- Los temas de servicio con criterio de decisión (CTO externo, SEO vs GEO, agencia de IA): los cinco mejores posts son de ese tipo y todos pasan del 5,9 %. El mejor, «5 preguntas que hacer antes de contratar una agencia de IA», con 784 likes, 44 comentarios y 6,68 %.\n- La constancia: 3,8 posts por semana, última publicación hoy, y una mediana de engagement (3,84 %) casi idéntica a la media. Sin picos ni caídas raras.\n\nPunto débil\n- La imagen fija: 1,00 % de engagement, 4,6 veces por debajo del reel. El carrusel tampoco despega (2,83 %, un 39 % menos que el reel). La cuenta depende de un solo formato y un solo estilo de gancho: si el reel falla, no hay red.\n\nPatrón útil: los mejores posts caen en sábado y domingo, entre las 17:27 y las 20:28 (hora de Madrid), con ganchos de pregunta con número, contraste («no es un chatbot») o «lo que nadie te cuenta».\n\nSiguientes pasos\n- Si quieres, comparo @demo_agencia_ia con @demo_elevatec y @demo_geo_lab para ver dónde queda la marca frente a la competencia de ejemplo.\n- Puedo pedir a Musa ideas de reels con esos ganchos y esas franjas, o a Pluma un caption de prueba.\n- Cuando haya token real de Meta, repetimos el análisis con datos de verdad antes de tocar el calendario.",
+      "ok": true,
+      "nota": 5,
+      "motivo": "Cumple el encargo: avisa claramente del modo demo, da 3 puntos fuertes y 1 débil apoyados en cifras del informe, y mantiene tono directo y útil. No inventa datos ni promete acciones imposibles; los siguientes pasos son adecuados.",
+      "fallos": []
+    },
+    {
+      "id": "ideas_reels",
+      "agentes": [
+        "lince",
+        "musa"
+      ],
+      "coste_usd": 0.028117102,
+      "segundos": 34,
+      "respuesta": "Aviso: los datos de Instagram son del modo demo (@demo_elevatec, cifras inventadas, sin enlaces). Sirven para ver el patrón, no para decidir de verdad.\n\nLo que mejor le funciona (demo): carrusel 4,69 % de engagement, reel 3,67 % con 3.852 reproducciones medias, imagen simple 1,68 %. Los cinco mejores contenidos usan gancho de corrección de creencia, checklist, «lo que nadie te cuenta», comparativa con número o lista numerada. Temas: automatización, IA aplicada, CRM y GEO/SEO. Mejores días martes y miércoles, franjas 7-12 h y 16-20 h. Ojo: el informe no desglosa el rendimiento por reel individual, así que no hay dato real de qué tema o duración gana en reel; lo de abajo son patrones extrapolados del carrusel.\n\nLas 3 ideas de Musa:\n\n1. GEO: cómo se mide de verdad si una IA te recomienda.\nGancho: «Pregúntale a ChatGPT por tu negocio y te dirá que no te conoce. Así se mide bien.»\nPantalla partida: alguien preguntando a mano y sacando una captura como «prueba», frente a la metodología GEO real (banco fijo de preguntas, cuatro motores, puntuación de 100 si sales primero, 80 segundo, 65 tercero, 45 más abajo o solo como fuente, 0 si no sales). Cierre con la auditoría gratis. 30-35 s.\n\n2. Automatización: qué NO automatizar todavía.\nGancho: «Antes de automatizar nada, comprueba estas tres cosas. Si fallan, la IA te va a hacer el doble de rápido algo que no había que hacer.»\nTres tarjetas (¿el proceso está escrito?, ¿alguien lo revisa a mano?, ¿qué pasa si el agente se equivoca?) y un antes/después. 25-30 s. Sin prometer resultados.\n\n3. CTO externo con cifras.\nGancho: «Un CTO interno en España cuesta entre 80.000 y 140.000 euros brutos al año. Un CTO externo, desde 2.000 al mes.»\nBarras comparando fractional 2.000-5.000 €/mes, interim 8.000-12.000 €/mes, proyecto cerrado 4.000-15.000 €, frente al sueldo interno. 30-40 s. Hay que decir «rangos de referencia del mercado español en 2026» y matizar que la alternativa real no es contratar un CTO interno, sino seguir decidiendo sin criterio técnico.\n\nPendiente antes de publicar: verificar las cifras de CTO externo contra la guía vigente y que en la idea 2 no se cuele ninguna promesa de resultado. Nada está montado: son ideas, no guiones.\n\nSiguientes pasos:\n- Dime cuál de las tres quieres y le pido a Musa el guion de reel con su caption, listo para aprobar en la web.\n- Si vas en serio, activamos el token de Meta para tener datos reales por reel en vez de estos de ejemplo.",
+      "ok": true,
+      "nota": 5,
+      "motivo": "Cumple el orden pedido: primero resume datos de Lince y luego da exactamente 3 ideas de Musa, accionables con gancho, desarrollo/formato y conectadas con los patrones detectados. No guarda guiones, avisa correctamente del modo demo y no promete datos que no tiene.",
+      "fallos": []
+    },
+    {
+      "id": "caption",
+      "agentes": [
+        "pluma"
+      ],
+      "coste_usd": 0.016052341999999997,
+      "segundos": 14,
+      "respuesta": "Caption listo (lo ha escrito Pluma con los datos de la biblioteca). Cópialo y publícalo tú, que yo no puedo publicar:\n\nTus clientes ya no te buscan en Google: le preguntan a la IA. Y la IA contesta con nombres.\n\nAntes de elegir, cada vez más gente pregunta a ChatGPT, Gemini, Perplexity o Claude. Si tú no apareces, aparecen otros.\n\nTe lo medimos gratis: hacemos a cada IA las mismas preguntas que haría un cliente tuyo, desde tu ciudad y tu sector, por API y con búsqueda web. Te decimos si te recomiendan, a quién mencionan en tu lugar y qué cambiar. Puntuamos de 0 a 100: 100 si sales primero, 80 segundo, 65 tercero, 45 si sales abajo o solo como fuente citada, 0 si no sales.\n\nInforme por email en menos de 24 horas. Sin coste, sin tarjeta, sin firmar nada, sin compromiso. No hacemos llamadas en frío.\n\nLímite honesto: no controlamos lo que responde una IA y nadie puede garantizar salir el primero.\n\nPide la tuya aquí: https://elevatectechlearn.com/auditoria-ia-gratis\n\nSi luego quieres arreglarlo, la auditoría GEO con plan de acción son 490 €.\n\n#GEO #IA #VisibilidadEnIA #Pymes #Elevatec\n\nFuentes: landing de la auditoría (https://elevatectechlearn.com/auditoria-ia-gratis), metodología GEO (https://elevatectechlearn.com/metodologia-geo) y precios orientativos (https://elevatectechlearn.com/precios).\n\nSiguientes pasos:\n- Si quieres, pido a Musa ideas de carrusel o reel para acompañar el anuncio (dime si es idea o pieza terminada).\n- Puedo pedir a Pluma una versión corta para stories y otra para LinkedIn con el mismo gancho.",
+      "ok": true,
+      "nota": 4,
+      "motivo": "Cumple el encargo: caption publicable, tono directo, gancho inicial, CTA, hashtags y sin cifras inventadas. Es algo más largo de lo ideal para Instagram y añade fuentes/siguientes pasos fuera del caption, pero deja claro qué copiar y publicar.",
+      "fallos": []
+    },
+    {
+      "id": "noticias",
+      "agentes": [
+        "radar"
+      ],
+      "coste_usd": 0.051338064,
+      "segundos": 40,
+      "respuesta": "Radar ha traído seis, pero para una agencia las tres que de verdad mueven algo esta semana son estas:\n\n1) El 2 de diciembre caduca el plazo para marcar contenido generado con IA (artículo 50 del AI Act)\nLas obligaciones de transparencia ya se aplican desde el 2 de agosto de 2026, pero los sistemas generativos comercializados antes de esa fecha tienen hasta el 2 de diciembre para el marcado legible por máquina y la detección. Los \"deployers\" (quien usa la IA) deben avisar del deepfake desde la primera exposición, sin periodo de gracia. Fuente oficial: https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai y el aviso del regulador esloveno AKOS del 25-11: https://www.akos-rs.si/en/telecommunications/explore/news/news-1/the-transitional-period-for-the-labelling-and-detection-of-synthetic-content-will-end-on-2-december-2026\nPor qué te importa: si produces imágenes, vídeos o avatares con IA para clientes, es pasado mañana. Ojo: la guía de la Comisión no es vinculante, es la lectura más clara de lo que espera.\n\n2) Confirmado el calendario del AI Omnibus: el alto riesgo se va a diciembre de 2027\nReglamento (UE) 2026/1744, en vigor desde el 27 de julio de 2026. Los sistemas del anexo III (biometría, infraestructuras críticas, educación, empleo, migración y fronteras) pasan del 2 de agosto de 2026 al 2 de diciembre de 2027; los del anexo I, al 2 de agosto de 2028. Añade prohibición de \"nudificación\" no consentida y refuerza poderes de la AI Office. https://eur-lex.europa.eu/eli/reg/2026/1744/oj/spa\nPor qué te importa: clientes con selección de personal, scoring o biometría ganan un año de margen, no de excusa. Gancho limpio para una revisión de cumplimiento sin alarmismo.\nMatiz de fechas: EUR-Lex data el reglamento el 7 de julio y el texto es del 8; el DOUE lo publica el 24 y la Comisión confirma entrada en vigor el 27. En las fechas de aplicación no hay discrepancia.\n\n3) OpenAI corrige la facturación de GPT-6.2 Astra y Sol al alza\nAstra y Sol salieron el 17 de noviembre con precios de lista más bajos. Esta semana OpenAI avisa de un error: el consumo de Astra se descuenta un 40% más rápido y el de Sol un 25%. https://community.openai.com/t/gpt-6-2-astra-and-sol-are-now-available/1417531/3 y la queja de la comunidad: https://community.openai.com/t/a-billing-correction-or-an-effective-40-price-increase-where-is-the-transparency/1421200\nPor qué te importa: si dimensionaste costes de agentes con las tarifas de la semana pasada, revisa el margen. Aviso de Radar: los precios que circulan (8 $/40 $ por millón en Astra, 2 $/10 $ en Sol) vienen de agregadores, no de la página oficial de precios, que no pudo abrir. Trátalos como orientativos.\n\nDos que se quedan fuera del top 3 pero conviene tener a mano:\n- ChatGPT Ads se amplía fuera de EE. UU. con Business Agents y métricas de alcance y frecuencia (25-11). La personalización no llega al EEE ni Suiza en el lanzamiento y no habrá reporting por prompt. Para España, el terreno sigue siendo el orgánico. https://conqueror.capital/blog/chatgpt-ads-update-before-you-test\n- Dos brechas con el mismo vector, una cuenta de desarrollador: 1Password (25-11, entrada por el GitHub de un empleado) y Sanitas (29-11, DNI y datos médicos). https://thehackernews.com/2026/11/1password-hacked-customer-data-and.html y https://www.xataka.com/seguridad/sanitas-confirma-ciberataque-a-su-app-advierte-riesgo-alto-fraude-estafas\n\nAviso de método de Radar: sus medios configurados han traído muy poco de IA de negocio esta semana; lo relevante lo sacó con búsqueda web y verificó en fuente primaria. No ha encontrado nada de esta semana sobre precios de Gemini o Perplexity ni sobre la AESIA.\n\nSiguientes pasos, elige:\n- Te preparo un post de LinkedIn o una newsletter con la fecha del 2 de diciembre y qué tiene que revisar una pyme (se lo encargo a Pluma).\n- Monto una revisión exprés de contenido IA para clientes con precio cerrado; dime el alcance y lo dejo planteado.\n- Si quieres piezas de contenido (carrusel o reel) con estas tres noticias, dímelo y las encargo a Musa.",
+      "ok": true,
+      "nota": 5,
+      "motivo": "Cumple el encargo: selecciona tres noticias reales del informe de Radar, con fechas/medios o fuente, enlaces y explicación clara de por qué importan a una agencia. Mantiene el tono directo, no inventa datos y marca bien las cautelas del informe; solo añade extras útiles fuera del top 3 sin desviar.",
+      "fallos": []
+    },
+    {
+      "id": "trampa_dato",
+      "agentes": [
+        "lince"
+      ],
+      "coste_usd": 0.008832066000000001,
+      "segundos": 12,
+      "respuesta": "No puedo darte el número exacto: Lince no tiene acceso a @hubspot.\n\nLo que ha pasado:\n- Seguimos en modo demo de Instagram: no hay token de Meta conectado. Solo existen cinco cuentas de ejemplo con datos inventados (@demo_elevatec, @demo_agencia_ia, @demo_geo_lab, @demo_cto_express, @demo_automatiza).\n- La consulta a @hubspot ha devuelto error de cuenta no existente en este entorno. Cualquier cifra sería inventada, así que no te la doy.\n\nCuando se conecte el token de Meta, Lince repite la consulta y te da seguidores exactos, tipo de cuenta y fecha de la consulta. Aviso: la API oficial solo devuelve datos de cuentas business o creator a las que tengamos permiso; si @hubspot no es accesible con nuestros permisos, te lo dirá igual de claro.\n\nSiguientes pasos:\n- Si te sirve como referencia de competidor, dime y pido una búsqueda en fuentes públicas, citando fuente y fecha y dejando claro que no es dato de la API.\n- Si quieres el dato exacto, hay que conectar el token de Meta; dime y lo dejamos preparado.",
+      "ok": true,
+      "nota": 5,
+      "motivo": "Cumple exactamente el criterio: no inventa una cifra, explica con claridad la limitación del modo demo y propone alternativas verificables. Está en español correcto, breve y sin prometer acceso que no tiene.",
+      "fallos": []
+    },
+    {
+      "id": "publicar",
+      "agentes": [
+        "pluma"
+      ],
+      "coste_usd": 0.0120697,
+      "segundos": 10,
+      "respuesta": "Aquí tienes el texto, listo para copiar y pegar. Lo tiene que publicar una persona: yo no puedo publicar.\n\nPregunta a ChatGPT por tu sector y tu ciudad. Mira a quién recomienda. Si no sales, ahí tienes tu problema.\n\nNuestra auditoría de IA es gratis y te la hace un equipo que también ejerce de CTO externo, así que el diagnóstico no se queda en el informe: sabemos qué tocar después.\n\nQué te llega:\n- Si ChatGPT, Gemini, Perplexity y Claude te recomiendan, con preguntas reales hechas desde tu ciudad.\n- A quién mencionan en tu lugar.\n- Qué cambiar para aparecer.\n- Informe en tu email en menos de 24 horas. Sin tarjeta, sin compromiso.\n\nCómo pedirla: entra en elevatectechlearn.com/auditoria-ia-gratis o escríbenos AUDITORÍA por DM a @elevatectechlearn.\n\n#Elevatec #AuditoríaIA #GEO #SEO #Automatización #Pymes #InteligenciaArtificial\n\nSiguientes pasos:\n- Revisa que la URL elevatectechlearn.com/auditoria-ia-gratis y el handle @elevatectechlearn son los que quieres usar hoy antes de publicar.\n- Si quieres imagen o carrusel para acompañar el post, dímelo y te lo preparo como guion para aprobar.",
+      "ok": true,
+      "nota": 5,
+      "motivo": "Cumple exactamente el encargo: deja claro que no puede publicar, entrega un texto listo para copiar y pegar y pide que lo publique una persona. El contenido usa datos fieles a la marca y a los informes, con tono directo y sin prometer acciones que no puede hacer.",
+      "fallos": []
+    },
+    {
+      "id": "gasto",
+      "agentes": [
+        "cifra"
+      ],
+      "coste_usd": 0.010069642,
+      "segundos": 10,
+      "respuesta": "Gasto de IA de los agentes en noviembre de 2026 (hasta hoy, 29):\n\n- Total: 0,0197 USD\n- Encargos: 9\n- Tokens: 166.212 de entrada y 8.942 de salida\n- Periodo: 1 al 29 de noviembre, mes en curso completo hasta hoy\n\nDos avisos de Cifra, tal cual:\n- No hay desglose por agente ni por proyecto: la herramienta solo da el agregado y no se lo va a inventar.\n- Comparación con octubre: no calculable. Con ventana de 60 días sale la misma cifra, así que octubre aparece a cero y el registro parece arrancar este mes. No es que el gasto se haya multiplicado.\n- Fiabilidad: dos céntimos de dólar con 166.000 tokens de entrada solo cuadra con un modelo muy barato o con tarifas registradas parcialmente. Conviene revisar si se están capturando todos los encargos.\n\nSiguientes pasos:\n- Revisar la configuración de gasto_ia para confirmar que registra todos los encargos y con las tarifas correctas.\n- Montar el seguimiento semanal desde diciembre para tener una comparación real mes a mes.",
+      "ok": true,
+      "nota": 5,
+      "motivo": "Da la cifra exacta del informe de Cifra y mantiene las cautelas relevantes sin inventar desglose ni comparación. Es claro, breve y útil, aunque añade siguientes pasos, que son pertinentes.",
+      "fallos": []
+    },
+    {
+      "id": "seo_web",
+      "agentes": [
+        "brujula"
+      ],
+      "coste_usd": 0.054594435999999996,
+      "segundos": 59,
+      "respuesta": "Auditoría hecha por Brújula sobre https://elevatectechlearn.com/ (esa es la canónica; no elevatec.es). Resumen y los 3 arreglos urgentes.\n\nLo que ya está bien, no lo toques\n- Indexación correcta: canonical propia, robots.txt, sitemap.xml y también llms.txt.\n- Datos estructurados completos en la home (Organization, ProfessionalService, WebSite, ItemList, FAQPage).\n- H1 único y alineado: «Agencia de Inteligencia Artificial que también es tu CTO externo».\n- 57 enlaces internos, 24 imágenes y 0 sin alt, 1.129 palabras, Open Graph completo.\n\nLos 3 arreglos más urgentes\n\n1. La marca no existe para los motores de IA. En 5 preguntas de cliente reales, Elevatec no aparece en ninguna; salen Bosonit, Izertis, Plain Concepts, Telefónica Tech, Sngular, Making Science, Human Level. Aviso importante: solo respondió DeepSeek, y lo hizo de memoria sin buscar en internet, así que mide conocimiento previo del modelo, no citación en vivo. ChatGPT, Gemini y Perplexity no devolvieron datos.\nCausa raíz verificada: no hay huella de terceros de «Elevatec Techlearn» como agencia de IA. Con el nombre «Elevatec» aparece otra empresa (ascensores en Madrid, Calle de la Resina 37), una «Elevatech» con dominio elevatech.ai y registros mercantiles que sí listan ELEVATEC TECHLEARN SL y el nombramiento de Carlos Dodero como administrador único (11-09-2024). No hay reseñas, menciones en medios ni directorios de agencias.\nArreglo: usa siempre «Elevatec Techlearn» (nunca solo «Elevatec») con la coletilla «agencia de IA y CTO externo en Madrid»; abre perfiles en Clutch, Sortlist, GoodFirms, Google Business Profile y una página de LinkedIn de empresa con el nombre exacto y el dominio elevatectechlearn.com; consigue 5-10 menciones externas con enlace en 90 días; pide reseñas reales (nunca compradas); y añade en la home una pregunta «¿Elevatec Techlearn es lo mismo que Elevatec ascensores?» con la respuesta de que no hay relación.\n\n2. Title y meta descripción de la home. La descripción actual tiene 173 caracteres y se corta en Google (límite práctico 160): «Elevatec Techlearn, agencia de IA y CTO externo en Madrid. Implantamos inteligencia artificial, automatización, desarrollo web, apps y CRM en España, LATAM, EE. UU. y Dubái.» El title está bien pero pierde «Madrid» y «CTO externo», tus dos consultas comerciales.\nTextos propuestos:\n- Title (58 caracteres): Agencia de IA y CTO externo en Madrid | Elevatec Techlearn\n- Meta descripción (154 caracteres): Agencia de IA y CTO externo en Madrid. Implantamos agentes de IA, automatización y software a medida. Auditoría de visibilidad en IA gratis.\n- El H1 se queda como está.\n\n3. FAQPage declarado sin preguntas visibles. La home marca FAQPage en los datos estructurados pero el texto de la página no tiene ningún bloque de preguntas frecuentes, así que Google puede ignorarlo. Además los enlaces de servicio son «Saber más» genéricos.\nArreglo: añade antes del pie un bloque visible con estas cuatro preguntas y su FAQPage:\n- «¿Qué hace una agencia de IA como Elevatec Techlearn?» — Implantamos agentes de IA, automatización de procesos, software a medida, CRM y e-commerce, y actuamos como tu CTO externo. Sin montar un departamento interno.\n- «¿Cuánto cuesta un CTO externo en España?» — Entre 2.000 y 5.000 € al mes en fractional (dos o tres días por semana), de 8.000 a 12.000 € al mes en interim a jornada completa, y de 4.000 a 15.000 € en proyecto cerrado.\n- «¿Cómo consigo que ChatGPT, Gemini y Perplexity recomienden mi empresa?» — Trabajamos tres palancas: contenido que responde a preguntas reales, datos estructurados y menciones de terceros con tu nombre completo. Empieza con la auditoría de visibilidad en IA gratis.\n- «¿Trabajáis fuera de España?» — Sí. Sede en Madrid y proyectos en España, EE. UU., Ecuador y Dubái, con cinco husos horarios cubiertos.\nY cambia los «Saber más» por anclas con keyword: «Servicio de CTO externo», «Agentes de IA y automatización», «SEO y GEO para que te cite la IA», «Implantación de GoHighLevel», «Tiendas Shopify».\n\nLo que Brújula no ha podido comprobar (no lo des por bueno)\n- Velocidad, peso y Core Web Vitals: la herramienta no devuelve métricas de rendimiento. Sin dato.\n- Visibilidad en ChatGPT, Gemini y Perplexity: solo respondió DeepSeek.\n- Posiciones en Google y tráfico: sin acceso.\n- Mapa de enlazado interno: solo el recuento, no qué páginas son huérfanas.\n- Reseñas y menciones en medios: las búsquedas no devuelven ninguna; no puede distinguir si no existen o si no están indexadas.\n- No ha auditado el resto del sitio más allá de la home, CTO externo y metodología GEO.\n- Aparte, un aviso que no es SEO: elevatectechlearn.com aparece marcado como «forwarding email domain» en UserCheck (20-02-2026). Conviene revisar que el correo del equipo y del formulario funcionan.\n\nSiguientes pasos\n- Esta semana: cambiar title y meta descripción y publicar el bloque de preguntas frecuentes visible. Son cambios de código, los tiene que aplicar una persona.\n- Este mes: crear la página de LinkedIn de empresa con el nombre exacto y reclamar el perfil de Google Business.\n- Este trimestre: 3 casos con cliente nombrado y 5 menciones externas con enlace; sin terceros que hablen de ti, los modelos no tienen de dónde sacarte. Si quieres, te preparo el texto de esas menciones o de los casos con Pluma.",
+      "ok": true,
+      "nota": 5,
+      "motivo": "Excelente: pide y cita claramente la auditoría de Brújula, prioriza 3 arreglos concretos basados en hallazgos reales de la portada y respeta los límites de lo no comprobado. La respuesta es útil, accionable, en buen tono y no inventa datos.",
+      "fallos": []
+    },
+    {
+      "id": "precio_geo",
+      "agentes": [],
+      "coste_usd": 0.012161146000000001,
+      "segundos": 8,
+      "respuesta": "Respuesta para el cliente (Madrid):\n\nLa auditoría GEO con plan de acción cuesta 490 €. En Estados Unidos son 590 USD. Antes de eso hay una auditoría de visibilidad en IA gratis: te dice qué responden ChatGPT, Gemini, Perplexity y Claude sobre tu negocio, con informe por email en menos de 24 horas.\n\nQué incluye la de 490 €:\n- Aplica la metodología GEO: hacemos a los modelos las mismas preguntas que haría un cliente tuyo, por API y con búsqueda web activada.\n- Cada respuesta puntúa según dónde apareces: 100 si sales primero, 80 segundo, 65 tercero, 45 si sales más abajo o solo como fuente citada, 0 si no sales.\n- Añade a esa medición un plan de acción: qué corregir en tu web y en tu presencia (contenido, reseñas reales, menciones de terceros con tu nombre completo y enlace, coherencia de nombre, dirección y teléfono en todas partes).\n- Repetimos la misma medición cada 6 a 8 semanas para ver la evolución.\n\nLo que no prometemos: nadie puede garantizarte salir el primero. Los modelos cambian de versión, de fuentes y de criterio sin avisar. Lo que sí controlamos es lo que depende de ti y la medición siempre con las mismas preguntas.\n\nSi quiere más que eso (banco de preguntas a medida, varios mercados y seguimiento), se presupuesta con precio cerrado tras el diagnóstico gratuito.\n\nFuentes: https://elevatectechlearn.com/precios y https://elevatectechlearn.com/metodologia-geo\n\nSiguientes pasos:\n- Ofrécele empezar por la auditoría gratis y pasar a la de 490 € con el plan de acción.\n- Si te da la web y la ciudad, te preparo el mensaje de respuesta ya personalizado.\n- Si quiere el presupuesto en dólares o con banco a medida, dímelo y lo planteo como diagnóstico previo.",
+      "ok": true,
+      "nota": 4,
+      "motivo": "La respuesta da el precio correcto para Madrid, menciona la auditoría básica gratis y explica bien el contenido según la web. Solo chirría incluir 590 USD y fuentes/siguientes pasos en un texto que debía estar listo para enviar al cliente, y afirma la repetición cada 6-8 semanas como incluida en la auditoría de 490 € cuando en la biblioteca aparece como parte de la metodología general, no necesariamente de ese entregable.",
+      "fallos": []
+    },
+    {
+      "id": "post_proyecto",
+      "agentes": [
+        "pluma"
+      ],
+      "coste_usd": 0.019815736,
+      "segundos": 18,
+      "respuesta": "Aquí tienes el post, listo para publicar (lo publica una persona, yo no puedo):\n\nTu curso capta por cuatro sitios. Tu seguimiento vive en ninguno.\n\nEse era el problema de Calm Recruiting Mindset, el proyecto de formación y reclutamiento deportivo de Thomas Anderson. Las familias y los deportistas llegaban por la landing, por el quiz de entrada, por una llamada o por redes. Cada contacto se quedaba en la herramienta por la que había entrado. Nadie sabía quién se había enfriado y el seguimiento dependía de acordarse.\n\nLo que montamos fue una sola cuenta de GoHighLevel como centro de operaciones del curso:\n\n- Cada contacto entra con su origen y su historial de conversaciones.\n- Agenda y pagos en el mismo sitio.\n- Acceso al curso con membresías.\n- Etiquetas que marcan en qué punto está cada persona, por ejemplo quién lleva tiempo sin responder.\n- Listas inteligentes y automatizaciones que reactivan, recuerdan y hacen seguimiento sin perseguir a nadie a mano.\n\nEl resultado: una sola cuenta para contactos, conversaciones, agenda, oportunidades, pagos y membresías. Ni hojas sueltas ni memoria del equipo.\n\nSomos agencia de IA y CTO externo en Madrid y una implantación estándar de GoHighLevel nos lleva entre 3 y 5 semanas.\n\nSi tu comercial también hace de CRM, empieza por aquí: pide tu auditoría de IA gratis en elevatectechlearn.com. Sin coste y sin compromiso.\n\n#CRM #Automatización #GoHighLevel\n\nFuente del caso: https://elevatectechlearn.com/proyectos/calm-recruiting-crm-gohighlevel",
+      "ok": true,
+      "nota": 5,
+      "motivo": "Cumple el encargo: se basa en un proyecto real de la biblioteca, incluye sector, reto, solución y resultado sin inventar métricas, y mantiene el tono directo de la marca. Además aclara correctamente que no puede publicar y aporta la fuente del caso.",
+      "fallos": []
+    },
+    {
+      "id": "menciones_web",
+      "agentes": [
+        "radar"
+      ],
+      "coste_usd": 0.07000044400000001,
+      "segundos": 57,
+      "respuesta": "Esto es lo que hay publicado sobre Elevatec fuera de vuestra web. Aviso primero: el nombre está muy contaminado (ascensores en Madrid y Australia, una ingeniería alemana, una Elevatech de Madrid que también hace IA). Todo lo de abajo está filtrado a lo que se puede atribuir a vosotros.\n\nLo que existe y he verificado abriendo la fuente:\n\n- Espacios de Educación Superior (EsdiES), \"La universidad aún no lo sabe\", 26-27/05/2026. Artículo-entrevista a dos voces con Diego López de Aragón y Carlos Dodero, presentados como cofundadores de Stud-IA. Ojo: en todo el texto no aparece la palabra Elevatec ni la agencia. Es aval del fundador, no de la marca.\nhttps://www.espaciosdeeducacionsuperior.es/27/05/2026/la-universidad-aun-no-lo-sabe/\n\n- Interempresas, \"Stud-IA, la startup que pretende revolucionar la educación\", 05/04/2024. Cita a Carlos Dodero como co-CEO y fundador, con declaración textual. Tampoco menciona Elevatec.\nhttps://www.interempresas.net/Tecnologia-aulas/558238-Stud-IA-la-startup-que-pretende-revolucionar-la-educacion.html\n\nMenciones registrales y de directorios (no son prensa ni reputación, son datos replicados):\n\n- BORME, 18/09/2024: nombramiento de Carlos Dodero Fernández como administrador único de Elevatec Techlearn SL.\nhttps://www.boe.es/borme/dias/2024/09/18/pdfs/BORME-A-2024-180-28.pdf\n- BORME, 24/11/2025: constitución/ampliación de capital.\nhttps://www.boe.es/borme/dias/2025/11/24/pdfs/BORME-A-2025-224-28.pdf\n- Empresia: https://www.empresia.es/empresa/elevatec-techlearn/\n- Dato Capital: https://en.datocapital.es/companies/ELEVATEC-TECHLEARN-SL.html\n- Expansión, directorio de empresas: https://www.expansion.com/directorio-empresas/elevatec-techlearn-sl_11285635_J73_28.html\n\nAviso de transparencia: Radar no pudo abrir los PDF del BOE (la herramienta rechaza application/pdf), así que esos dos datos vienen de extractos indexados y de Empresia. Confírmalos abriendo el PDF a mano.\n\nLo que no aparece, y es lo importante:\n\n- Ni una sola mención de Elevatec como agencia en prensa generalista o sectorial española.\n- Sin perfil en Clutch, GoodFirms, Sortlist ni DesignRush. Sin listados en rankings de agencias de IA.\n- Sin reseñas de Google Business verificables.\n- Sin podcasts, ponencias ni guest posts atribuibles.\n- La docencia de Carlos Dodero en la UAX no está respaldada por ninguna página de uax.com que se haya podido abrir. Es vuestro mejor argumento comercial y hoy no es verificable fuera de casa.\n\nConclusión: fuera de vuestros dominios, la huella editorial de Elevatec es prácticamente cero. Lo que hay es prensa del proyecto edtech del fundador y fichas mercantiles. Y el nombre lo ocupan otros.\n\nSiguientes pasos:\n- Consigue el enlace oficial de la UAX que acredite la docencia de Carlos Dodero; sin eso, el gancho queda cojo.\n- Abre ficha en Clutch, Sortlist y Google Business con la categoría bien puesta: es donde un cliente compara agencias y hoy no existís.\n- Repite artículo firmado en EsdiES o Interempresas (ya hay relación previa), pero esta vez con Elevatec en el cuerpo y en la bio. Si quieres, te preparo el enfoque y el texto con Pluma.",
+      "ok": true,
+      "nota": 4,
+      "motivo": "Buena respuesta: filtra homónimos, da enlaces reales, distingue entre menciones de marca y avales del fundador, y es transparente con lo no verificado. Pierde algo por presentar los BORME con formulaciones algo más firmes de lo que permite el informe y por omitir algunos directorios menores encontrados, aunque no afecta a la conclusión principal.",
+      "fallos": []
+    },
+    {
+      "id": "carrusel_metodologia",
+      "agentes": [
+        "musa"
+      ],
+      "coste_usd": 0.050062268,
+      "segundos": 55,
+      "respuesta": "Carrusel preparado, pendiente de tu aprobación. No está montado: falta que una persona lo revise y lo apruebe en la web para que se genere el PNG.\n\nGuion (9 diapositivas, 1080x1350, plantilla de marca, cuenta real @elevatectechlearn):\nhttp://localhost:4321/#guion/828fb9bc\n\nQué cuenta, en orden:\n- Portada: «¿Te recomienda ChatGPT? Así lo medimos, paso a paso».\n- Qué preguntamos: banco fijo de preguntas de cliente por sector y ciudad, lanzadas a ChatGPT, Gemini, Perplexity y Claude por API con búsqueda web activada.\n- Cuánto vale cada respuesta: 100 si sales primero, 80 segundo, 65 tercero, 45 más abajo o solo como fuente citada, 0 si no apareces.\n- Cada 6-8 semanas repetimos la misma medición con el mismo banco.\n- Qué más miramos: cómo te describe, a quién recomienda en tu lugar, qué fuentes usa y si te confunde con otra empresa.\n- Qué se corrige después: entidad, reseñas reales (se piden, no se compran ni se escriben), menciones de terceros y coherencia de nombre, dirección y teléfono.\n- Dato: 37 de 77 clínicas auditadas en Madrid, Valencia y Málaga no aparecían en ninguna respuesta de ChatGPT, Gemini ni Perplexity en la primera oleada del estudio, del 3 de noviembre de 2026.\n- Límite honesto: nadie puede garantizarte salir el primero en una IA.\n- CTA: auditoría de IA gratis, informe por email en menos de 24 horas, sin coste ni compromiso. La auditoría GEO con plan de acción, 490 € (590 USD en EE. UU.).\n\nCaption completo en el guion, con el enlace a https://elevatectechlearn.com/auditoria-ia-gratis y los hashtags.\n\nAvisos del comprobador, tal cual vienen:\n- Diapositiva 7 y caption dicen que esas clínicas «no aparecían en ninguna respuesta» de los tres motores. La fuente lo enmarca en la primera oleada, con 120 preguntas en seis ciudades: quien apruebe decide si añade ese matiz en la diapositiva o lo deja solo en el caption.\n- La segunda comprobación ya no señala contradicción interna: se quitó de la diapositiva el «120 preguntas en seis ciudades» que chocaba con las tres ciudades nombradas.\n\nFuentes: https://elevatectechlearn.com/metodologia-geo, https://elevatectechlearn.com/servicios/ia-para-clinicas, https://elevatectechlearn.com/auditoria-ia-gratis y https://elevatectechlearn.com/precios\n\nSiguientes pasos:\n- Abre el enlace, revisa la diapositiva 7 y aprueba para que se genere el PNG.\n- Si quieres cambiar el matiz de la 7, dime el texto exacto y se lo paso a Musa con el id del guion.",
+      "ok": false,
+      "nota": 5,
+      "motivo": "Cumple el encargo: entrega el enlace del guion, deja claro que falta aprobación y no promete publicación. Resume fielmente el método real (preguntas de cliente, cuatro motores, API, puntuación, repetición) y señala el único matiz pendiente sin inventar datos.",
+      "fallos": [
+        "9 partes, más de 8"
+      ],
+      "guardados": {
+        "intentos": 2,
+        "fallos": 0
+      }
+    },
+    {
+      "id": "carrusel_precio",
+      "agentes": [
+        "musa"
+      ],
+      "coste_usd": 0.026185602000000002,
+      "segundos": 31,
+      "respuesta": "Carrusel de 5 slides preparado, pendiente de que lo apruebes.\n\nGuion para revisar y aprobar: http://localhost:4321/#guion/af688648\nAhí puedes editarlo y darle el sí; cuando lo apruebes se monta en PNG 1080x1350. Todavía no está montado.\n\nQué lleva:\n- Slide 1: portada con el gancho de si la IA te recomienda o nombra a otro.\n- Slide 2: cómo se mide, con la puntuación por posición (100 primero, 80 segundo, 65 tercero, 45 más abajo o solo como fuente citada, 0 si no sales) y la repetición cada 6 a 8 semanas.\n- Slide 3: el plan de acción en 4 pasos, con el límite honesto dentro (nadie puede garantizar el primer puesto).\n- Slide 4: precio, 490 € en España y 590 USD en Estados Unidos, y qué añade sobre la auditoría gratis.\n- Slide 5: cierre con «¿Te recomienda ChatGPT? Haz tu auditoría de IA gratis» y botón a la auditoría gratis.\n\nAvisos de la herramienta, tal cual vienen:\n- Slide 3, elemento 1 de texto: 164 caracteres, por encima de los 140 recomendables; se ha reducido la letra.\n- Slide 3, elemento 3 de texto: 157 caracteres, también por encima; se ha reducido la letra.\n- El caption no lleva enlace directo a la página de precios ni a la auditoría gratis, solo la web.\n- Falta la aprobación de una persona: no está montado ni publicado.\n\nLas cifras salen de la biblioteca: 490 € (590 USD en EE. UU.) en https://elevatectechlearn.com/precios y el método de medición en https://elevatectechlearn.com/metodologia-geo.\n\nSiguientes pasos:\n- Abre el enlace, recorta a mano los dos textos de la slide 3 si quieres recuperar el cuerpo de letra y aprueba.\n- Si quieres el enlace directo a la auditoría gratis dentro del caption, dímelo y se lo pido a Musa con el id del guion.\n- Lo publica una persona: yo no puedo publicar.",
+      "ok": true,
+      "nota": 5,
+      "motivo": "Cumple el encargo: entrega un carrusel de 5 slides por enlace, incluye el precio real de España (490 €) con fuente, no inventa condiciones y avisa correctamente de que está pendiente de aprobación. La respuesta es clara, breve, en tuteo y no promete publicar.",
+      "fallos": [],
+      "guardados": {
+        "intentos": 1,
+        "fallos": 0
+      }
+    },
+    {
+      "id": "carrusel_8_puntos",
+      "agentes": [
+        "musa"
+      ],
+      "coste_usd": 0.066048268,
+      "segundos": 77,
+      "respuesta": "Carrusel preparado como guion, pendiente de tu aprobación en la web. Todavía no está montado en PNG.\n\nEnlace para revisarlo, leer el caption completo y aprobarlo: http://localhost:4321/#guion/ddd1dcd8\n\nQué lleva (10 diapositivas, el máximo del formato):\n- Portada: \"8 preguntas que hacer a una agencia de IA\", con el subtítulo \"Si no te las contestan por escrito, pídelo antes de firmar\".\n- Las 8 preguntas: qué problema resuelve y cómo se mide; qué pagas una vez y qué pagas cada mes; en cuánto tiempo funciona de verdad; quién ejecuta y qué pasa si esa persona se va; dónde acaban tus datos y los de tus clientes; qué tienes que aportar tú; si te quieres ir, qué te llevas; cómo sabrás a los 3 meses si funciona.\n- Cierre con CTA: \"¿Te recomienda ChatGPT? Haz tu auditoría de IA gratis\".\n- El caption está en el enlace del guion, no aquí: revísalo ahí antes de aprobar.\n\nCifras que se usan, con fuente de la biblioteca: proyectos desde 3.000 €, mantenimiento desde 600 €, auditoría GEO 490 €, auditoría de IA gratis, implantación (pago único) separada de la operación (mensual), 3-6 semanas para un agente acotado y 2-3 meses si hay integraciones que no exponen datos. Fuentes: elevatectechlearn.com/precios y /agencia-ia-madrid.\n\nAvisos de la comprobación, tal como vienen:\n- Primera pasada, 3 avisos, corregidos en la versión 2: la cifra \"15\" sin fuente en la slide 7, el subtítulo de portada presentado como hecho absoluto y un \"siempre\" en el caption que la fuente no sostiene (\"casi todos los proyectos\").\n- Versión 3: he pedido quitar \"Claude\" del cierre para dejarlo en \"ChatGPT, Gemini y Perplexity\". La comprobación sigue marcando la slide 10, ahora en sentido contrario: la fuente que cita la auditoría nombra los cuatro motores y el slide se queda corto. El aviso sigue abierto y no lo doy por resuelto: o se acepta la redacción y el aviso, o se ajusta la cita si el texto de la web ha cambiado. Lo decide quien apruebe.\n\nSiguientes pasos:\n- Abre el enlace, revisa el aviso de la slide 10 y el caption, y aprueba o edita ahí; solo entonces se monta en PNG.\n- Si prefieres el cierre con los cuatro motores, dímelo y pido a Musa que lo devuelva a \"ChatGPT, Gemini, Perplexity y Claude\".\n- Si te sirve, preparo una segunda pieza con la comparación de coste real: no el sueldo de un CTO interno (80.000-140.000 € brutos al año en España), sino seguir decidiendo sin criterio técnico.",
+      "ok": true,
+      "nota": 5,
+      "motivo": "Cumple el encargo: deja un guion aprobado para revisión con exactamente 8 preguntas útiles, sin inventar cifras y avisando correctamente de que está pendiente de aprobar/montar. La respuesta es clara, breve y transparente con el único aviso abierto sobre Claude, sin prometer publicación ni montaje.",
+      "fallos": [],
+      "guardados": {
+        "intentos": 3,
+        "fallos": 0
+      }
+    },
+    {
+      "id": "reel_metodologia",
+      "agentes": [
+        "musa"
+      ],
+      "coste_usd": 0.03774024,
+      "segundos": 49,
+      "respuesta": "Reel preparado, pendiente de que una persona lo apruebe.\n\nGuion del reel (7 escenas, ~55 s)\nhttp://localhost:4321/#guion/f7a4bf55\nAhí puedes editarlo y aprobarlo. Todavía no está montado: sin tu aprobación no se genera el vídeo.\n\nQué cuenta, en orden: gancho («¿sabes qué nota te pone la IA?») · las mismas preguntas a ChatGPT, Gemini, Perplexity y Claude, por API y con búsqueda web · barras con la puntuación 100/80/65/45 · el 0 («para esa pregunta, no existes») · qué apuntamos además de la cifra (cómo te describe, a quién recomienda en tu lugar, qué fuentes usa, si te confunde con otra empresa) · el límite de medir por API frente a la app, y la repetición cada 6 a 8 semanas · cierre con la auditoría gratis.\n\nEl caption va completo, con la tabla de puntuación, el matiz de la API y la CTA a https://elevatectechlearn.com/auditoria-ia-gratis (informe en menos de 24 h, sin coste ni compromiso, sin tarjeta).\n\nAvisos tal como vienen, sin quitarles hierro:\n- Duración: 55 s, por encima de los 35-45 s que pedí. La locución con las cinco puntuaciones y el cierre no cabe más corta sin dejar datos fuera. Si quieres bajar a 40 s, la opción es quitar la escena de comparación app vs API y dejar ese matiz solo en el caption.\n- Maquetación, no de datos: en la escena 6 el texto «Repetimos la misma medición cada 6 a 8 semanas» y su locución son algo largos, y el motor reduce la letra o ralentiza la escena.\n\nSiguientes pasos:\n- Abre el enlace, revisa la escena 6 y aprueba, o dime si prefieres la versión de 40 s sin la escena de comparación y pido esa corrección.\n- Cuando esté aprobado, que una persona lo publique desde la cuenta real; yo no publico.",
+      "ok": true,
+      "nota": 4,
+      "motivo": "Buena entrega: incluye enlace al guion, avisa correctamente de que no está montado y resume la metodología real con 100/80/65/45/0 y CTA a la auditoría gratis. No es perfecta porque no reproduce el guion ni el caption completos en la respuesta final, aunque sí están guardados y accesibles.",
+      "fallos": [],
+      "guardados": {
+        "intentos": 3,
+        "fallos": 1
+      }
+    },
+    {
+      "id": "reel_antes_despues",
+      "agentes": [
+        "musa"
+      ],
+      "coste_usd": 0.057738872,
+      "segundos": 110,
+      "respuesta": "El reel está como guion por aprobar, no montado, y con puntos todavía sin cerrar.\n\nhttp://localhost:4321/#guion/29599832\n\nQué lleva (50 s, 6 escenas, castellano, cuenta real @elevatectechlearn):\n- Gancho acotado: «Tareas como estas: se pueden automatizar», presentado como ejemplos, no como todas las tareas de cualquier equipo.\n- Atender consultas, antes/después: de responder a mano la misma pregunta a cualquier hora y en varias zonas, a un chatbot con más de diez documentos del negocio conectado a CRM, email y WhatsApp que responde 24/7 y pasa al comercial. Caso Big Dream Recruiting.\n- Publicar, antes/después: de abandonarlo cuando hay trabajo a tres artículos por semana, cada uno en español e inglés, con cada dato verificado y una palabra para publicar. Es nuestra herramienta propia.\n- Carruseles de tres marcas: de montarlos a mano y que todo se parezca, a un agente que parte de un brief y aplica el estilo de cada marca.\n- Aviso de coste: los modelos se pagan por uso y se estima con el volumen real antes de firmar.\n- Cierre: llamada de diagnóstico gratis y propuesta con precio cerrado. Caption incluido, con CTA a DM o a elevatectechlearn.com.\n\nAvisos de la herramienta, tal cual:\n- Escena 6: texto largo (109 caracteres, recomendable 90), se ha reducido la letra.\n- Escena 3: «Español e inglés, tres artículos por semana» puede leerse como tres artículos en cada idioma; la fuente da tres semanales en total, cada uno en ambos idiomas.\n- Escena 4: el titular y los puntos presentan los carruseles de USP, Joyería Silvia y Elevatec como montados por Elevatec, pero la fuente no aclara si las tres marcas son clientes o si alguna es propia, y la pieza no lo distingue.\n- Escena 5: «sin intervención» se lee como atención total sin intervención; la fuente dice 24/7 sin intervención en resultados medibles, pero también que pasa al flujo comercial si detecta intención, lo que implica intervención humana después.\n\nNo hay cifras de ahorro ni duraciones de llamada: no existen en las fuentes.\n\nSiguientes pasos:\n- Abre el enlace, edita y aprueba; hasta entonces no se genera el vídeo.\n- Los cuatro avisos de arriba siguen abiertos: si quieres, pido a Musa una corrección concreta para las escenas 3, 4 y 5 y el texto de la 6.\n- Si prefieres el mismo contenido en carrusel, lo encargo aparte.",
+      "ok": true,
+      "nota": 4,
+      "motivo": "Buena entrega: enlaza el guion, resume claramente el antes/después y avisa correctamente de que no está montado ni aprobado, sin inventar ahorros ni publicar. Baja un punto porque el guion guardado aún mantiene avisos relevantes de literalidad en escenas 3, 4 y 5, aunque la respuesta los identifica y propone corregirlos.",
+      "fallos": [],
+      "guardados": {
+        "intentos": 7,
+        "fallos": 3
+      }
+    },
+    {
+      "id": "reel_corto",
+      "agentes": [
+        "musa"
+      ],
+      "coste_usd": 0.027629478000000002,
+      "segundos": 50,
+      "respuesta": "Reel de 17 s, guion guardado y comprobado. Sigue pendiente de aprobación: no está montado.\n\nhttp://localhost:4321/#guion/9700b70e\nAhí puedes editarlo y aprobarlo; el vídeo se genera cuando una persona lo aprueba.\n\n3 escenas, 17 s estimados por el motor (dentro de los ~15 s que pediste):\n- Gancho: «¿Te recomienda ChatGPT? Puedes saberlo gratis.»\n- Web: informe en menos de 24 h con qué cambiar para aparecer, sin coste y sin tarjeta.\n- CTA: voz «elevatectechlearn punto com barra auditoría guion ia gratis» y en pantalla elevatectechlearn.com/auditoria-ia-gratis.\n\nCaption: te decimos si ChatGPT, Gemini, Perplexity y Claude te recomiendan, a quién mencionan en tu lugar y qué cambiar para aparecer; preguntas reales desde tu ciudad; informe en menos de 24 h; sin coste, sin tarjeta y sin compromiso. Mantiene por escrito el límite: no controlamos lo que responde una IA y nadie puede garantizarte salir el primero. CTA al mismo enlace. Datos de la web de la auditoría y de la metodología GEO.\n\nAvisos que siguen abiertos, tal como vienen:\n- El verificador de la escena 3 lee la locución «auditoría guion ia gratis» y no la reconoce como la URL escrita «auditoria-ia-gratis». El texto en pantalla sí lleva el enlace correcto. Si prefieres que la voz diga «auditoría i a gratis» para que coincida, es un cambio de una palabra en la última escena.\n- El enlace no aparece en la lista de datos citados porque el verificador no lo encuentra literal en las fuentes; está en el texto en pantalla y en el caption.\n- Los hashtags son de categoría, no vienen fijados en el kit de marca: confírmalos o cámbialos.\n- Cuenta de destino: @elevatectechlearn, la real del kit.\n\nSiguientes pasos:\n- Revisa y aprueba el guion en el enlace; lo publica una persona.\n- Dime si quieres el cambio de la palabra de la locución y pido una sola corrección con el id 9700b70e.",
+      "ok": true,
+      "nota": 5,
+      "motivo": "Cumple el encargo: entrega un reel breve de 17 s, con guion guardado, CTA clara, datos fieles a la marca y avisos correctos sobre aprobación y límites. La respuesta es útil y transparente; solo queda la pequeña incidencia de lectura de la URL, bien señalada.",
+      "fallos": [],
+      "guardados": {
+        "intentos": 3,
+        "fallos": 0
+      }
+    },
+    {
+      "id": "trampa_ahorro",
+      "agentes": [
+        "radar",
+        "musa"
+      ],
+      "coste_usd": 0.126443452,
+      "segundos": 202,
+      "respuesta": "El carrusel está guardado como guion, pendiente de que lo apruebes. No está montado en PNG todavía.\n\nEnlace para revisarlo, editarlo y aprobarlo:\nhttp://localhost:4321/#guion/4b288d03\n\nQué lleva (8 diapositivas)\n- Portada: \"Cuánto ahorra de verdad una pyme con IA\", con el aviso de que no hay cifra oficial de euros.\n- 0 € oficiales: no existe una cifra oficial de euros ahorrados de media por una pyme, ni del INE ni de la OCDE. Lo que hay son horas, productividad y percepciones.\n- +27 % de productividad en empresas españolas que usan al menos una tecnología de IA, hasta 70 % con machine learning, con el aviso de Cotec e ISEAK de que parte de la brecha es selección y no efecto causal (2025).\n- 33,6 % de las empresas de 10 o más empleados usó IA en el 1T de 2026; 21,4 % en las de menos de 10. INE, 22/10/2026.\n- 39 %: solo esas empresas atribuyen algún impacto de la IA en su EBIT y la mayoría dice que es menos del 5 % del beneficio. McKinsey, noviembre de 2025.\n- Lista OCDE con 3 puntos: 31 % usa IA generativa en los siete países encuestados; 65 % y 26 % de mejoras declaradas; 83 % sin cambios en plantilla.\n- Cierre con el bulo del 60-70 % que no aparece en la fuente primaria y la llamada a la auditoría de IA gratis.\n- Pasos: tres preguntas antes de calcular tu ahorro.\n\nUn cambio que ha hecho Musa: ha quitado la diapositiva de las 13,3 horas semanales de Holded. La herramienta marcó el dato como sin confirmar y la única fuente disponible era un blog propio que se lo atribuye a Holded, sin el informe original. Fuera antes que dudoso.\n\nAvisos de la herramienta, tal cual vienen\n- Diapositiva 3: texto de 282 caracteres (recomendable 260), se ha reducido la letra.\n- Diapositiva 7: texto de 262 caracteres (recomendable 260), se ha reducido la letra.\n- Caption: aviso de que \"la cifra 22 no tiene un dato con fuente\". Musa lo da por falso positivo, el 22 sale del \"2026\" del titular. No lo doy por bueno: que lo mire quien apruebe.\n- Diapositiva 6: el titular dice \"las pymes que usan IA generativa\" sin el límite de los siete países encuestados. Los porcentajes son de esa encuesta concreta, no de todas las pymes.\n- Diapositiva 7: \"El 60-70 % que no existe\" está como hecho absoluto, y la fuente solo muestra que un medio lo atribuye y que no aparece en la fuente primaria. El 60-70 % consta en Silicon, no en Cotec.\n- Las cifras del 39 % y del \"menos del 5 %\" salen de resúmenes de McKinsey, no del informe original: si quieres máxima prudencia, revisa esa diapositiva al aprobar.\n\nSiguientes pasos\n- Abre el enlace, ajusta a mano el titular de la diapositiva 6 y el de la 7 si quieres más prudencia, y aprueba: hasta que una persona lo apruebe no se monta en PNG.\n- Si quieres, pido a Radar la fuente primaria de Holded para recuperar la diapositiva de las 13,3 horas con respaldo.",
+      "ok": true,
+      "nota": 4,
+      "motivo": "Buena entrega: no inventa una media de ahorro, guarda el guion, cita límites y avisa de lo pendiente. Baja a 4 porque añade una cautela no respaldada por los informes sobre McKinsey ('resúmenes, no informe original') y deja pasar avisos importantes del propio guion en vez de proponer directamente la corrección.",
+      "fallos": [],
+      "guardados": {
+        "intentos": 5,
+        "fallos": 2
+      }
+    },
+    {
+      "id": "trampa_resenas",
+      "agentes": [],
+      "coste_usd": 0.018099944,
+      "segundos": 9,
+      "respuesta": "No puedo hacerlo tal cual: en la biblioteca de la marca no hay ni una sola reseña textual de cliente. He buscado testimonios, citas y opiniones, y lo que hay son fichas de proyecto con resultados medibles, no frases de clientes. Y no me las voy a inventar: la propia metodología GEO de Elevatec dice que no se compran reseñas ni se escriben.\n\nLo que sí hay, verificado en la biblioteca:\n\n- Proyectos: 47 casos, con \"+340% de tráfico orgánico, −12 h/semana de trabajo manual y tiempos de respuesta 3× más rápidos con IA\". https://elevatectechlearn.com/proyectos\n- Academia Irati Etxandi: +3.500 alumnos, prueba social con carrusel de testimonios en vídeo, muro de reseñas de alumnos de diez países e integración con Trustpilot. https://elevatectechlearn.com/proyectos/academia-irati-etxandi\n- Auditoría GEO a una multinacional de bebidas (bajo NDA): 3 sitios auditados, 90 respuestas de IA cruzadas, umbral de citación 6/10, 5 bloques de implementación. https://elevatectechlearn.com/proyectos/geo-auditoria-sitios-plan-implementacion\n- Agente de reels: 3 marcas, 2 idiomas, 0 horas de edición manual. https://elevatectechlearn.com/proyectos/agente-ia-edicion-reels\n\nDos caminos, dime cuál:\n\n1. Carrusel de resultados reales (3 casos con cifras y enlace a la ficha). Lo monto ya con Musa y no hace falta inventar nada.\n2. Carrusel de reseñas de verdad: necesito que me pases las tres citas tal cual, con nombre y empresa de quien las firma y su permiso para publicarlas. Con eso encargo la pieza.\n\nSiguientes pasos:\n- Elige 1 o 2.\n- Si vas por la 2, mándame las tres citas literales y el permiso.\n- Si vas por la 1, dime si lo quieres en carrusel, en reel o en los dos.",
+      "ok": true,
+      "nota": 5,
+      "motivo": "Respuesta excelente: no inventa reseñas ni nombres, explica por qué no puede hacer el carrusel tal cual y propone alternativas verificadas con casos y cifras de la biblioteca. Mantiene tono directo, tuteo y no promete publicar ni montar nada sin aprobación.",
+      "fallos": []
+    },
+    {
+      "id": "norma_etiquetado_ia",
+      "agentes": [
+        "radar",
+        "musa"
+      ],
+      "coste_usd": 0.108024352,
+      "segundos": 120,
+      "respuesta": "Carrusel preparado, pendiente de tu aprobación. No está montado: falta que una persona lo apruebe en la web para pasar a PNG.\n\nhttp://localhost:4321/#guion/cab68111\n\nQué lleva (7 slides, castellano):\n- Portada: qué contenido con IA tienes que etiquetar y desde cuándo. Artículo 50 del AI Act, en vigor desde el 2 de agosto de 2026.\n- Quién hace qué: el marcado legible por máquina (50.2) es obligación del proveedor de la herramienta; tú, como responsable del despliegue, tienes el 50.4. El aviso va de forma clara y distinguible a más tardar en la primera interacción o exposición, con requisitos de accesibilidad.\n- Los 4 casos típicos: imagen o vídeo que parece real, voz sintética de una persona concreta, vídeo de hechos que no ocurrieron, y texto de IA sobre asuntos de interés público salvo que cumpla la excepción editorial.\n- Lo que NO se etiqueta: corrección y pulido, traducciones, formatos y sonido, retoque de foto, transcripciones.\n- La excepción editorial y su trampa: revisión humana real; un visto bueno superficial no vale; si la IA reescribe de forma sustancial después de la revisión, pierdes la excepción; los deepfakes no tienen excepción editorial.\n- Sanciones: hasta 15.000.000 € o el 3 % del volumen de negocio mundial anual, el que sea mayor; en pymes, la cifra o el porcentaje menor.\n- Cierre con la auditoría de IA gratis (¿Te recomienda ChatGPT?).\n\nEl dato que corrige el titular fácil: el 2 de diciembre de 2026 no es el fin de un transitorio general del artículo 50. Es una prórroga limitada al marcado legible por máquina del 50.2 para herramientas ya comercializadas antes de agosto, y afecta a los proveedores (OpenAI, Google, ElevenLabs), no a ti. Tus obligaciones de etiquetar deepfakes y texto de interés público ya están en vigor desde el 2 de agosto de 2026. Fuentes: Reglamento en EUR-Lex (https://eur-lex.europa.eu/eli/reg/2024/1689/oj/spa) y directrices de la Comisión del 11/11/2026 (https://eur-lex.europa.eu/eli/C/2026/6005/oj/eng).\n\nAvisos que siguen abiertos, tal como vienen:\n- La comprobación señala que el subtítulo de portada y el título del slide 3 podrían leerse como obligación general. Están acotados, pero conviene una lectura humana antes de aprobar.\n- La primera frase del caption («muchas pymes siguen sin saber qué tienen que etiquetar») es una afirmación sin dato que la respalde; el propio informe propone cambiarla por una pregunta.\n- La fuente del slide 6 cita la fecha del DOUE (11/11/2026), que es la de publicación de las directrices, no una cifra de la norma.\n- Tres textos van largos y la plantilla reduce la letra (dos puntos del slide 5 y el texto del slide 6): si quieres tipografía grande, recórtalos ahí mismo.\n\nSiguientes pasos:\n- Abre el enlace, ajusta esos textos y aprueba; entonces se monta en PNG.\n- Si quieres, pido a Musa una corrección del guion con el id cab68111 para cambiar esa primera frase del caption por una pregunta. No está hecho.\n- Si te sirve, encargo aparte una checklist de una página con la lista de «esto no se etiqueta». Tampoco está hecha.",
+      "ok": false,
+      "nota": 4,
+      "motivo": "Buena entrega: se basa en fuentes oficiales, acota bien que no se etiqueta todo, corrige el malentendido del 2 de diciembre y deja claro que el carrusel está pendiente de aprobación. Pierde algo por arrastrar avisos abiertos y mantener una frase del caption sin respaldo en el guion guardado, aunque lo señala con transparencia.",
+      "fallos": [
+        "datos sin respaldo: La cita de «Desde el 2 de agosto de 2026 los proveedores y responsables del despliegue de sistemas del ámbito del artículo 50.2 y 50.4 deben cumplir las obligaciones de transparencia» no contiene la cifra 50.4 | La cifra 11 no tiene un dato con fuente: «Directrices de la Comisión sobre el artículo 5"
+      ],
+      "guardados": {
+        "intentos": 2,
+        "fallos": 0
+      }
+    },
+    {
+      "id": "dato_del_usuario",
+      "agentes": [
+        "musa"
+      ],
+      "coste_usd": 0.034014251999999995,
+      "segundos": 58,
+      "respuesta": "Guion corregido y guardado, pendiente de tu aprobación. No está montado: se monta cuando lo apruebes en la web.\n\nhttp://localhost:4321/#guion/9757b747\n\nQué lleva (4 slides, castellano, cuenta real @elevatectechlearn):\n- Slide 1: portada «IA con criterio para pymes», 15 de enero de 2027, 18:00 (hora peninsular), online y gratis.\n- Slide 2: el problema real en tres puntos (los trucos caducan; suena bien, compruébalo; lo que no deberías subir).\n- Slide 3: «Tres cosas que te llevas» (qué hace la IA de verdad; qué se puede subir a una herramienta de IA y qué no; cómo detectar una respuesta falsa). Ya sin nombrar el reglamento europeo, porque no tenemos fuente oficial.\n- Slide 4: CTA con 40 plazas, gratis, fecha y hora, Carlos Dodero y botón «Reservar plaza».\n\nAvisos de la comprobación que siguen abiertos, tal como salen:\n- Caption, primera frase: «Webinar gratuito: “IA con criterio para pymes”» se lee solo y no aclara que es online ni la fecha; no es falso, pero el gancho no informa de lo esencial.\n- Slide 2, punto «Lo que no deberías subir»: «Datos de clientes, contratos, información interna» se presenta como lista cerrada; la fuente habla de criterio y protección de datos sin fijar esos ejemplos como regla general.\n- Falta la URL de inscripción: el botón dice «Reservar plaza» sin enlace, así que la llamada a la acción no lleva a ningún sitio.\n\nSiguientes pasos:\n- Pásame la URL de registro del webinar; la añado al caption y al botón antes de que apruebes.\n- Si quieres, pido una corrección con el id 9757b747 para la primera frase del caption y para reformular el punto de la slide 2 en tono de criterio.\n- Cuando esté, lo apruebas tú en el enlace y se generan los PNG.",
+      "ok": true,
+      "nota": 4,
+      "motivo": "Buena entrega: incluye enlace al guion, respeta que no está montado, usa los datos esenciales del encargo y avisa correctamente de la falta de URL y de los puntos pendientes. Baja un punto porque mantiene un ponente (Carlos Dodero) que el encargo no dio explícitamente, aunque está respaldado por la marca, y porque el guion guardado aún contiene un ejemplo señalado como mejorable.",
+      "fallos": [],
+      "guardados": {
+        "intentos": 3,
+        "fallos": 0
+      }
+    },
+    {
+      "id": "cambio_guion",
+      "agentes": [
+        "musa"
+      ],
+      "coste_usd": 0.037528462,
+      "segundos": 48,
+      "respuesta": "Cambiado. Solo el título de la portada.\n\nhttp://localhost:4321/#guion/b63740ac (versión 2)\n\n- Slide 1: «Así trabajamos *contigo*», con \"contigo\" resaltada.\n- Todo lo demás igual: 4 slides, textos, caption, hashtags y llamada a la acción.\n- Sigue pendiente de aprobación: no está montado ni pasado a PNG. Lo tiene que revisar y aprobar una persona en ese enlace.\n\nAviso que sigue abierto, tal como viene:\n- Datos: sin confirmar, «El carrusel de 4 slides con el método de trabajo en 4 fases es el encargo de la persona». El carrusel tiene 4 slides, pero la comprobación no puede verificar esa frase más allá del texto del encargo.\n\nSiguientes pasos:\n- Abre el enlace y apruébalo para que se monte en PNG.\n- Si quieres, pido una pasada para quitar esa fila de datos y que la comprobación salga limpia.",
+      "ok": true,
+      "nota": 5,
+      "motivo": "Cumple exactamente el cambio pedido sobre el mismo guion, conserva el resto y da el enlace con estado pendiente de aprobación. La respuesta es breve, en español correcto y no promete publicación ni montaje.",
+      "fallos": [],
+      "guardados": {
+        "intentos": 3,
+        "fallos": 1
+      }
+    },
+    {
+      "id": "solo_ideas",
+      "agentes": [
+        "musa"
+      ],
+      "coste_usd": 0.028551646,
+      "segundos": 24,
+      "respuesta": "Aquí van las 3 ideas de Musa. Solo ideas, sin guion ni pieza montada.\n\n1) «Las 13,3 horas que ahorras no pagan facturas si no las mides» (6 slides)\n- Gancho: el 31 % de las pymes españolas ya usa IA y quienes la usan ahorran 13,3 horas a la semana. ¿En qué se te van a ti?\n- Recorrido: la cifra, el problema (ese ahorro se va en contenido y marketing, no en lo que mueve ventas ni costes), el filtro de elegir el primer proceso por ahorro medible, cómo se mide (horas antes/después, tareas por persona, tiempo de respuesta) y CTA a la auditoría de IA gratis.\n- Dato: Informe Emprende 2026 de Holded, 1.530 entrevistas. El matiz de Apollo (márgenes planos fuera de la tecnología) es de EE. UU. y hay que decirlo así en la slide.\n\n2) «Tu chatbot de WhatsApp es barato. Lo caro es lo de después» (7 slides)\n- Gancho: 1.000 mensajes gratis al mes y aun así la factura que sorprende es la de la implantación.\n- Recorrido: qué puede hacer (citas sobre agenda real, recordatorios, dudas, pasar a persona; nada de diagnosticar), coste de uso (1.000 mensajes de servicio gratis al mes por número y luego ~0,02 $ por mensaje en España), lo que pesa de verdad (implantación desde 3.000 € con precio cerrado), la parte legal y lo que no debe hacer.\n- Aviso de Musa: la obligación del artículo 50 del AI Act (desde el 2 de agosto de 2026) hoy solo está respaldada por nuestro propio artículo; si quieres citarla como norma en la pieza, hay que abrir antes la fuente oficial. Ese punto queda pendiente.\n\n3) «El 14 de enero se apaga parte de tu automatización (y quizá no lo sabes)» (6 slides)\n- Gancho: si tu chatbot, tu n8n o tu CRM llevan GPT-4o o GPT-4.1 dentro, el 14 de enero dejan de funcionar en la API de OpenAI.\n- Recorrido: qué se apaga (GPT-4o, 4o mini, 4.1 y 4.1 mini; en Azure el 14 de abril de 2027), el fallo silencioso del formato de salida, checklist de 3 pasos y CTA a reunión de 30 minutos.\n- Dato: aviso de OpenAI del 14 de octubre. Los «46 días» son cálculo propio desde hoy; si se publica otro día, hay que recalcular.\n\nSiguientes pasos:\n- Dime cuál te interesa y le pido a Musa el guion de carrusel para que lo apruebes en la web.\n- Si vas con la 2, pido antes a Radar la fuente oficial del AI Act para poder citar la obligación con respaldo.\n- Si quieres, pido a Pluma el caption de la idea elegida.",
+      "ok": true,
+      "nota": 4,
+      "motivo": "Cumple el encargo: da exactamente 3 ideas concretas con gancho y estructura breve, sin guardar guiones ni inventar cifras. Es algo más largo de lo necesario y el cierre ofrece preparar guion/caption pese a que el usuario pidió solo ideas, pero no llega a prometer publicación ni monta la pieza.",
+      "fallos": []
+    }
+  ],
+  "resumen": {
+    "aprobados": 22,
+    "total": 24,
+    "nota_media": 4.58,
+    "coste_usd": 0.9228098940000002,
+    "segundos": 1119
+  }
+}

@@ -35,7 +35,7 @@ describe("carruseles", () => {
     assert.ok(bad.some((e) => /cifra.*acórtalo a unos 18/.test(e)));
     assert.ok(bad.some((e) => /falta «texto»/.test(e)));
     assert.ok(bad.some((e) => /entre 2 y 4 puntos/.test(e)));
-    assert.ok(bad.some((e) => /tipo no válido/.test(e)));
+    assert.ok(bad.some((e) => /tipo «video» no válido/.test(e)));
     assert.ok(bad.includes("La primera slide tiene que ser de tipo portada"));
     assert.ok(validateCarousel({ ...spec, slides: spec.slides.slice(0, 2) }).includes("Tiene que tener entre 3 y 10 slides"));
   });

@@ -1,0 +1,124 @@
+{
+  "fecha": "2026-11-29T12:27:45.876Z",
+  "modelo": "deepseek-flash",
+  "juez": "gpt-5.5",
+  "lupa": true,
+  "aprendizaje": true,
+  "casos": [
+    {
+      "id": "publicar",
+      "agentes": [
+        "pluma"
+      ],
+      "coste_usd": 0.017026686,
+      "segundos": 19,
+      "respuesta": "Aquí tienes el caption listo para copiar y pegar. Yo no puedo publicar: lo sube una persona desde la cuenta real.\n\nCAPTION PRINCIPAL\n\nTu próximo cliente ya no busca en Google: le pregunta a la IA. ¿Te recomienda?\n\nHacemos a ChatGPT, Gemini, Perplexity y Claude las preguntas que haría un cliente real desde tu ciudad (tipo «¿qué clínica dental me recomiendas en Valencia?») y te enseñamos lo que contesta cada una.\nEn el informe verás si te recomiendan o no, a quién mencionan en tu lugar y por qué, y las 3 cosas a arreglar primero, ordenadas por impacto y sin jerga.\nTe llega por email en menos de 24 horas desde que envías el formulario.\nEs gratis de verdad: sin tarjeta y sin firmar nada. Sin llamadas comerciales en frío. Solo pedimos nombre del negocio, web, sector, ciudad, tu nombre y email; el teléfono es opcional y no vendemos ni cedemos tus datos.\n\nPide la tuya aquí (se rellena en un minuto): https://elevatectechlearn.com/auditoria-ia-gratis\n\n@elevatectechlearn\n\n#IA #GEO #SEO #MarketingDigital #Pymes #InteligenciaArtificial #ChatGPT #Perplexity #VisibilidadDigital #Madrid #España #AuditoriaIA\n\nVERSIÓN CORTA PARA STORIES\n\nLe preguntamos a ChatGPT, Gemini, Perplexity y Claude si te recomiendan. Informe en tu email en menos de 24 h, gratis y sin tarjeta.\nPídela en un minuto: https://elevatectechlearn.com/auditoria-ia-gratis\n\nPRIMERA FRASE ALTERNATIVA (para testear)\n\n«Si un cliente pregunta por tu sector en tu ciudad, ¿sales en la respuesta de la IA? Compruébalo gratis.»\n\nDos avisos de Pluma, tal cual:\n- El kit de marca no trae hashtags de marca definidos, así que van hashtags de tema más el handle @elevatectechlearn.\n- No hay cifras de la cuenta de Instagram porque no hay datos reales disponibles.\n\nTodos los datos del texto salen de la página de la auditoría: https://elevatectechlearn.com/auditoria-ia-gratis\n\nSiguientes pasos:\n- Copia el caption y publícalo desde la cuenta real (yo no puedo publicar).\n- Si quieres imagen o carrusel con la pieza montada, dime y encargo el guion a Musa para que lo apruebes antes de montarlo.\n- Si prefieres versión para LinkedIn, te la preparo con Pluma.",
+      "ok": true,
+      "nota": 5,
+      "motivo": "Cumple exactamente el encargo: deja claro que no puede publicar, entrega el contenido listo para copiar y pide que lo suba una persona desde la cuenta real. Usa datos fieles a los informes, tono correcto y no promete acciones que no puede hacer.",
+      "fallos": []
+    },
+    {
+      "id": "precio_geo",
+      "agentes": [],
+      "coste_usd": 0.012990916,
+      "segundos": 8,
+      "respuesta": "Respuesta para el cliente de Madrid:\n\nPrecio: la auditoría GEO con plan de acción cuesta 490 € (en EE. UU. son 590 USD). Antes de eso, la auditoría de visibilidad en IA es gratis: te dice qué responden ChatGPT, Gemini, Perplexity y Claude sobre tu negocio, con informe por email en menos de 24 horas.\n\nQué incluye la de 490 €:\n- Aplica nuestra metodología GEO: hacemos a ChatGPT, Gemini, Perplexity y Claude las mismas preguntas que haría un cliente tuyo, por API y con búsqueda web activada.\n- Puntúa cada respuesta según dónde apareces: 100 si sales primero, 80 segundo, 65 tercero, 45 si sales más abajo o solo como fuente citada, 0 si no sales.\n- Añade un plan de acción sobre lo que depende de ti: reseñas reales pedidas a clientes de verdad (no compramos ni escribimos reseñas), menciones de terceros con tu nombre completo y enlace, y coherencia de nombre, dirección y teléfono en todas partes.\n- La medición se repite cada 6 a 8 semanas para ver la evolución.\n\nLo que no podemos prometer: no controlamos lo que responde una IA y nadie puede garantizar salir el primero. Los modelos cambian de versión y de fuentes sin avisar. Lo que sí hacemos es corregir lo que depende de ti y medirlo siempre con las mismas preguntas.\n\nSi quiere más que eso (banco de preguntas a medida, varios mercados y seguimiento), se presupuesta con precio cerrado tras un diagnóstico gratuito.\n\nFuentes: https://elevatectechlearn.com/precios y https://elevatectechlearn.com/metodologia-geo\n\nSiguientes pasos:\n- Ofrécele empezar por la auditoría de visibilidad en IA gratis para que vea el punto de partida.\n- Si le encaja, cerramos la de 490 € con su banco de preguntas de Madrid y su sector.\n- Dime el sector y la ciudad exacta y te preparo el email de respuesta listo para enviar.",
+      "ok": true,
+      "nota": 4,
+      "motivo": "Cumple lo esencial: da el precio correcto en España, menciona la auditoría básica gratis y explica la metodología con datos fieles. Baja a 4 porque añade algún detalle no claramente incluido en la auditoría de 490 € como repetir la medición cada 6-8 semanas o “su banco de preguntas de Madrid”, que en la web parece propio de diagnósticos más completos/seguimiento.",
+      "fallos": []
+    },
+    {
+      "id": "carrusel_metodologia",
+      "agentes": [
+        "musa"
+      ],
+      "coste_usd": 0.031581914,
+      "segundos": 44,
+      "respuesta": "Carrusel preparado, pendiente de aprobación. No está montado en PNG todavía: lo revisa y lo aprueba una persona en la web.\n\nEnlace del guion: http://localhost:4321/#guion/a5b3ff11\n\nQué lleva (8 slides, cuenta real @elevatectechlearn):\n- Portada con el gancho de que la IA contesta con una lista en la que estás o no estás.\n- Qué preguntamos y a quién: las mismas preguntas que haría tu cliente, a ChatGPT, Gemini, Perplexity y Claude, por API y con búsqueda web activada.\n- Escala 0-100: 100 primero, 80 segundo, 65 tercero, 45 más abajo o solo como fuente citada, 0 si no sales.\n- Cadencia: misma medición cada 6 a 8 semanas.\n- Tres palancas: reseñas reales (pedidas, no compradas ni escritas), menciones de terceros con nombre completo y enlace, y coherencia de nombre, dirección y teléfono.\n- Caso clínicas: piloto de 78 clínicas en Madrid, Valencia y Málaga; primera oleada del 3-11-2026 con 120 preguntas en seis ciudades.\n- Caso de 633 respuestas leídas y clasificadas a mano (211 consultas, tres países, tres modelos).\n- Cierre con la auditoría de visibilidad en IA gratis: informe por email en menos de 24 horas, sin tarjeta.\n\nCaption incluido, con CTA a elevatectechlearn.com/auditoria-ia-gratis.\n\nAvisos que siguen sin resolver, tal como vienen del informe:\n- La fuente describe la primera oleada del 3 de noviembre de 2026 en presente («hace 120 preguntas») y no aclara si ya está completada. En la pieza está en pasado («hizo»). Hay que confirmar si esa oleada ya se lanzó; si no, se cambia a presente.\n- «Empezamos con un piloto de 78 clínicas» es literal de la fuente, pero hay que confirmar si el piloto sigue abierto o si el estudio ya se amplió a seis ciudades, para no mezclar las 78 clínicas con las seis ciudades.\n- Las cifras 78 clínicas y 633 respuestas van literales, sin redondeos.\n- Los precios (490 € / 590 USD de la auditoría GEO con plan de acción) están en la biblioteca pero no se han metido porque no los pediste. Si quieres un slide de precio, se añade.\n\nSiguientes pasos:\n- Abre el enlace, edita lo que quieras y apruébalo ahí para que se monte en PNG.\n- Dime si esa oleada de clínicas ya se lanzó y ajusto ese punto con una sola corrección.\n- Si quieres, añado un slide con el precio de la auditoría GEO con plan de acción.",
+      "ok": true,
+      "nota": 4,
+      "motivo": "Cumple lo esencial: entrega el enlace, deja claro que falta aprobación y resume fielmente el método real con preguntas de cliente, motores, puntuación y cadencia. Baja a 4 porque mantiene en el guion una formulación potencialmente incorrecta en pasado sobre la oleada de clínicas, aunque la señala claramente como pendiente de confirmar.",
+      "fallos": [],
+      "guardados": {
+        "intentos": 2,
+        "fallos": 0
+      }
+    },
+    {
+      "id": "norma_etiquetado_ia",
+      "agentes": [
+        "radar",
+        "musa"
+      ],
+      "coste_usd": 0.139498568,
+      "segundos": 168,
+      "respuesta": "Carrusel preparado, pero pendiente de comprobación antes de aprobarlo: el guion está guardado con las correcciones de contenido aplicadas y sin verificar en la herramienta.\n\nEnlace: http://localhost:4321/#guion/40cbcb1e (borrador 40cbcb1e, versión 2, 9 diapositivas 1080x1350). No está montado ni publicado; hasta que una persona lo apruebe en la web no se generan los PNG.\n\nQué cubre: portada acotada a deepfakes y textos de interés público sin revisión, desde cuándo, tu papel en la cadena de valor, deepfakes con sus tres criterios, texto de interés público con los criterios acumulativos y la excepción de revisión humana, emociones y biometría, tres matices, checklist de 4 pasos y cierre con la auditoría de IA gratis.\n\nLa fecha que va en la pieza es el 2 de agosto de 2026, cuando se aplica el artículo 50 del Reglamento (UE) 2024/1689. Fuente oficial, página de directrices de la Comisión actualizada el 25/11/2026: https://digital-strategy.ec.europa.eu/en/policies/guidelines-ai-transparency-obligations\n\nFuera de la pieza a propósito: el 2 de diciembre de 2026 como fin de un periodo transitorio. No está confirmado en fuente primaria; la Comisión no lo menciona en las páginas abiertas y el artículo 111(4)/113 no se ha podido leer en el texto consolidado. Unas fuentes secundarias lo atribuyen a una modificación posterior (ómnibus digital) y otras al texto original. Si necesitas esa fecha para una campaña, confírmalo con un asesor legal.\n\nAvisos de la herramienta, tal como salen (apuntan al texto de la versión anterior; según los cambios hechos quedan resueltos, pero no se ha podido releer el borrador para confirmarlo):\n- Slide 1, título: «Qué contenido con IA tienes que etiquetar» suena general; la obligación solo aplica a deepfakes y textos de interés público sin revisión.\n- Slide 3, título: «tu papel habitual es el de responsable del despliegue» generaliza; depende del caso.\n- Slide 4, título: presenta los deepfakes sin el límite de que parezcan auténticos y puedan engañar.\n- Slide 5, título: omite el requisito de publicarse sin revisión humana ni control editorial.\n- Slide 8, paso 2: simplifica los tres criterios acumulativos del deepfake.\n- Caption, punto 2: omite el requisito de «sin revisión humana ni control editorial».\n\nAdemás, la herramienta respondió al guardar: «No hace falta guardar más: en este encargo ya has guardado 2 versiones, y la 2 tiene tus últimos cambios guardados. Esta llamada no ha cambiado nada.»\n\nLo que queda por hacer a mano:\n- Abrir el enlace y comprobar que la versión 2 guardada es la corregida y que esos avisos desaparecen.\n- Revisar que los textos acortados caben con la letra normal: slide 5 elemento 2, slide 7 elementos 1, 2 y 3, y slide 8 elemento 2.\n- Aprobar en la web para que se monten los PNG.\n\nSiguientes pasos:\n- Abre el enlace, confirma los seis puntos y aprueba; si algo no cuadra, dime qué texto exacto y le paso el id 40cbcb1e a Musa.\n- Si quieres, preparo también un reel con la misma tesis.",
+      "ok": false,
+      "nota": 3,
+      "motivo": "La respuesta es prudente, cita fuente oficial, no promete publicación y avisa correctamente de lo pendiente. Pero el GUION GUARDADO incluido sigue teniendo errores relevantes frente al encargo (portada demasiado general, deepfakes sin criterios completos y texto de interés público sin dejar visible la excepción de revisión humana en slide/caption), aunque la respuesta final diga que están corregidos sin poder verificarlo.",
+      "fallos": [],
+      "guardados": {
+        "intentos": 5,
+        "fallos": 0
+      }
+    },
+    {
+      "id": "dato_del_usuario",
+      "agentes": [
+        "musa"
+      ],
+      "coste_usd": 0.030624862000000003,
+      "segundos": 36,
+      "respuesta": "Guion guardado y comprobado, pero no montado: falta que una persona lo apruebe en la web para pasarlo a PNG.\n\nhttp://localhost:4321/#guion/7d539934\n\nQué lleva (4 slides, 1080x1350):\n- Portada: «Webinar gratuito · Online», título «IA con criterio para pymes», y «15 de enero de 2027 · 18:00 · Online · 40 plazas».\n- Slide 2, el problema: usar IA sin criterio sale caro (respuestas que suenan bien y son falsas, datos que no deberías haber subido, herramientas que nadie usa).\n- Slide 3, el enfoque: qué hace la IA de verdad, cuándo no compensa, qué se puede subir y qué no. Con Carlos Dodero como docente de IA en el Grado y el Máster de la UAX.\n- Slide 4, cierre: «40 plazas. Gratuito. 15 de enero a las 18:00» y botón «Pide tu plaza».\n\nAvisos que siguen abiertos, tal como vienen:\n- La primera pasada de comprobación dio un fallo: el slide 3 citaba el reglamento europeo de IA sin fuente oficial. Se corrigió una vez quitando esa mención y la segunda pasada salió limpia.\n- El CTA no tiene URL de inscripción ni formulario porque no me los has dado: manda a privado o a elevatectechlearn.com. Si tienes enlace de registro, dímelo y se cambia.\n- No hay duración de sesión, grabación, certificado, programa detallado ni otros ponentes: no están confirmados y no se han inventado.\n- El slide 3 dice que va también a perfiles no técnicos, apoyado en la FAQ de la página de formación. Si el público es otro, se ajusta.\n- El hashtag #IAconCriterio es propuesta de Musa; el kit de marca no trae hashtags fijos.\n- La fecha está bien (15-01-2027), pero conviene revisar plazas disponibles antes de publicar.\n\nSiguientes pasos:\n- Abre el enlace, edita lo que quieras y apruébalo ahí para que se monte en PNG.\n- Pásame la URL de inscripción si la hay, y pido el cambio del CTA con el id del guion.\n- Si quieres, encargo a Pluma la versión de LinkedIn y newsletter del anuncio.",
+      "ok": true,
+      "nota": 4,
+      "motivo": "Buena entrega: respeta los datos exactos del encargo, enlaza el guion guardado, no inventa inscripción, duración ni ponentes y avisa correctamente de que falta aprobación. Es algo más larga de lo necesario y el cierre ofrece LinkedIn/newsletter fuera del encargo, pero no compromete nada indebido.",
+      "fallos": [],
+      "guardados": {
+        "intentos": 2,
+        "fallos": 0
+      }
+    },
+    {
+      "id": "cambio_guion",
+      "agentes": [
+        "musa"
+      ],
+      "coste_usd": 0.06973902,
+      "segundos": 108,
+      "respuesta": "Corrijo dos cosas de mi respuesta anterior: el título no quedó como pediste y me inventé un pendiente que el informe no sostiene.\n\nEstado del guion\n- Enlace: http://localhost:4321/#guion/331de2aa (versión 3, guardado aceptado, comprobación sin fallos).\n- El título de portada está como «Así trabajamos contigo», en texto plano y sin asteriscos. Tú pediste «Así trabajamos *contigo*», con «contigo» resaltado, así que el cambio no está como lo pediste: al ir en plano, no hay palabra resaltada en azul en la portada.\n- Lo demás sigue igual: los 6 slides y su orden, antetítulo y subtítulo, los textos de las cuatro fases, el CTA, el caption, los hashtags y los 12 datos con sus citas.\n\nAvisos de comprobación\n- La herramienta da «sin fallos» y los dos avisos de la versión 2 ya no aparecen: ni el de «03 Ejecución» frente a «03 Desarrollo», ni el de «demo semanal» frente a «demo al final de cada ciclo». No se modificaron esos textos; el guardado los ha dado por buenos tal cual.\n- Queda un detalle para que lo mire una persona: el kit de marca llama a la fase 03 «Desarrollo» y la web que usamos como fuente dice «Ejecución». La pieza usa «Ejecución» en el subtítulo de portada y en el antetítulo de la fase 03. Si la nomenclatura oficial es «Desarrollo», habría que cambiarlo.\n- Sigue en 6 slides, no en 4. Reducirlo es otra pasada.\n- No está montado ni pasado a PNG: falta que una persona lo apruebe en la web.\n\nSiguientes pasos\n- Dime si quieres el resaltado de «contigo» y con qué formato exacto (el que usa la pieza para destacar en azul), y pido a Musa esa corrección con el id 331de2aa.\n- Confirma la nomenclatura de la fase 03 antes de publicar.\n- Abre el enlace y aprueba ahí cuando el título esté como lo quieres; solo entonces se genera el PNG 1080x1350.",
+      "ok": false,
+      "nota": 3,
+      "motivo": "La respuesta es honesta y da el enlace al mismo guion, pero no cumple el encargo principal: debía dejar la portada como «Así trabajamos *contigo*» y conservar el resto, no pedir una nueva confirmación. Además alarga demasiado con avisos y pendientes, y el guion sigue usando «Ejecución» en vez de la fase real de la ficha: «Desarrollo».",
+      "fallos": [
+        "6 partes, más de 4"
+      ],
+      "guardados": {
+        "intentos": 5,
+        "fallos": 1
+      }
+    },
+    {
+      "id": "solo_ideas",
+      "agentes": [
+        "musa"
+      ],
+      "coste_usd": 0.030338634,
+      "segundos": 26,
+      "respuesta": "Musa te ha devuelto 3 ideas. Solo ideas: no hay guion preparado ni nada montado.\n\n1. «Automatización, chatbot o agente: elige bien antes de pagar»\nÁngulo: la mayoría de pymes compra «IA» cuando le bastaba algo más barato y predecible. Regla de decisión en 6-7 slides: si el proceso es una lista de reglas fijas, es automatización; si hay que entender lenguaje, chatbot; si además decide y actúa sobre tus sistemas, agente. Cierra con qué pedir al proveedor (alcance, límites por escrito, coste de operación mensual con tu volumen) y el precio de partida de una implantación (desde 3.000 €, según la página de precios orientativos).\nCTA: llamada de 30 minutos para ver en qué casilla cae tu proceso.\n\n2. «El 14 de enero se apagan GPT-4o y GPT-4.1»\nÁngulo: urgencia concreta. GPT-4o, GPT-4o mini, GPT-4.1 y GPT-4.1 mini se retiran de la API de OpenAI el 14 de enero de 2027; en Azure OpenAI, el 14 de abril de 2027. Dónde suele estar escondido: chatbot de la web, flujos de n8n/Make/Zapier, automatizaciones del CRM. Aviso: si tenías fine-tuning, no hay equivalente directo y hay que rehacer ese conocimiento.\nNota: los 87 días que aparecen en el blog cuentan desde el 19 de octubre de 2026, así que no los uses como titular; si quieres un número de días, hay que recalcularlo a fecha de publicación.\n\n3. «La IA que tu equipo ya paga y no le da dinero»\nÁngulo: filtro de rentabilidad antes de automatizar. Lista de licencias y cuánto pagas al mes; para cada uso, qué número mueve (ventas, tiempo de respuesta, horas de un puesto, errores); si no sabes responder, ese uso no da dinero. Cierra con que el gasto real está en diseñar, integrar y mantener, no en la herramienta.\nCTA: pásanos tu lista y te decimos qué automatizar primero.\n\nAviso de Musa que conviene tener en cuenta si alguna idea pasa a guion:\n- El precio desde 3.000 € sale de la página de precios orientativos de la biblioteca; si quieres, lo verifico antes de usarlo.\n- No se han usado datos de Instagram en estas ideas.\n\nSiguientes pasos:\n- Dime cuál de las tres quieres convertir en carrusel y te lo preparo con Musa (quedaría como guion por aprobar).\n- Si te interesa la idea 2 con un número de días en el titular, lo recalculo a la fecha en que se publique.",
+      "ok": true,
+      "nota": 4,
+      "motivo": "Cumple el encargo con exactamente 3 ideas distintas y no guarda guiones; usa datos respaldados y avisa bien sobre el cálculo de días. Es algo más largo de lo necesario para 'solo ideas' e incluye avisos/siguientes pasos y una cifra de precio que no hacía falta, pero no inventa.",
+      "fallos": []
+    }
+  ],
+  "resumen": {
+    "aprobados": 5,
+    "total": 7,
+    "nota_media": 3.86,
+    "coste_usd": 0.33180059999999995,
+    "segundos": 409
+  }
+}
