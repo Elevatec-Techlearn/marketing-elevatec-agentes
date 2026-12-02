@@ -177,6 +177,26 @@ export function cleanSpec(kind: DraftKind, raw: Obj): PieceSpec {
   };
 }
 
+/** Todos los nombres de campo que existen en algún tipo (los demás no son textos de la pieza). */
+const KNOWN_FIELDS = new Set(Object.values(FIELDS).flatMap((types) => Object.values(types as Record<string, Field[]>).flatMap((fs) => fs.flatMap((f) => [f.campo, ...(f.campos ?? []).map((c) => c.campo)]))));
+/**
+ * Textos que llegan en un campo que ese tipo no tiene (por ejemplo, «titulo» en una slide «dato»).
+ * cleanSpec los quitaría sin avisar y el cambio se perdería.
+ */
+export function misplacedFields(kind: DraftKind, raw: Obj): string[] {
+  const parts = unwrap(raw[kind === "carrusel" ? "slides" : "escenas"]);
+  const all = FIELDS[kind] as Record<string, Field[]>;
+  const label = kind === "carrusel" ? "Slide" : "Escena";
+  return (Array.isArray(parts) ? parts : []).flatMap((p, i) => {
+    if (!isObj(p)) return [];
+    const tipo = partType(kind, p);
+    if (!Object.hasOwn(all, tipo)) return [];
+    const own = [...all[tipo].map((f) => f.campo), ...(kind === "reel" ? ["locucion"] : [])];
+    const extra = Object.keys(p).filter((k) => k !== "tipo" && !own.includes(k) && KNOWN_FIELDS.has(k) && p[k] !== "" && p[k] != null);
+    return extra.map((k) => `${label} ${i + 1} (${tipo}) no tiene el campo «${k}», así que no se vería: sus campos son ${own.join(", ")}. Pon ese texto en uno de ellos o cambia el tipo`);
+  });
+}
+
 export function cleanDatos(raw: unknown): Dato[] {
   const list = unwrap(raw);
   return (Array.isArray(list) ? list : [])
@@ -203,6 +223,23 @@ export function requestedParts(kind: DraftKind, message: string): number | null 
   if (/(?:\d\s*[-–]|\b(?:o|y|a)|m[áa]ximo(?: de)?|m[íi]nimo(?: de)?|unas|unos|hasta|menos de|m[áa]s de|al menos|como mucho|primeras|[úu]ltimas|las|otras)\s*$/u.test(message.toLowerCase().slice(0, found[0].index))) return null;
   const n = Number(found[0][1]) || NUMBER_WORDS.indexOf(found[0][1]) + 3;
   return n >= 3 && n <= (kind === "carrusel" ? 10 : 9) ? n : null;
+}
+
+/**
+ * Duración que pide la persona para un reel: «de 25 segundos», «unos 20 s», «30-40 s»,
+ * «máximo 30 segundos», «un minuto». Null si no pide ninguna o no está clara.
+ */
+export function requestedSeconds(message: string): { min: number; max: number; target: number; text: string } | null {
+  const t = message.toLowerCase().replace(/\bun minuto\b/g, "60 segundos").replace(/\bmedio minuto\b/g, "30 segundos");
+  const found = [...t.matchAll(/(?<![\d,.])(\d{1,3})(?:\s*(?:-|–|a|y)\s*(\d{1,3}))?\s*(?:s|seg|segs|segundos)\b/g)];
+  if (found.length !== 1) return null;
+  const a = Number(found[0][1]), b = found[0][2] ? Number(found[0][2]) : null;
+  const before = t.slice(0, found[0].index);
+  if (a < 8 || a > 90 || (b && (b < a || b > 90))) return null;
+  if (b) return { min: Math.floor(a * 0.9), max: Math.ceil(b * 1.1), target: (a + b) / 2, text: `${a}-${b} s` };
+  if (/(?:m[áa]ximo(?: de)?|como mucho|hasta|menos de|no m[áa]s de)\s*$/.test(before)) return { min: Math.min(15, a), max: Math.ceil(a * 1.05), target: a * 0.9, text: `como mucho ${a} s` };
+  if (/(?:m[íi]nimo(?: de)?|al menos|m[áa]s de)\s*$/.test(before)) return { min: Math.floor(a * 0.95), max: Math.max(a + 15, 60), target: a * 1.1, text: `al menos ${a} s` };
+  return { min: Math.floor(a * 0.8), max: Math.ceil(a * 1.2), target: a, text: `unos ${a} s` };
 }
 
 /** Ejemplos correctos de los tipos que han fallado (como mucho 2), para que el modelo los corrija. */

@@ -1,5 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
+import { pipeline } from "node:stream";
+import { blockedRequest } from "./guard.ts";
 import { join } from "node:path";
 import { AGENT_ROSTER, RULE_TARGETS } from "./agents.ts";
 import { loadBrands, ROOT, type Brand } from "./config.ts";
@@ -191,14 +193,32 @@ function taskInput(b: Record<string, unknown>): TaskInput {
   return t;
 }
 
-async function body(req: IncomingMessage): Promise<Record<string, unknown>> {
-  let raw = "";
-  for await (const chunk of req) {
-    raw += chunk;
-    if (raw.length > 100_000) throw new Error("Petición demasiado grande");
+/** Error que se devuelve con su código (los demás son 500). */
+class HttpError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
   }
-  return raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
 }
+
+async function body(req: IncomingMessage): Promise<Record<string, unknown>> {
+  // Se junta en bytes: si una «ñ» llega partida entre dos trozos, no se rompe.
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += (chunk as Buffer).length;
+    if (size > 100_000) throw new HttpError(413, "Petición demasiado grande");
+    chunks.push(chunk as Buffer);
+  }
+  if (!size) return {};
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, unknown>;
+  } catch {
+    throw new HttpError(400, "La petición no es un JSON válido");
+  }
+}
+
 
 function send(res: ServerResponse, status: number, data: unknown) {
   res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
@@ -218,10 +238,11 @@ function sendFile(req: IncomingMessage, res: ServerResponse, file: string, type:
       return void res.end();
     }
     res.writeHead(206, { ...base, "Content-Range": `bytes ${start}-${end}/${size}`, "Content-Length": end - start + 1 });
-    return void createReadStream(file, { start, end }).pipe(res);
+    // pipeline cierra el archivo si el navegador corta (pasa mucho al moverse por un vídeo).
+    return void pipeline(createReadStream(file, { start, end }), res, () => {});
   }
   res.writeHead(200, { ...base, "Content-Length": size });
-  createReadStream(file).pipe(res);
+  pipeline(createReadStream(file), res, () => {});
 }
 
 /** El encargo al que respondía un mensaje de Atlas: el último mensaje del usuario anterior a él. */
@@ -248,6 +269,8 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   const path = url.pathname;
   const method = req.method ?? "GET";
   let m: RegExpMatchArray | null;
+  const blocked = blockedRequest({ host: req.headers.host, origin: req.headers.origin, method, contentType: req.headers["content-type"], hasBody: Number(req.headers["content-length"] ?? 0) > 0 || !!req.headers["transfer-encoding"] }, PORT);
+  if (blocked) return send(res, 403, { error: blocked });
 
   if (method === "GET" && (path === "/" || path === "/index.html")) {
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
@@ -275,11 +298,6 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   }
   if (!path.startsWith("/api/")) return send(res, 404, { error: "No encontrado" });
 
-  // Solo peticiones de la propia página: otra web abierta en el navegador no puede usar la API.
-  if (method !== "GET") {
-    const origin = req.headers.origin;
-    if (origin && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return send(res, 403, { error: "Origen no permitido" });
-  }
 
   if (method === "GET" && path === "/api/estado") {
     const month = new Date();
@@ -564,7 +582,11 @@ async function route(req: IncomingMessage, res: ServerResponse) {
 }
 
 const server = createServer((req, res) => {
-  route(req, res).catch((e) => send(res, 400, { error: e instanceof Error ? e.message : "Error" }));
+  route(req, res).catch((e) => {
+    // Si ya se estaba enviando una respuesta (un vídeo, por ejemplo), solo se corta.
+    if (res.headersSent) return void res.destroy();
+    send(res, e instanceof HttpError ? e.status : 400, { error: e instanceof Error ? e.message : "Error" });
+  });
 });
 
 server.listen(PORT, "127.0.0.1", async () => {

@@ -16,8 +16,9 @@ import { DEMO_OWN_ACCOUNT, DEMO_USERNAMES, isDemoMode } from "./instagram-demo.t
 import { knowledgeIndex, searchKnowledge, type KnowledgeDoc } from "./knowledge.ts";
 import { learnedBlock, reviewReply, rulesFor, type Learned, type Review } from "./learning.ts";
 import { findGap, pieceTexts } from "./factcheck.ts";
+import { CHARS_PER_SECOND, estimateDuration } from "./reels.ts";
 import { modelCost } from "./models.ts";
-import { checkSpec, cleanDatos, cleanSpec, draftSummary, EDITABLE, examplesFor, isClean, requestedParts, reviewDraft, sameDraft, type Draft, type DraftKind } from "./drafts.ts";
+import { checkSpec, cleanDatos, cleanSpec, draftSummary, EDITABLE, examplesFor, isClean, misplacedFields, requestedParts, requestedSeconds, reviewDraft, sameDraft, type Draft, type DraftKind } from "./drafts.ts";
 import { addEvidence, evidenceFrom, findEvidence, quoteFound, type Evidence } from "./evidence.ts";
 import { LIBRARY as REEL_LIBRARY, libraryText, SCENE_TYPES } from "./motion.ts";
 import { parseToolArgs } from "./toolargs.ts";
@@ -390,8 +391,18 @@ async function saveDraft(kind: DraftKind, ctx: RunContext, a: Args): Promise<unk
   const spec = cleanSpec(kind, a);
   const datos = cleanDatos(a.datos);
   const { errors, warnings } = checkSpec(kind, spec);
+  errors.unshift(...misplacedFields(kind, a));
   const parts = (kind === "carrusel" ? spec.slides : spec.escenas) ?? [];
-  const asked = requestedParts(kind, ctx.evidence?.filter((e) => e.tipo === "usuario").at(-1)?.texto ?? "");
+  const userText = ctx.evidence?.filter((e) => e.tipo === "usuario").at(-1)?.texto ?? "";
+  const asked = requestedParts(kind, userText);
+  const seconds = kind === "reel" ? requestedSeconds(userText) : null;
+  if (seconds) {
+    const secs = estimateDuration(spec.escenas ?? []);
+    if (secs < seconds.min || secs > seconds.max) {
+      const budget = Math.max(0, Math.round((seconds.target - 0.5 * parts.length) * CHARS_PER_SECOND));
+      errors.push(`La persona pidió ${seconds.text} y la locución da unos ${secs} s. Para ${parts.length} escenas, la locución entera tiene que sumar unos ${budget} caracteres (ahora ${(spec.escenas ?? []).reduce((n, e) => n + (e.locucion?.length ?? 0), 0)}): ${secs > seconds.max ? "acorta frases o quita escenas" : "alarga las frases"}`);
+    }
+  }
   if (asked && parts.length !== asked)
     errors.push(`La persona pidió ${asked} ${kind === "carrusel" ? "slides" : "escenas"} en total y hay ${parts.length}: ajústalo contando la portada o el gancho y el cierre (por ejemplo, junta varias ideas en una lista o en unos pasos)`);
   for (const t of pieceTexts(spec as unknown as Record<string, unknown>, kind === "carrusel" ? "Slide" : "Escena")) {
@@ -422,6 +433,9 @@ async function saveDraft(kind: DraftKind, ctx: RunContext, a: Args): Promise<unk
   } else if (ctx.runId) {
     current = sameDraft((await ctx.store.listDrafts({ runId: ctx.runId })).filter((x) => x.id in saves), kind, spec.titulo);
   }
+  // Guardar lo mismo no es un cambio: se dice, en vez de crear otra versión igual.
+  if (current && JSON.stringify(current.spec) === JSON.stringify(spec) && JSON.stringify(current.datos) === JSON.stringify(datos))
+    return { guardado: false, sin_cambios: true, borrador_id: current.id, version: current.version, aviso: `Lo que has enviado es igual a la versión ${current.version}: no se ha cambiado nada. Si tenías que cambiar algo, revisa que lo pones en un campo que exista en ese tipo de slide o escena (ver_borrador te enseña cómo está). No digas que lo has cambiado.` };
   if (current && full(current.id))
     return { guardado: false, borrador_id: current.id, enlace_para_revisarlo: draftUrl(current.id), version: current.version, aviso: `No hace falta guardar más: en este encargo ya has guardado ${saves[current.id]} versiones, y la ${current.version} tiene tus últimos cambios guardados. Esta llamada no ha cambiado nada. En tu informe di qué cambiaste en la versión ${current.version} y qué avisos quedan. No digas que no se ha podido guardar.`, avisos_que_quedan: current.review?.problemas.map((p) => `${p.donde}: ${p.texto}`) ?? [] };
 
@@ -579,7 +593,7 @@ Assets. ${libraryText()}`,
 - frase: una idea potente palabra a palabra sobre un clip. titulo con las mismas palabras que la locución (hasta 60 caracteres), clip.
 - cronologia: titulo, hitos: 2-4 {titulo (fecha o fase), texto}.
 - cta: titulo, texto, boton, objeto.
-Titulares cortos (hasta 70 caracteres), con una palabra clave entre *asteriscos*; elementos de hasta 40 caracteres y sus textos, de hasta 90. «locucion» va en todas las escenas: 1-2 frases naturales para el oído, de 50-120 caracteres (más de 170 se rechaza), con los números escritos como se dicen («catorce coma tres por ciento»; en los subtítulos salen en cifras). La duración sale de la locución: unos 15 caracteres por segundo más 0,5 s por escena. Apunta a 350-600 caracteres en total (25-45 s); más de 60 s se rechaza.`,
+Titulares cortos (hasta 70 caracteres), con una palabra clave entre *asteriscos*; elementos de hasta 40 caracteres y sus textos, de hasta 90. «locucion» va en todas las escenas: 1-2 frases naturales para el oído, de 50-120 caracteres (más de 170 se rechaza), con los números escritos como se dicen («catorce coma tres por ciento»; en los subtítulos salen en cifras). La duración sale de la locución: unos 15 caracteres por segundo más 0,5 s por escena. Si no se pide otra duración, apunta a 350-600 caracteres en total (25-45 s); si se pide, el guardado te dice cuántos caracteres necesitas. Más de 60 s se rechaza.`,
         items: {
           type: "object",
           properties: {
@@ -913,7 +927,7 @@ Por defecto propones 5 ideas. Para cada una:
 Ideas concretas que un equipo pequeño pueda producir esta semana. Inspírate en los patrones, no copies publicaciones.
 Si te piden un carrusel o un reel terminado («listo para publicar», diseño, PNG, vídeo), prepara su guion con crear_carrusel o crear_reel. No se monta en ese momento: se comprueban los datos y una persona lo aprueba en la web. Si el encargo pide ideas, ganchos, propuestas o un guion de texto para leer, NO guardes nada: escríbelo en tu informe.
 - Carrusel: 5-8 slides, una idea por slide, titulares cortos y con gancho, y caption con el tono de la marca (consulta kit_de_marca).
-- Reel: 5-8 escenas cortas, gancho en la primera y cta en la última, al menos 4 tipos de escena distintos y una idea por escena. Elige la escena por lo que cuenta (un proceso: pasos; un antes y un después: comparacion; un dato: dato o barras; algo que se ve en la web: web) y los objetos, clips e iconos por su significado. Nombra cada elemento en la locución, en orden y con sus palabras, porque aparece al oírse. Locución natural en castellano. Cuenta sus caracteres antes de llamar: 350-600 en total da un reel de 25-45 s.
+- Reel: 5-8 escenas cortas, gancho en la primera y cta en la última, al menos 4 tipos de escena distintos y una idea por escena. Elige la escena por lo que cuenta (un proceso: pasos; un antes y un después: comparacion; un dato: dato o barras; algo que se ve en la web: web) y los objetos, clips e iconos por su significado. Nombra cada elemento en la locución, en orden y con sus palabras, porque aparece al oírse. Locución natural en castellano. Cuenta sus caracteres antes de llamar: la duración es caracteres / 15 + 0,5 s por escena (350-600 caracteres dan 25-45 s). Si te piden una duración, cúmplela: el guardado la comprueba.
 - Si el encargo pide un número de slides o de escenas, es el total, contando la portada y el cierre: agrupa el contenido en listas o pasos para que quepa. Si pide una duración, cúmplela.
 Datos: cada cifra, fecha, norma o afirmación comprobable va también en «datos» con el id de su fuente y la cita exacta. Los datos que da la persona (fechas, plazas, precios, nombres…) se usan tal cual y se citan con el id de su mensaje: no los quites. Si falta un dato (un enlace, una duración…), escribe la pieza sin él y dilo en tu informe: nunca dejes huecos como «[PENDIENTE]» o «[FECHA]». Antes de usar un dato que te pase Atlas, búscalo con ver_fuentes y copia la frase literal; si no está, léelo en su página o no lo uses. Conserva el sentido de la fuente: a quién afecta, desde cuándo y en qué casos; no generalices. Si las fuentes no coinciden en algo, no lo uses. Para normas y obligaciones lee una fuente oficial con leer_pagina; si no la consigues, no lo afirmes. La portada, el gancho, los titulares y la primera frase del caption tienen que ser ciertos leídos solos: si algo solo vale en algunos casos, dilo ahí mismo («algunos contenidos», «en estos casos») o usa una pregunta. No inventes reseñas, resultados, clientes ni respuestas de una IA. Un guion sin cifras es mejor que uno con cifras dudosas.
 Si la comprobación encuentra fallos, corrígelos una vez con borrador_id, como indica la herramienta. No lo rehagas por gustos ni por unos segundos. Para cambiar un guion de antes, léelo primero con ver_borrador y cambia solo lo que te piden.
@@ -929,7 +943,11 @@ Escribes textos listos para publicar: captions de Instagram, posts de LinkedIn y
 - Caption de Instagram: 3-6 líneas; la primera es el gancho; emojis con moderación; CTA claro; al final los hashtags de marca y 3-5 del tema.
 - LinkedIn: gancho en la primera línea, párrafos de 1-2 frases, máximo 3 hashtags, cierra con una pregunta o un CTA.
 - Newsletter: asunto, preheader y cuerpo breve con un solo CTA.
-Si te piden varias versiones, numéralas. Entrega los textos y, si aporta, una línea con el porqué. ${NO_INVENT} ${PLAIN}`,
+Si te piden varias versiones, numéralas. Entrega los textos y, si aporta, una línea con el porqué.
+- El CTA y la forma de contactar (enlace, DM, palabra clave, formulario, descuento, plazo…) solo pueden ser los que estén en el kit, en la biblioteca o en el encargo: no inventes procesos ni promociones. Si no hay ninguno que encaje con el tema, usa uno genérico y verdadero («escríbenos», «más información en la web»). El CTA tiene que ver con el servicio del texto.
+- Respeta la longitud que pidan (palabras o líneas): cuéntalas antes de entregar.
+- Nunca dejes huecos entre corchetes ni textos por rellenar («[SERVICIO]», «XX %»). Si falta un dato, escribe sin él y di en una línea qué falta.
+- Si lo que se pide no encaja con lo que sabes de la marca (por ejemplo, un descuento sobre algo que ya es gratis), dilo antes del texto. ${NO_INVENT} ${PLAIN}`,
   },
   radar: {
     model: DEFAULT_MODEL,
@@ -1213,8 +1231,8 @@ Reescribe la respuesta completa corrigiendo esto. Si un dato no está en los inf
 }
 
 /** Lupa revisa la respuesta de Atlas con los informes que recibió en este encargo. */
-function lupa(state: RunState, frame: Frame, ctx: RunContext, chat: ChatFn, reply: string, truncated: boolean): Promise<Review> {
-  return reviewReply(chat, {
+async function lupa(state: RunState, frame: Frame, ctx: RunContext, chat: ChatFn, reply: string, truncated: boolean): Promise<Review> {
+  const review = await reviewReply(chat, {
     model: state.model ?? DEFAULT_MODEL,
     brand: ctx.brand,
     today: ctx.today,
@@ -1226,6 +1244,15 @@ function lupa(state: RunState, frame: Frame, ctx: RunContext, chat: ChatFn, repl
     reply,
     truncated,
   });
+  // Lo que se ve sin IA: un hueco por rellenar no puede llegar a la persona.
+  const gap = replyGap(reply);
+  if (!gap) return review;
+  return { ...review, approved: false, skipped: false, problems: [...review.problems, `La respuesta tiene un hueco por rellenar («${gap}»). Escribe el texto sin ese dato y di en una línea qué falta.`] };
+}
+
+/** Un hueco como «[SERVICIO]» o «XX %» en la respuesta final (los enlaces de markdown no cuentan). */
+export function replyGap(reply: string): string | null {
+  return findGap(reply.replace(/\[[^\]\n]*\]\([^)\s]*\)/g, " "));
 }
 
 /**

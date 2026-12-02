@@ -1,3 +1,5 @@
+import { lookup } from "node:dns/promises";
+import { BlockList, isIP } from "node:net";
 import { cleanText, decodeEntities } from "./radar.ts";
 
 /**
@@ -16,8 +18,9 @@ export function assertPublicUrl(raw: string): URL {
     throw new Error(`URL no válida: ${raw}`);
   }
   if (!/^https?:$/.test(u.protocol)) throw new Error("Solo se pueden leer páginas http o https");
-  const h = u.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  const h = u.hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
   const privateHost =
+    (isIP(h) > 0 && isPrivateIp(h)) ||
     h === "localhost" ||
     h.endsWith(".localhost") ||
     h.endsWith(".local") ||
@@ -30,17 +33,66 @@ export function assertPublicUrl(raw: string): URL {
   return u;
 }
 
+/** Direcciones que no son de internet: este PC, la red local y rangos reservados. */
+const PRIVATE = new BlockList();
+for (const [net, bits] of [["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16], ["172.16.0.0", 12], ["192.0.0.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15], ["224.0.0.0", 3]] as const)
+  PRIVATE.addSubnet(net, bits, "ipv4");
+// Las IPv4 escritas como IPv6 (::ffff:…) se pasan a IPv4 antes de comprobarlas.
+for (const [net, bits] of [["::", 127], ["64:ff9b::", 96], ["fc00::", 7], ["fe80::", 10], ["ff00::", 8]] as const) PRIVATE.addSubnet(net, bits, "ipv6");
+export function isPrivateIp(ip: string): boolean {
+  const v6 = ip.toLowerCase();
+  const mapped = v6.match(/^(?:0*:)*:?ffff:(\d+\.\d+\.\d+\.\d+)$/)?.[1] ?? (() => {
+    const hex = v6.match(/^(?:0*:)*:?ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+    if (!hex) return null;
+    const n = (parseInt(hex[1], 16) << 16) | parseInt(hex[2], 16);
+    return [n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255].join(".");
+  })();
+  if (mapped) return isPrivateIp(mapped);
+  // Una IPv4 nunca coincide con un rango IPv6.
+  return isIP(ip) === 4 ? PRIVATE.check(ip, "ipv4") : PRIVATE.check(ip, "ipv6");
+}
+
+/**
+ * Comprueba también a qué IP apunta el nombre: un dominio público puede apuntar a 127.0.0.1.
+ * `resolve` se puede cambiar en los tests.
+ */
+export async function assertPublicHost(u: URL, resolve: (host: string) => Promise<string[]> = async (host) => (await lookup(host, { all: true })).map((a) => a.address)): Promise<void> {
+  const h = u.hostname.replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  let ips: string[];
+  try {
+    ips = isIP(h) ? [h] : await resolve(h);
+  } catch {
+    throw new Error(`No se encuentra el dominio ${h}`);
+  }
+  if (!ips.length || ips.some(isPrivateIp)) throw new Error("No se pueden leer direcciones de la red local");
+}
+
+/**
+ * Pide una URL pública siguiendo como mucho 5 redirecciones, y comprueba cada salto: una página
+ * pública no puede redirigir a la red local.
+ */
+export async function safeFetch(raw: string, init: RequestInit & { timeout: number }, resolve?: (host: string) => Promise<string[]>): Promise<Response> {
+  let u = assertPublicUrl(raw);
+  for (let hop = 0; ; hop++) {
+    await assertPublicHost(u, resolve);
+    const res = await fetch(u, { ...init, redirect: "manual", signal: AbortSignal.timeout(init.timeout) });
+    const next = res.status >= 300 && res.status < 400 ? res.headers.get("location") : null;
+    if (!next) return Object.defineProperty(res, "url", { value: u.toString() });
+    if (hop >= 5) throw new Error("Demasiadas redirecciones");
+    await res.body?.cancel();
+    u = assertPublicUrl(new URL(next, u).toString());
+  }
+}
+
 export async function fetchHtml(raw: string): Promise<{ url: string; status: number; html: string }> {
-  const u = assertPublicUrl(raw);
-  const res = await fetch(u, {
+  const res = await safeFetch(raw, {
     headers: { "User-Agent": UA, Accept: "text/html,application/xhtml+xml", "Accept-Language": "es-ES,es;q=0.9,en;q=0.8" },
-    redirect: "follow",
-    signal: AbortSignal.timeout(15_000),
+    timeout: 15_000,
   });
   const type = res.headers.get("content-type") ?? "";
   if (!/html|xml|text/i.test(type)) throw new Error(`No es una página web (${type || "sin tipo"})`);
   const html = (await res.text()).slice(0, 8_000_000);
-  return { url: res.url || u.toString(), status: res.status, html };
+  return { url: res.url, status: res.status, html };
 }
 
 function stripNoise(html: string): string {
@@ -217,7 +269,7 @@ export function auditHtml(html: string, url: string): PageAudit {
 
 async function exists(url: string): Promise<boolean> {
   try {
-    const res = await fetch(url, { headers: { "User-Agent": UA }, redirect: "follow", signal: AbortSignal.timeout(8_000) });
+    const res = await safeFetch(url, { headers: { "User-Agent": UA }, timeout: 8_000 });
     const type = res.headers.get("content-type") ?? "";
     return res.ok && !/html/i.test(type);
   } catch {

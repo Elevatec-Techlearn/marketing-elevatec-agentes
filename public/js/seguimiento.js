@@ -140,7 +140,7 @@ function toolCard(r) {
   const shown = state.allTools ? rows : rows.slice(0, 7);
   return chartCard("Fiabilidad de las herramientas", "Usos que salieron bien. Un fallo es un intento que hubo que repetir o cambiar: no significa que el encargo fallara.", [
     rows.length
-      ? h("ul", { class: "tools" }, ...shown.map((t) => {
+      ? h("ul", { class: "toollist" }, ...shown.map((t) => {
           const ok = t.calls - t.errors;
           return h("li", {},
             h("span", { class: "tstate " + (t.errors ? "warn" : "ok"), "aria-hidden": "true" }, icon(t.errors ? "alert" : "check")),

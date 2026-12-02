@@ -256,13 +256,13 @@ Revisa los tipos con TypeScript; necesita haber hecho `npm install` antes.
 
 - `src/engine.ts`: prompts, herramientas y el motor por pasos (Atlas delega con `pedir_a_agente`).
 - `src/runner.ts`: guardar el encargo y avanzar la ejecución.
-- `src/server.ts`: la web local.
+- `src/server.ts`: la web local. `src/guard.ts` comprueba que cada petición viene de la propia página: solo atiende a `localhost:PUERTO` o `127.0.0.1:PUERTO`, y los cambios tienen que venir de ese mismo origen y en JSON. Así, otra web abierta en el navegador no puede leer ni cambiar nada.
 - `src/cli.ts`: la línea de comandos.
 - `src/drafts.ts`, `src/evidence.ts` y `src/factcheck.ts`: guiones por aprobar, registro de fuentes y comprobación de datos.
 - `src/pieces.ts`, `src/motion.ts`, `src/reels.ts` y `src/words.ts`: el montaje de carruseles y reels.
 - `src/backup.ts`: las copias de seguridad.
 - `src/store.ts`: el almacén (SQLite).
-- `src/deepseek.ts`, `src/instagram-*.ts`, `src/radar.ts`, `src/web.ts` y `src/geo.ts`: los conectores.
+- `src/deepseek.ts`, `src/instagram-*.ts`, `src/radar.ts`, `src/web.ts` y `src/geo.ts`: los conectores. Al leer páginas (`src/web.ts`), se comprueba a qué IP apunta cada dirección, y también cada redirección: los agentes no pueden leer este PC ni la red local.
 - `src/studio.ts`: vista previa en vivo, rehacer una parte, y estados y versiones de las piezas.
 - `src/panels.ts`: cálculos para los gráficos de Instagram y Seguimiento.
 - `public/`: la página. `index.html`, `app.css` y `js/`, que son scripts sin compilar y se cargan en orden (`app.js`, el último): comparten variables globales.

@@ -914,8 +914,8 @@ i.c0, .split-bar .c0 { background: var(--c0); } i.c1, .split-bar .c1 { backgroun
 .cscroll { overflow: auto; }
 .content .cscroll table, dialog .cscroll table { display: table; max-width: none; width: 100%; box-shadow: none; }
 
-.bars, .tools { display: flex; flex-direction: column; gap: 11px; margin: 0; padding: 0; list-style: none; }
-.bars li, .tools li { display: flex; align-items: center; gap: 12px; }
+.bars, .toollist { display: flex; flex-direction: column; gap: 11px; margin: 0; padding: 0; list-style: none; }
+.bars li, .toollist li { display: flex; align-items: center; gap: 12px; }
 .bar-main { flex: 1; min-width: 0; }
 .bar-top { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 5px; font-size: 13.5px; }
 .bar-top b { font-variant-numeric: tabular-nums; white-space: nowrap; }
