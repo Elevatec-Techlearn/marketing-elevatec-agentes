@@ -185,9 +185,18 @@ function openSheet(title, ...nodes) {
   const close = h("button", { type: "button", class: "backbtn", "aria-label": "Cerrar", onclick: () => el.close() }, "✕");
   const el = h("dialog", { class: "sheet", "aria-labelledby": "sheetTitle" }, h("div", { class: "sheet-in" }, h("div", { class: "sheet-head" }, h("h2", { id: "sheetTitle", tabindex: "-1" }, title), close), ...nodes.filter(Boolean)));
   el.addEventListener("click", (e) => { if (e.target === el) el.close(); });
-  el.addEventListener("close", () => { ChartTip.hide(); el.remove(); if (before?.isConnected) before.focus({ preventScroll: true }); });
+  el.addEventListener("close", () => {
+    ChartTip.hide();
+    el.remove();
+    if (before?.isConnected) before.focus({ preventScroll: true });
+    // Si se cierra con la X o Esc, se quita también su paso del historial.
+    if (Nav.sheetPopped) Nav.sheetPopped = false;
+    else if (history.state?.sheet) { Nav.sheetBack = true; history.back(); }
+  });
   document.body.append(el);
   el.showModal();
+  // La ficha es un paso del historial: «atrás» la cierra sin salir de la sección.
+  if (!Nav.restoring) history.pushState({ ...history.state, sheet: true }, "", location.href);
   $("#sheetTitle").focus();
   return el;
 }

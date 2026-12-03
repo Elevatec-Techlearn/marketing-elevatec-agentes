@@ -11,7 +11,8 @@ import { DEFAULT_MODEL } from "./deepseek.ts";
 import { buildDraft, checkSpec, cleanDatos, cleanSpec, draftDetail, draftSummary, EDITABLE, isClean, reviewDraft, type Draft } from "./drafts.ts";
 import { proposeRule, rulesFor } from "./learning.ts";
 import { modelChat, modelCost } from "./models.ts";
-import { carouselZip, listPieces, pieceFile, slideHtml, type CarouselSpec } from "./pieces.ts";
+import { carouselZip, listPieces, pieceFile, pieceThumb, slideHtml, type CarouselSpec } from "./pieces.ts";
+import { runTool } from "./reels.ts";
 import { checkPieceState, organize, preview, previewClip, rewritePart } from "./studio.ts";
 import { periodStart, profileCard, runBoard } from "./panels.ts";
 import { loadUserEnv } from "./env.ts";
@@ -165,6 +166,8 @@ async function today(brand: string) {
     tareas: tasks,
     // Solo la versión más reciente de cada pieza.
     listas: pieces.filter((p) => p.estado === "lista").filter((p, i, all) => all.findIndex((x) => x.grupo === p.grupo) === i).slice(0, 6),
+    // Cuántas hay en total (una por grupo de versiones, como en Piezas › Listas).
+    listas_total: new Set(pieces.filter((p) => p.estado === "lista").map((p) => p.grupo)).size,
     semana: {
       encargos: runs.length,
       montadas: pieces.filter((p) => p.creada >= week).length,
@@ -282,6 +285,13 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     if (!existsSync(file)) return send(res, 404, { error: "No encontrado" });
     res.writeHead(200, { "Content-Type": m[1].endsWith(".css") ? "text/css; charset=utf-8" : "text/javascript; charset=utf-8", "Cache-Control": "no-cache" });
     return res.end(readFileSync(file));
+  }
+  // Miniaturas de las imágenes de las piezas, para las listas (pesan mucho menos).
+  if (method === "GET" && (m = path.match(/^\/piezas\/([a-z0-9-]+)\/([\w-]+)\/mini\/([\w-]+\.png)$/))) {
+    const thumb = await pieceThumb(m[1], m[2], m[3], runTool);
+    if (thumb) return sendFile(req, res, thumb, "image/jpeg");
+    const file = pieceFile(m[1], m[2], m[3]);
+    return file ? sendFile(req, res, file, "image/png") : send(res, 404, { error: "No encontrado" });
   }
   // Archivos de las piezas creadas por los agentes (PNG, HTML, caption, vídeo).
   if (method === "GET" && (m = path.match(/^\/piezas\/([a-z0-9-]+)\/([\w-]+)\/([\w.-]+)$/))) {
@@ -442,7 +452,9 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   // Guiones por aprobar.
   if (method === "GET" && (m = path.match(/^\/api\/borradores\/([a-z0-9-]+)$/))) {
     const all = await store.listDrafts({ brand: brandOrThrow(m[1]).slug });
-    return send(res, 200, all.filter((d) => EDITABLE.includes(d.status) || d.status === "montando").map(draftSummary));
+    // ?estado=descartado da los descartados (para recuperarlos desde el Archivo).
+    const discarded = url.searchParams.get("estado") === "descartado";
+    return send(res, 200, all.filter((d) => (discarded ? d.status === "descartado" : EDITABLE.includes(d.status) || d.status === "montando")).map(draftSummary));
   }
   if ((m = path.match(/^\/api\/borrador\/([\w-]+)(?:\/(aprobar|descartar|restaurar|comprobar|vista|previa|rehacer|versiones)(?:\/(\d+))?)?$/))) {
     const d = await store.getDraft(m[1]);
@@ -464,7 +476,11 @@ async function route(req: IncomingMessage, res: ServerResponse) {
       const { errors } = checkSpec(d.kind, spec);
       if (errors.length) return send(res, 400, { error: errors.join(". ") });
       const datos = b.datos === undefined ? d.datos : cleanDatos(b.datos);
-      const saved = await store.editDraft(d.id, Number(b.version), { title: spec.titulo, spec, datos, updated_by: "usuario" });
+      // Al volver a una versión anterior, vuelven también sus fuentes (Musa pudo quitarlas después).
+      const from = Number(b.desde_version);
+      const old = Number.isInteger(from) && from > 0 ? await store.draftVersionEvidence(d.id, from) : null;
+      const evidence = old ? [...old, ...d.evidence.filter((e) => !old.some((o) => o.id === e.id))] : undefined;
+      const saved = await store.editDraft(d.id, Number(b.version), { title: spec.titulo, spec, datos, evidence, updated_by: "usuario" });
       return saved ? send(res, 200, draftDetail(await checkDraft(saved))) : changed();
     }
     if (method === "GET" && action === "versiones") return send(res, 200, (await store.listDraftVersions(d.id)).map((v) => ({ version: v.version, spec: v.spec, datos: v.datos, editado_por: v.updated_by, fecha: v.created_at, avisos: v.review?.version === v.version ? v.review.problemas.length : null })));

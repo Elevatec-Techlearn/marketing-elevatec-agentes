@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { ROOT, type Brand } from "./config.ts";
 import { makeZip } from "./zip.ts";
@@ -149,7 +149,7 @@ export function slideHtml(spec: CarouselSpec, i: number, brand: Pick<Brand, "nam
   const total = spec.slides.length;
   const count = `${String(i + 1).padStart(2, "0")} / ${String(total).padStart(2, "0")}`;
   const cls = s.tipo === "cta" ? "slide cta on" : i % 2 === 1 ? "slide paper on" : "slide on";
-  const source = (s.tipo === "dato" || s.tipo === "frase") && s.fuente ? `<span class="src">Fuente: ${esc(s.fuente)}</span>` : `<span>${brand.instagram ? "@" + esc(brand.instagram) : esc(brand.name)}</span>`;
+  const source = (s.tipo === "dato" || s.tipo === "frase") && s.fuente ? `<span class="src">Fuente: ${esc(s.fuente.replace(/^fuentes?\s*:\s*/i, ""))}</span>` : `<span>${brand.instagram ? "@" + esc(brand.instagram) : esc(brand.name)}</span>`;
   const swipe = i < total - 1 ? '<span class="swipe">Desliza →</span>' : "<span></span>";
   return `<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>${esc(plain(spec.titulo))} · ${i + 1}</title>
@@ -320,6 +320,24 @@ export function carouselZip(brand: string, id: string, root?: string): { filenam
 }
 
 /** Ruta segura de un archivo de una pieza, o null si no es válida. */
+/**
+ * Miniatura JPG (400 px de ancho) de una imagen de una pieza, hecha con ffmpeg la primera vez y
+ * guardada en _mini. Si no se puede hacer, null (se sirve la imagen original).
+ */
+export async function pieceThumb(brand: string, id: string, file: string, run: (cmd: "ffmpeg", args: string[]) => Promise<string>, root?: string): Promise<string | null> {
+  const src = /\.png$/.test(file) ? pieceFile(brand, id, file, root) : null;
+  if (!src) return null;
+  const out = join(piecesDir(root), brand, id, "_mini", file.replace(/\.png$/, ".jpg"));
+  if (existsSync(out) && statSync(out).mtimeMs >= statSync(src).mtimeMs) return out;
+  try {
+    mkdirSync(dirname(out), { recursive: true });
+    await run("ffmpeg", ["-i", src, "-vf", "scale=400:-2", "-q:v", "4", out]);
+    return existsSync(out) ? out : null;
+  } catch {
+    return null;
+  }
+}
+
 export function pieceFile(brand: string, id: string, file: string, root?: string): string | null {
   if (!/^[a-z0-9-]+$/.test(brand) || !/^[\w-]+$/.test(id) || !/^[\w-]+\.(png|html|txt|json|mp4)$/.test(file)) return null;
   const p = join(piecesDir(root), brand, id, file);

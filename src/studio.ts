@@ -244,7 +244,13 @@ export function organize(pieces: PieceInfo[], meta: PieceMeta[], drafts: Pick<Dr
 /** Comprueba los datos del estado de una pieza. Devuelve un error o null. */
 export function checkPieceState(s: { status: unknown; published_on?: unknown; link?: unknown }): string | null {
   if (!["lista", "publicada", "archivada"].includes(String(s.status))) return "Estado no válido";
-  if (s.published_on && !(/^\d{4}-\d{2}-\d{2}$/.test(String(s.published_on)) && !Number.isNaN(Date.parse(String(s.published_on))))) return "La fecha no es válida";
+  if (s.published_on) {
+    const day = String(s.published_on);
+    // Date.parse acepta el 31 de febrero (lo pasa a marzo): la fecha tiene que salir igual al volver.
+    const real = /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(day)) && new Date(`${day}T12:00:00Z`).toISOString().slice(0, 10) === day;
+    if (!real) return "La fecha no es válida";
+    if (day > new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)) return "La fecha de publicación no puede ser futura";
+  }
   if (s.link) {
     try {
       if (new URL(String(s.link)).protocol !== "https:") return "El enlace tiene que empezar por https://";

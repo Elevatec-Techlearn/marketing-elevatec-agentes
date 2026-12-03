@@ -52,6 +52,8 @@ const Cosmos = (() => {
   function frame(now) {
     raf = requestAnimationFrame(frame);
     if (document.hidden || !host.offsetParent) { last = now; return; }
+    // Unos 30 fotogramas por segundo bastan y gastan la mitad.
+    if (last && now - last < 30) return;
     const dt = REDUCED.matches ? 0 : Math.min(50, now - (last || now));
     last = now;
     const isDark = dark();
@@ -133,6 +135,7 @@ const Cosmos = (() => {
       const a = pl.phase + t * pl.speed;
       return { ...pl, a, p: proj(pl.r * R, a), color: agentOf(pl.slug).color };
     });
+    const labels = [];
     // Lo de detrás primero
     const drawPlanet = (pl) => {
       const { p } = pl;
@@ -175,13 +178,7 @@ const Cosmos = (() => {
       }
       ctx.globalAlpha = 1;
       // nombre cuando pasa por delante
-      if (p.z > 0 && c.full && hovered !== pl.slug) {
-        const alpha = Math.min(1, p.z / (pl.r * R) * 1.6);
-        ctx.font = `600 ${Math.round(11 + p.s * 2)}px Fredoka, Nunito, sans-serif`;
-        ctx.textAlign = "center";
-        ctx.fillStyle = isDark ? `rgba(230,240,255,${alpha})` : `rgba(11,16,32,${alpha * 0.85})`;
-        ctx.fillText(agentOf(pl.slug).name, p.x, p.y + rad + 16);
-      }
+      if (p.z > 0 && c.full && hovered !== pl.slug) labels.push({ name: agentOf(pl.slug).name, x: p.x, y: p.y + rad + 16, z: p.z, size: Math.round(11 + p.s * 2), alpha: Math.min(1, p.z / (pl.r * R) * 1.6) });
     };
 
     for (const pl of PLANETS) orbitLine(pl.r * R, c.full ? 0.32 : 0.18, agentOf(pl.slug).color, grow[pl.slug] || 0);
@@ -226,6 +223,18 @@ const Cosmos = (() => {
     }
     planets.filter((pl) => pl.p.z > 0).sort((a, b) => a.p.z - b.p.z).forEach(drawPlanet);
     hits = nextHits;
+    // Nombres: primero los de delante; el que pisaría a otro no se escribe.
+    const placed = [];
+    for (const l of labels.sort((a, b) => b.z - a.z)) {
+      ctx.font = `600 ${l.size}px Fredoka, Nunito, sans-serif`;
+      const w = ctx.measureText(l.name).width + 6;
+      const box = { x1: l.x - w / 2, x2: l.x + w / 2, y1: l.y - l.size, y2: l.y + 3 };
+      if (placed.some((b) => box.x1 < b.x2 && box.x2 > b.x1 && box.y1 < b.y2 && box.y2 > b.y1)) continue;
+      placed.push(box);
+      ctx.textAlign = "center";
+      ctx.fillStyle = isDark ? `rgba(230,240,255,${l.alpha})` : `rgba(11,16,32,${l.alpha * 0.85})`;
+      ctx.fillText(l.name, l.x, l.y);
+    }
 
     // Explosiones al hacer clic
     bursts = bursts.filter((b) => b.life < 1);

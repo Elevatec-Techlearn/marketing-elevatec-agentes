@@ -247,7 +247,7 @@ async function askDiscard(title) {
     ...DISCARD.map((r) => h("label", {}, h("input", { type: "radio", name: "motivo", onchange: () => { picked = r; } }), h("span", {}, r[0]))));
   const ok = await ask({
     title: `¿Descartar «${title}»?`,
-    text: "Desaparecerá de la lista, pero podrás recuperarlo desde su enlace. Si dices por qué, te propondré una regla para que no vuelva a pasar. Tú decides si se guarda.",
+    text: "Pasará a Piezas › Archivo, desde donde puedes recuperarlo. Si dices por qué, te propondré una regla para que no vuelva a pasar. Tú decides si se guarda.",
     body: [list, note], ok: "Descartar", danger: true,
   });
   if (!ok) return null;
@@ -293,7 +293,7 @@ function showDraft(d, opts = {}) {
     saveBtn.disabled = !DraftUI.dirty || !!DraftUI.busy || !!DraftUI.proposal;
     okBtn.disabled = DraftUI.dirty || !!DraftUI.busy || !!DraftUI.proposal;
     okBtn.title = DraftUI.dirty ? "Guarda antes los cambios" : DraftUI.proposal ? "Decide antes qué hacer con la propuesta" : "";
-    const secs = reel ? Math.round(parts.reduce((n, e) => n + (e.locucion || "").length, 0) / 15 + 0.5 * parts.length) : 0;
+    const secs = reel ? Math.round(play.total > 1 ? play.total : d.duracion || 0) : 0;
     const text = DraftUI.busy || [DraftUI.dirty ? "Hay cambios sin guardar." : "", reel ? `Duración aproximada: ${secs} s.` : ""].filter(Boolean).join(" ");
     if (status.textContent !== text) status.textContent = text;
     status.classList.toggle("working", !!DraftUI.busy);
@@ -568,7 +568,7 @@ function showDraft(d, opts = {}) {
             locked ? null : h("button", { type: "button", class: "btn light", onclick: async () => {
               if (!(await ask({ title: `¿Volver a la versión ${sel.version}?`, text: `Se guardará como una versión nueva y la ${d.version} seguirá en la lista.${DraftUI.dirty ? " Los cambios sin guardar se perderán." : ""}`, ok: "Volver a esta versión" })) || !current()) return;
               act("Recuperando la versión y comprobando los datos…", async () => {
-                const fresh = await put("", { spec: sel.spec, datos: sel.datos }, "PUT");
+                const fresh = await put("", { spec: sel.spec, datos: sel.datos, desde_version: sel.version }, "PUT");
                 saved(fresh);
                 await reload(fresh);
               });

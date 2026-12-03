@@ -98,7 +98,7 @@
     }
     const source = (cam, s) => {
       if (!s.fuente) return;
-      const e = add(cam, "src", esc("Fuente: " + plain(s.fuente)));
+      const e = add(cam, "src", esc("Fuente: " + plain(s.fuente).replace(/^fuentes?\s*:\s*/i, "")));
       fit(e, 26, 880, 40, 18);
       from(e, { opacity: 0 }, { opacity: 1, duration: 0.3 }, s.start + 0.6);
     };

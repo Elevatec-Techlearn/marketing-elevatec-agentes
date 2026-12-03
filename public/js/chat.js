@@ -12,8 +12,10 @@ async function loadEstado() {
     "Modelos: " + (e.modelos.map((m) => m.label).join(", ") || "ninguno"),
     "Motores GEO: " + e.motores_geo.join(", "),
   ].join("\n");
-  $("#spend").replaceChildren("Gasto de IA este mes: ", h("b", {}, e.gasto_mes.cost_usd.toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 3 }) + " $"), ` · ${e.gasto_mes.runs} encargos`);
-  $("#engines").textContent = "GEO: " + e.motores_geo.join(", ");
+  $("#spend").replaceChildren(`Gasto de IA en ${new Date().toLocaleDateString("es-ES", { month: "long" })}: `, h("b", {}, e.gasto_mes.cost_usd.toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 3 }) + " $"), ` · ${e.gasto_mes.runs} encargos`);
+  const engine = (x) => ({ deepseek: "DeepSeek", chatgpt: "ChatGPT", openai: "ChatGPT", gemini: "Gemini", perplexity: "Perplexity" })[x] || x;
+  $("#engines").textContent = "Visibilidad en IA: " + e.motores_geo.map(engine).join(", ");
+  $("#engines").title = "Motores de IA que consulta Brújula para ver si os recomiendan";
   $("#roster").replaceChildren(
     ...e.agentes.map((a) => h("div", { class: "member", "data-agent": a.slug, onmouseenter: (ev) => memberTip(ev.currentTarget, a), onmouseleave: hideTip }, avatar(a.slug), h("span", {}, a.name))),
   );
@@ -244,7 +246,7 @@ function updateLive(activity, events) {
 function setSuggestions(list) {
   state.suggestions = list;
   const draft = $("#draft");
-  draft.placeholder = list.length ? `${list[0]}   ·   Tab para usarla` : "Pídele algo a Atlas…";
+  draft.placeholder = list.length && !matchMedia("(hover: none)").matches ? `${list[0]}   ·   Tab para usarla` : "Pídele algo a Atlas…";
   $("#sugs").replaceChildren(
     ...list.map((sug) =>
       h("button", { type: "button", class: "sug appear", title: "Usar esta respuesta", onclick: () => { draft.value = sug; autoGrow(); draft.focus(); } }, icon("spark"), sug),
@@ -322,7 +324,13 @@ async function openThread(id, opts = {}) {
   if (state.polling) return toast("Espera a que Atlas termine el encargo en curso");
   if (opts.push !== false) navPush({ view: "chat", thread: id });
   state.threadId = id;
-  const data = await api("/api/threads/" + id);
+  let data;
+  try {
+    data = await api("/api/threads/" + id);
+  } catch (e) {
+    if (state.threadId === id) { freshThread(); if (state.view === "chat") navReplace({ view: "chat" }); }
+    throw e;
+  }
   if (state.threadId !== id) return;
   state.brand = data.thread.brand;
   $("#brand").value = state.brand;

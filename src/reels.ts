@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Brand } from "./config.ts";
-import { checkScenes, hyperframes, planReel, REEL_ASSETS, settledTimes, writeComposition, type Plan, type ReelSpec, type Voice } from "./motion.ts";
+import { checkScenes, END, FIRST, hyperframes, LEAD, MIN_SCENE, planReel, REEL_ASSETS, settledTimes, writeComposition, type Plan, type ReelSpec, type Voice } from "./motion.ts";
 import { piecesDir, plain, slug, type PieceInfo } from "./pieces.ts";
 import { alignWords, type Heard } from "./words.ts";
 
@@ -33,9 +33,24 @@ export const MAX_SECONDS = 60;
 export const MIN_MATCH = 0.6;
 
 /** Duración aproximada del reel antes de generarlo (s). */
+/**
+ * Duración que tendrá el reel, con la misma cuenta que el plan del montaje (y la vista previa):
+ * la voz de cada escena (15 caracteres por segundo), su entrada, la duración mínima de una escena
+ * y el cierre de la última. Al montar, la voz real puede cambiarla uno o dos segundos.
+ */
 export function estimateDuration(escenas: { locucion?: string }[]): number {
-  const chars = escenas.reduce((n, e) => n + (e?.locucion?.length ?? 0), 0);
-  return Math.round(chars / CHARS_PER_SECOND + 0.5 * escenas.length);
+  let total = 0;
+  escenas.forEach((e, i) => {
+    const voice = Math.max(0.8, (e?.locucion?.length ?? 0) / CHARS_PER_SECOND) + (i ? LEAD : FIRST);
+    total += i === escenas.length - 1 ? Math.max(voice, 2.2) + END : Math.max(voice + 0.05, MIN_SCENE);
+  });
+  return Math.round(total);
+}
+
+/** Caracteres de locución que caben en `seconds` con `scenes` escenas (la inversa de la cuenta de arriba). */
+export function voiceBudget(seconds: number, scenes: number): number {
+  const fixed = FIRST + LEAD * Math.max(0, scenes - 1) + 0.05 * Math.max(0, scenes - 1) + END;
+  return Math.max(0, Math.round((seconds - fixed) * CHARS_PER_SECOND));
 }
 
 export function validateReel(spec: ReelSpec): { errors: string[]; warnings: string[] } {
@@ -267,9 +282,9 @@ export async function createReel(
   const work = join(dir, "_trabajo");
   mkdirSync(work, { recursive: true });
 
+  let costUsd = 0;
   try {
     // 1. Voz de cada escena y tiempo de cada palabra. Si la voz no dice el guion, se repite una vez.
-    let costUsd = 0;
     const notes: string[] = [];
     const voice = async (text: string, i: number): Promise<Voice> => {
       const wav = join(work, `voz${i}.wav`);
@@ -344,7 +359,8 @@ export async function createReel(
     return { info, costUsd };
   } catch (e) {
     rmSync(dir, { recursive: true, force: true });
-    throw e;
+    // La voz ya se ha pagado aunque el montaje falle: el coste viaja con el error.
+    throw Object.assign(e instanceof Error ? e : new Error(String(e)), { cost: costUsd });
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

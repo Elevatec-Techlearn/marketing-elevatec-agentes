@@ -16,7 +16,8 @@ import { DEMO_OWN_ACCOUNT, DEMO_USERNAMES, isDemoMode } from "./instagram-demo.t
 import { knowledgeIndex, searchKnowledge, type KnowledgeDoc } from "./knowledge.ts";
 import { learnedBlock, reviewReply, rulesFor, type Learned, type Review } from "./learning.ts";
 import { findGap, pieceTexts } from "./factcheck.ts";
-import { CHARS_PER_SECOND, estimateDuration } from "./reels.ts";
+import { madridDay, periodStart } from "./panels.ts";
+import { estimateDuration, voiceBudget } from "./reels.ts";
 import { modelCost } from "./models.ts";
 import { checkSpec, cleanDatos, cleanSpec, draftSummary, EDITABLE, examplesFor, isClean, misplacedFields, requestedParts, requestedSeconds, reviewDraft, sameDraft, type Draft, type DraftKind } from "./drafts.ts";
 import { addEvidence, evidenceFrom, findEvidence, quoteFound, type Evidence } from "./evidence.ts";
@@ -399,8 +400,12 @@ async function saveDraft(kind: DraftKind, ctx: RunContext, a: Args): Promise<unk
   if (seconds) {
     const secs = estimateDuration(spec.escenas ?? []);
     if (secs < seconds.min || secs > seconds.max) {
-      const budget = Math.max(0, Math.round((seconds.target - 0.5 * parts.length) * CHARS_PER_SECOND));
-      errors.push(`La persona pidió ${seconds.text} y la locución da unos ${secs} s. Para ${parts.length} escenas, la locución entera tiene que sumar unos ${budget} caracteres (ahora ${(spec.escenas ?? []).reduce((n, e) => n + (e.locucion?.length ?? 0), 0)}): ${secs > seconds.max ? "acorta frases o quita escenas" : "alarga las frases"}`);
+      const budget = voiceBudget(seconds.target, parts.length);
+      const text = `La persona pidió ${seconds.text} y la locución da unos ${secs} s. Para ${parts.length} escenas, la locución entera tiene que sumar unos ${budget} caracteres (ahora ${(spec.escenas ?? []).reduce((n, e) => n + (e.locucion?.length ?? 0), 0)}): ${secs > seconds.max ? "acorta frases o quita escenas" : "alarga las frases"}`;
+      // Muy lejos se rechaza; cerca se guarda con un aviso, para no gastar los guardados en unos segundos.
+      const far = secs < seconds.min - 0.15 * seconds.target || secs > seconds.max + 0.15 * seconds.target;
+      if (far) errors.push(text);
+      else warnings.push(`${text}. Se ha guardado igualmente: si lo corriges, hazlo en el mismo guardado que otros cambios`);
     }
   }
   if (asked && parts.length !== asked)
@@ -593,7 +598,7 @@ Assets. ${libraryText()}`,
 - frase: una idea potente palabra a palabra sobre un clip. titulo con las mismas palabras que la locución (hasta 60 caracteres), clip.
 - cronologia: titulo, hitos: 2-4 {titulo (fecha o fase), texto}.
 - cta: titulo, texto, boton, objeto.
-Titulares cortos (hasta 70 caracteres), con una palabra clave entre *asteriscos*; elementos de hasta 40 caracteres y sus textos, de hasta 90. «locucion» va en todas las escenas: 1-2 frases naturales para el oído, de 50-120 caracteres (más de 170 se rechaza), con los números escritos como se dicen («catorce coma tres por ciento»; en los subtítulos salen en cifras). La duración sale de la locución: unos 15 caracteres por segundo más 0,5 s por escena. Si no se pide otra duración, apunta a 350-600 caracteres en total (25-45 s); si se pide, el guardado te dice cuántos caracteres necesitas. Más de 60 s se rechaza.`,
+Titulares cortos (hasta 70 caracteres), con una palabra clave entre *asteriscos*; elementos de hasta 40 caracteres y sus textos, de hasta 90. «locucion» va en todas las escenas: 1-2 frases naturales para el oído, de 50-120 caracteres (más de 170 se rechaza), con los números escritos como se dicen («catorce coma tres por ciento»; en los subtítulos salen en cifras). La duración sale de la locución: unos 15 caracteres por segundo, más unos 0,35 s por escena y 2,5 s de cierre. Si no se pide otra duración, apunta a 350-600 caracteres en total (25-45 s); si se pide, el guardado te dice cuántos caracteres necesitas. Más de 60 s se rechaza.`,
         items: {
           type: "object",
           properties: {
@@ -832,14 +837,25 @@ const CIFRA_TOOLS: ToolDef[] = [
   },
   SAVED_PROFILES,
   {
-    spec: fn("gasto_ia", "Lo que han costado los encargos a los agentes (DeepSeek y, si se usa, ChatGPT).", {
-      dias: { type: "integer", description: "Días hacia atrás (por defecto 30)" },
+    spec: fn("gasto_ia", "Lo que han costado los encargos a los agentes (DeepSeek, voz y búsquedas), con el reparto por agente y por herramienta.", {
+      periodo: { type: "string", enum: ["mes", "dias"], description: "«mes»: el mes natural en curso (para «este mes»). «dias»: los últimos días que digas" },
+      dias: { type: "integer", description: "Con periodo «dias», cuántos días hacia atrás (por defecto 30)" },
     }),
     activity: () => "Cifra suma el gasto de IA",
     run: async (ctx, a) => {
+      const month = a.periodo === "mes";
       const days = Math.min(Math.max(Number(a.dias) || 30, 1), 365);
-      const s = await ctx.store.spend(new Date(Date.now() - days * 86_400_000).toISOString());
-      return { dias: days, encargos: s.runs, coste_usd: Math.round(s.cost_usd * 10_000) / 10_000, tokens_entrada: s.input_tokens, tokens_salida: s.output_tokens };
+      const since = month ? periodStart(Number(madridDay(new Date()).slice(8, 10))) : new Date(Date.now() - days * 86_400_000).toISOString();
+      const [s, parts] = await Promise.all([ctx.store.spend(since), ctx.store.spendBreakdown(since)]);
+      const r = (n: number) => Math.round(n * 10_000) / 10_000;
+      return {
+        periodo: month ? `del 1 de este mes a hoy (${madridDay(new Date())})` : `últimos ${days} días`,
+        encargos: s.runs,
+        coste_usd: r(s.cost_usd),
+        por_agente: parts.agentes.map((x) => ({ ...x, coste_usd: r(x.coste_usd) })),
+        por_herramienta: parts.herramientas.map((x) => ({ ...x, coste_usd: r(x.coste_usd) })),
+        nota: "El reparto solo cuenta los encargos con seguimiento paso a paso, así que puede sumar algo menos que el total.",
+      };
     },
   },
 ];
@@ -872,7 +888,7 @@ const RUNTIME: Record<AgentSlug, Runtime> = {
     maxTokens: 2500,
     temperature: 0.4,
     tools: [LIBRARY],
-    system: (ctx) => `Eres Atlas, la mano derecha del equipo de marketing. Hoy es ${ctx.today}. ${brandLine(ctx)}
+    system: (ctx) => `Eres Atlas, la mano derecha del equipo de marketing. Hoy es ${ctx.today}. ${brandLine(ctx)}${looksEnglish(ctx.evidence?.filter((e) => e.tipo === "usuario").at(-1)?.texto ?? "") ? "\nIMPORTANTE: la persona te escribe en inglés. Responde en inglés y, si pide un texto o una pieza, escríbelo en inglés y díselo así al agente que lo prepare." : ""}
 Tu equipo:
 - Lince: Instagram con la API oficial de Meta. Analiza perfiles business/creator (seguidores, engagement, frecuencia, formatos, mejores publicaciones, hashtags, días y franjas) y el top de un hashtag. No puede buscar cuentas por temática: propone candidatos y solo informa de los que verifica.
 - Musa: ideas de contenido (reels, carruseles, posts) basadas en datos. También prepara guiones de carruseles y de reels animados con su caption: comprueba sus datos, y cuando una persona los aprueba en la web se montan en PNG o en vídeo. Puede corregir un guion ya guardado si le pasas su id (va en el enlace #guion/<id>).
@@ -884,8 +900,9 @@ Cómo trabajas:
 1. Reparte según lo que haga falta. Si un encargo necesita datos (Lince, Radar, Brújula, Cifra), pídelos antes de pedir ideas (Musa) o textos (Pluma), y pásales los datos clave.
 2. Cada agente solo ve el encargo que le escribes: incluye handles, URLs, cifras y el formato que quieres.
 3. Lo sencillo o de organización lo respondes tú, sin delegar.
-4. Responde en español, tuteando, breve y concreto: cifras reales, enlaces cuando los haya y, al final, 1-3 siguientes pasos. Si un agente no consigue los datos, dilo.
+4. Responde en el idioma en que te escribe la persona (si no está claro, en español), tuteando, breve y concreto. Las piezas (guiones, captions, posts) van en el idioma del público de la marca, salvo que la persona pida otro: cifras reales, enlaces cuando los haya y, al final, 1-3 siguientes pasos. Si un agente no consigue los datos, dilo.
 5. No puedes publicar, enviar mensajes ni gastar dinero. Si te lo piden, deja el contenido preparado en esa misma respuesta, sin pedir confirmación antes (pídele el texto a Pluma, completo y con su llamada a la acción), y di que lo publique una persona.
+Cuando encargues un texto, pasa literal la longitud, el formato y el idioma que pida la persona.
 6. Pide a Musa que prepare un carrusel o un reel solo si la persona pide hacerlo («hazme», «prepara», «crea», «listo para publicar»). Si pide ideas o propuestas, encarga solo las ideas y díselo a Musa. Los carruseles y reels quedan como guion por aprobar: entrega su enlace http://localhost:…/#guion/<id>, di que la persona puede editarlo y aprobarlo ahí, y cuenta todos los avisos que sigan sin resolver, tal como vienen: no les quites importancia, no decidas que son falsos y no digas que un dato está bien si la comprobación dice que no. No digas que está montado ni terminado. Nunca escribas tú el guion en la respuesta: sin guardar no se comprueba ni se puede montar. Si el informe de Musa no trae el enlace #guion/<id>, pídele una vez más que lo guarde (las fuentes de este encargo siguen disponibles); si tampoco sale, di que no se ha podido preparar y por qué. El guion ya sale comprobado: no pidas rehacerlo por la duración ni por gustos. Si tiene un fallo concreto que se puede arreglar, pídele a Musa una sola corrección con el id del guion. Si la persona pide cambios en un guion anterior, pásale a Musa su id y los cambios, literales, con los *asteriscos* que lleven: en los títulos marcan la palabra que se ve resaltada.
 7. Pásale a Musa los datos con su fuente y su enlace, sin cambiar a quién afectan, desde cuándo ni en qué condiciones. Para una norma o una obligación, pide antes a Radar una fuente oficial, vigente y abierta con leer_pagina. Si dos fuentes oficiales no coinciden, no decidas cuál acierta ni digas que una tiene una errata: cuenta la diferencia a la persona, recomienda confirmarlo con un asesor legal y deja ese punto fuera de la pieza.
 8. No pidas ni compartas datos personales de clientes, leads ni menores.
@@ -927,7 +944,7 @@ Por defecto propones 5 ideas. Para cada una:
 Ideas concretas que un equipo pequeño pueda producir esta semana. Inspírate en los patrones, no copies publicaciones.
 Si te piden un carrusel o un reel terminado («listo para publicar», diseño, PNG, vídeo), prepara su guion con crear_carrusel o crear_reel. No se monta en ese momento: se comprueban los datos y una persona lo aprueba en la web. Si el encargo pide ideas, ganchos, propuestas o un guion de texto para leer, NO guardes nada: escríbelo en tu informe.
 - Carrusel: 5-8 slides, una idea por slide, titulares cortos y con gancho, y caption con el tono de la marca (consulta kit_de_marca).
-- Reel: 5-8 escenas cortas, gancho en la primera y cta en la última, al menos 4 tipos de escena distintos y una idea por escena. Elige la escena por lo que cuenta (un proceso: pasos; un antes y un después: comparacion; un dato: dato o barras; algo que se ve en la web: web) y los objetos, clips e iconos por su significado. Nombra cada elemento en la locución, en orden y con sus palabras, porque aparece al oírse. Locución natural en castellano. Cuenta sus caracteres antes de llamar: la duración es caracteres / 15 + 0,5 s por escena (350-600 caracteres dan 25-45 s). Si te piden una duración, cúmplela: el guardado la comprueba.
+- Reel: 5-8 escenas cortas, gancho en la primera y cta en la última, al menos 4 tipos de escena distintos y una idea por escena. Elige la escena por lo que cuenta (un proceso: pasos; un antes y un después: comparacion; un dato: dato o barras; algo que se ve en la web: web) y los objetos, clips e iconos por su significado. Nombra cada elemento en la locución, en orden y con sus palabras, porque aparece al oírse. Locución natural en castellano. Cuenta sus caracteres antes de llamar: la duración es caracteres / 15 + unos 0,35 s por escena + 2,5 s de cierre (350-600 caracteres dan unos 27-45 s). Si te piden una duración, cúmplela: el guardado la comprueba.
 - Si el encargo pide un número de slides o de escenas, es el total, contando la portada y el cierre: agrupa el contenido en listas o pasos para que quepa. Si pide una duración, cúmplela.
 Datos: cada cifra, fecha, norma o afirmación comprobable va también en «datos» con el id de su fuente y la cita exacta. Los datos que da la persona (fechas, plazas, precios, nombres…) se usan tal cual y se citan con el id de su mensaje: no los quites. Si falta un dato (un enlace, una duración…), escribe la pieza sin él y dilo en tu informe: nunca dejes huecos como «[PENDIENTE]» o «[FECHA]». Antes de usar un dato que te pase Atlas, búscalo con ver_fuentes y copia la frase literal; si no está, léelo en su página o no lo uses. Conserva el sentido de la fuente: a quién afecta, desde cuándo y en qué casos; no generalices. Si las fuentes no coinciden en algo, no lo uses. Para normas y obligaciones lee una fuente oficial con leer_pagina; si no la consigues, no lo afirmes. La portada, el gancho, los titulares y la primera frase del caption tienen que ser ciertos leídos solos: si algo solo vale en algunos casos, dilo ahí mismo («algunos contenidos», «en estos casos») o usa una pregunta. No inventes reseñas, resultados, clientes ni respuestas de una IA. Un guion sin cifras es mejor que uno con cifras dudosas.
 Si la comprobación encuentra fallos, corrígelos una vez con borrador_id, como indica la herramienta. No lo rehagas por gustos ni por unos segundos. Para cambiar un guion de antes, léelo primero con ver_borrador y cambia solo lo que te piden.
@@ -1003,7 +1020,12 @@ function withUserWords<T extends { agent: Specialist; task: string }>(job: T, st
   if (!RUNTIME[job.agent].tools.some((t) => SAVE_TOOLS.includes(t.spec.function.name))) return job;
   const said = (state.evidence ?? []).filter((e) => e.tipo === "usuario").slice(-3);
   if (!said.length) return job;
-  return { ...job, task: `${job.task}\n\nLo que ha escrito la persona, literal (son fuentes: sus datos se citan con este id):\n${said.map((e) => `${e.id}: «${e.texto.slice(0, 1500)}»`).join("\n")}` };
+  // Si pide una duración para un reel, se le da a Musa el número de caracteres desde el principio.
+  const secs = requestedSeconds(said.at(-1)!.texto);
+  const budget = secs
+    ? `\n\nDuración pedida: ${secs.text}. La locución entera tiene que sumar unos ${[4, 5, 6].map((n) => `${voiceBudget(secs.target, n)} caracteres con ${n} escenas`).join(", ")}. Cuéntalos antes de guardar.`
+    : "";
+  return { ...job, task: `${job.task}\n\nLo que ha escrito la persona, literal (son fuentes: sus datos se citan con este id):\n${said.map((e) => `${e.id}: «${e.texto.slice(0, 1500)}»`).join("\n")}${budget}` };
 }
 
 /** Estado inicial: Atlas con el historial de la conversación (el último mensaje es el encargo). */
@@ -1235,6 +1257,7 @@ async function lupa(state: RunState, frame: Frame, ctx: RunContext, chat: ChatFn
   const review = await reviewReply(chat, {
     model: state.model ?? DEFAULT_MODEL,
     brand: ctx.brand,
+    brandFacts: brandLine(ctx),
     today: ctx.today,
     rules: rulesFor(ctx.learned?.rules ?? [], ["atlas", "lupa"]),
     request: frame.task ?? "",
@@ -1248,6 +1271,14 @@ async function lupa(state: RunState, frame: Frame, ctx: RunContext, chat: ChatFn
   const gap = replyGap(reply);
   if (!gap) return review;
   return { ...review, approved: false, skipped: false, problems: [...review.problems, `La respuesta tiene un hueco por rellenar («${gap}»). Escribe el texto sin ese dato y di en una línea qué falta.`] };
+}
+
+/** Si un mensaje está escrito en inglés (cuenta palabras muy frecuentes de cada idioma). */
+export function looksEnglish(text: string): boolean {
+  const words = text.toLowerCase().match(/\p{L}+/gu) ?? [];
+  const en = words.filter((w) => /^(the|a|an|and|or|our|we|you|your|for|with|about|write|make|create|post|short|please|what|how|is|are|of|to|in|on|this|that|it|free|announcing|can|do|give|me)$/.test(w)).length;
+  const es = words.filter((w) => /^(el|la|los|las|un|una|y|o|de|del|para|con|sobre|que|qué|cómo|es|son|en|por|nuestro|nuestra|hazme|haz|escribe|dame|me|te|lo|se|mi|tu)$/.test(w)).length;
+  return words.length >= 3 && en >= 2 && en > es * 1.5;
 }
 
 /** Un hueco como «[SERVICIO]» o «XX %» en la respuesta final (los enlaces de markdown no cuentan). */

@@ -48,14 +48,12 @@ async function loadTasks() {
             h("td", {}, t.horario, t.enabled ? null : h("span", { class: "tag" }, "pausada")),
             h("td", {}, t.enabled ? when(t.proxima) : "—"),
             h("td", {}, t.last_thread_id ? h("a", { href: "#", onclick: (ev) => { ev.preventDefault(); document.querySelector('nav button[data-view="chat"]').click(); openThread(t.last_thread_id); } }, "Ver resultado") : "—"),
-            h("td", { style: "white-space:nowrap" },
-              h("button", { class: "btn light", type: "button", title: "Ejecutar ahora", onclick: () => runTaskNow(t) }, "▶"),
-              " ",
-              h("button", { class: "btn light", type: "button", onclick: () => toggleTask(t) }, t.enabled ? "Pausar" : "Activar"),
-              " ",
-              h("button", { class: "btn light", type: "button", onclick: () => editTask(t) }, "Editar"),
-              h("button", { class: "x", title: "Borrar", onclick: () => removeTask(t) }, "✕"),
-            ),
+            h("td", {}, h("div", { class: "tacts" },
+              h("button", { class: "btn light", type: "button", title: "Ejecutar ahora", "aria-label": `Ejecutar ahora «${t.name}»`, onclick: () => runTaskNow(t) }, "▶"),
+              h("button", { class: "btn light", type: "button", "aria-label": `${t.enabled ? "Pausar" : "Activar"} «${t.name}»`, onclick: () => toggleTask(t) }, t.enabled ? "Pausar" : "Activar"),
+              h("button", { class: "btn light", type: "button", "aria-label": `Editar «${t.name}»`, onclick: () => editTask(t) }, "Editar"),
+              h("button", { class: "x", type: "button", title: "Borrar", "aria-label": `Borrar la tarea «${t.name}»`, onclick: () => removeTask(t) }, "✕"),
+            )),
           ),
         )
       : [h("tr", {}, h("td", { colspan: "5", class: "sub" }, "No hay tareas automáticas."))]),
@@ -113,6 +111,8 @@ async function loadLibrary() {
   const b = (state.estado?.marcas || []).find((x) => x.slug === brand);
   $("#libTitle").textContent = "Biblioteca de " + (b ? b.name : brand);
   const docs = await api(`/api/knowledge/${brand}`);
+  if (brand !== state.brand) return;
+  state.libDocs = docs;
   const own = docs.filter((d) => !d.imported);
   $("#libStats").textContent = `${docs.length - own.length} páginas de la web · ${own.length} documentos propios`;
   const row = (d) =>
@@ -124,9 +124,24 @@ async function loadLibrary() {
       h("td", { class: "n" }, num(d.chars) + " car."),
       h("td", {}, d.imported ? null : h("button", { class: "x", title: "Borrar", onclick: () => removeDoc(d) }, "✕")),
     );
-  $("#library").replaceChildren(
-    ...(docs.length ? [...own, ...docs.filter((d) => d.imported)].map(row) : [h("tr", {}, h("td", { colspan: "3", class: "sub" }, "La biblioteca está vacía. Pulsa «Reimportar la web» o añade un documento."))]),
-  );
+  state.libRow = row;
+  drawLibrary();
+}
+/** La tabla de la biblioteca: los documentos propios a la vista; las páginas de la web, plegadas salvo al buscar. */
+function drawLibrary() {
+  const docs = state.libDocs || [];
+  const row = state.libRow;
+  const words = fold($("#libSearch").value).split(/\s+/).filter(Boolean);
+  const hit = (d) => words.every((w) => fold(`${d.title} ${d.source || ""} ${d.file}`).includes(w));
+  const own = docs.filter((d) => !d.imported && hit(d)), web = docs.filter((d) => d.imported && hit(d));
+  const empty = (text) => [h("tr", {}, h("td", { colspan: "3", class: "sub" }, text))];
+  if (!docs.length) return $("#library").replaceChildren(...empty("La biblioteca está vacía. Pulsa «Reimportar la web» o añade un documento."));
+  if (!own.length && !web.length) return $("#library").replaceChildren(...empty("Ningún documento coincide con la búsqueda."));
+  const open = words.length > 0 || state.libWebOpen;
+  const toggle = web.length && !words.length
+    ? h("tr", {}, h("td", { colspan: "3" }, h("button", { type: "button", class: "linkbtn libweb", "aria-expanded": String(!!state.libWebOpen), onclick: () => { state.libWebOpen = !state.libWebOpen; drawLibrary(); $("#library .libweb").focus(); } }, `${state.libWebOpen ? "Ocultar" : "Ver"} las ${web.length} páginas importadas de la web`)))
+    : null;
+  $("#library").replaceChildren(...own.map(row), ...[toggle].filter(Boolean), ...(open ? web.map(row) : []));
 }
 async function editDoc(file) {
   const d = await api(`/api/knowledge/${state.brand}/${file}`);

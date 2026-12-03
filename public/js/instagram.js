@@ -48,6 +48,8 @@ function mostCommon(lists) {
 function drawProfiles() {
   const all = state.profiles || [];
   const ready = all.filter((p) => p.stats?.posts_analyzed && p.stats.avg_engagement != null);
+  const key = IG_SORT[state.igSort][1];
+  const sorted = [...all].sort((a, b) => (key(b) ?? -Infinity) - (key(a) ?? -Infinity));
   const box = $("#profiles");
   const wins = mostCommon(ready.map((p) => (bestFormat(p) ? [bestFormat(p).format] : [])));
   const compared = ready.filter(bestFormat).length;
@@ -63,8 +65,6 @@ function drawProfiles() {
       : "Todavía no hay publicaciones suficientes para comparar.";
   if (!all.length) return box.replaceChildren(h("div", { class: "pempty" }, icon("insta"), h("b", {}, "Todavía no hay cuentas"), h("span", {}, "Escribe una arriba o pídele a Atlas que analice un perfil: aparecerá aquí.")));
 
-  const key = IG_SORT[state.igSort][1];
-  const sorted = [...all].sort((a, b) => (key(b) ?? -Infinity) - (key(a) ?? -Infinity));
   const sort = h("select", { "aria-label": "Ordenar las cuentas", onchange: (e) => { state.igSort = e.target.value; drawProfiles(); $("#profiles .ighead select").focus(); } }, ...Object.entries(IG_SORT).map(([k, [text]]) => h("option", { value: k }, text)));
   sort.value = state.igSort;
   box.replaceChildren(
@@ -74,7 +74,7 @@ function drawProfiles() {
         top ? kpi("trend", "Más interacción", pct(top.stats.avg_engagement), profileName(top)) : null,
         busy ? kpi("calendar", "La que más publica", `${num(busy.stats.posts_per_week)} por semana`, profileName(busy)) : null,
         dayWin ? kpi("spark", "Día que más se repite", dayWin[0].charAt(0).toUpperCase() + dayWin[0].slice(1), `Entre los mejores ${of(dayWin[1], ready.length)}`) : null) : null,
-      ready.length > 1 ? h("div", { class: "cgrid even" }, scatterCard(ready), formatCard(ready)) : null,
+      ready.length > 1 ? h("div", { class: "cgrid even" }, scatterCard(ready), formatCard(sorted.filter((p) => ready.includes(p)))) : null,
       h("div", { class: "ighead" }, h("h3", {}, "Cuentas", h("span", { class: "count" }, String(all.length))), sort),
       h("div", { class: "iggrid" }, ...sorted.map(profileCardEl)),
     ].filter(Boolean),
@@ -103,7 +103,7 @@ function scatterCard(list) {
     h("div", { class: "scatter" },
       h("div", { class: "sc-y", "aria-hidden": "true" }, ...[1, 0.5, 0].map((k) => h("span", {}, pct(top * k)))),
       plot,
-      h("div", { class: "sc-x", "aria-hidden": "true" }, ...ticks.map((n) => h("span", { style: `left:${X(n)}%` }, compact(n))))),
+      h("div", { class: "sc-x", "aria-hidden": "true" }, ...ticks.map((n) => h("span", { style: `left:${X(n)}%` }, n >= 1000 ? `${num(n / 1000)} mil` : num(n))))),
     h("ul", { class: "legend" }, pts.some((p) => p.propia) ? h("li", {}, h("i", { class: "c1" }), "Tu cuenta") : null, h("li", {}, h("i", { class: "c0" }), "Otras cuentas")),
     dataTable(["Cuenta", "Seguidores", "Interacción"], pts.map((p) => [profileName(p), num(p.followers_count), pct(p.stats.avg_engagement)])),
   ]);

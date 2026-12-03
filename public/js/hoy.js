@@ -40,8 +40,9 @@ async function loadToday() {
   const key = JSON.stringify([brand, hello, t]);
   if (box.dataset.key === key) return;
   box.dataset.key = key;
-  const block = (title, ic, list, empty, cls = "") =>
-    h("section", { class: "tblock " + cls }, h("h3", {}, icon(ic), title, list.length ? h("span", { class: "count" }, String(list.length)) : null), list.length ? h("div", { class: "tlist" }, ...list) : h("p", { class: "sub" }, empty));
+  const block = (title, ic, list, empty, cls = "", total = list.length, more = null) =>
+    h("section", { class: "tblock " + cls }, h("h3", {}, icon(ic), title, total ? h("span", { class: "count" }, String(total)) : null, more), list.length ? h("div", { class: "tlist" }, ...list) : h("p", { class: "sub" }, empty));
+  const seeAll = (n) => h("button", { type: "button", class: "linkbtn tmore", onclick: () => { state.pieceTab = "lista"; showView("pieces"); } }, n > 6 ? `Ver las ${n}` : "Ver en Piezas");
   const row = (title, sub, onclick, extra) => h("button", { type: "button", class: "trow", onclick }, extra, h("span", {}, h("b", {}, title), h("small", {}, sub)));
   const figure = h("div", { class: "tfig " + (working ? "busy" : "wave"), "aria-hidden": "true" });
   figure.innerHTML = miiFigure("atlas"); // SVG fijo de esta página
@@ -65,7 +66,7 @@ async function loadToday() {
         block("Espera tu visto bueno", "spark", waiting.map(draftCard), "Cuando Musa prepare un guion, aparecerá aquí para que lo revises.", "wide"),
         block("Listas para publicar", "image", t.listas.map((p) =>
           h("button", { type: "button", class: "tpiece" + (p.tipo === "reel" ? " isreel" : ""), title: p.titulo, onclick: (ev) => showPiece(p, { from: ev.currentTarget.querySelector("img") }) },
-            h("img", { src: pieceUrl(p, p.imagenes[0]), alt: "", loading: "lazy" }), h("span", {}, p.titulo))), "Aquí verás las piezas montadas que todavía no has publicado.", "pieces")),
+            h("img", { src: thumbUrl(p, p.imagenes[0]), alt: "", loading: "lazy" }), h("span", {}, p.titulo))), "Aquí verás las piezas montadas que todavía no has publicado.", "pieces", t.listas_total ?? t.listas.length, t.listas.length ? seeAll(t.listas_total ?? t.listas.length) : null)),
       h("div", { class: "tcol" },
         block("En marcha", "pulse", [
           ...t.en_marcha.map((r) => row(threadName(r.titulo), r.actividad || "Trabajando…", () => { showView("chat", { push: false }); openThread(r.conversacion).catch(fail); }, avatar(agentsIn(r.actividad)[0] || "atlas", "sm"))),

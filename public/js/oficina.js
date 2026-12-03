@@ -306,7 +306,8 @@ const Office = (() => {
   function setStatus(text, live) {
     if (!statusEl) return;
     statusEl.className = "ostate" + (live ? " live" : "");
-    statusEl.replaceChildren(h("i"), text);
+    statusEl.replaceChildren(h("i"), h("span", {}, text));
+    statusEl.title = text;
   }
 
   /** Flujo de ambiente cuando nadie trabaja. */
@@ -514,6 +515,8 @@ const Office = (() => {
     };
     size();
     const draw = (now) => {
+      // Unos 30 fotogramas por segundo bastan y gastan la mitad.
+      if (!reduce && last && now - last < 30) { starRaf = requestAnimationFrame(draw); return; }
       const dt = Math.min(50, now - (last || now));
       last = now;
       ctx.clearRect(0, 0, wpx, hpx);

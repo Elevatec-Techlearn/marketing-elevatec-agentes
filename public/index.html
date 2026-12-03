@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
 <title>Agentes · Elevatec</title>
 <script>
   // Antes de pintar, para que no parpadee: "auto" sigue al sistema (claro u oscuro).
@@ -17,7 +17,7 @@
 <svg class="orbits" viewBox="0 0 980 980" aria-hidden="true"><ellipse cx="490" cy="490" rx="460" ry="250" transform="rotate(-24 490 490)"/><ellipse cx="490" cy="490" rx="350" ry="190" transform="rotate(-24 490 490)" opacity=".7"/><ellipse cx="490" cy="490" rx="230" ry="120" transform="rotate(-24 490 490)" opacity=".45"/><circle cx="268" cy="712" r="7"/><circle cx="905" cy="355" r="4" opacity=".7"/></svg>
 <div class="shell" id="shell">
   <div class="scrim" id="scrim"></div>
-  <aside class="sidebar">
+  <aside class="sidebar" id="sidebar" aria-label="Menú">
     <div class="logo">
       <span class="mark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="12" rx="10" ry="5.5" transform="rotate(-24 12 12)"/><circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none"/></svg></span>
       <div><b>Elevatec<i>.</i></b><small>Centro de agentes</small></div>
@@ -45,7 +45,7 @@
 
   <div class="main">
     <div class="topbar">
-      <button class="menu-btn" id="menuBtn" type="button" aria-label="Abrir el menú"></button>
+      <button class="menu-btn" id="menuBtn" type="button" aria-label="Abrir el menú" aria-expanded="false" aria-controls="sidebar"></button>
       <button class="backbtn" id="backBtn" type="button" aria-label="Volver atrás" title="Volver atrás" disabled></button>
       <div class="vtitle"><h1 id="vtitle">Hoy</h1><p id="vsub">Lo que te espera, lo que está en marcha y lo que viene.</p></div>
       <nav>
@@ -112,14 +112,14 @@
       <p class="note">Encargos que Atlas hace solo, a su hora (de Madrid). Cada ejecución crea una conversación «⏱ …» con el resultado. Se ejecutan mientras el servidor de los agentes está en marcha (arranca solo al iniciar sesión en Windows); si el PC estaba apagado a esa hora, la tarea se hace una vez al arrancar.</p>
       <table><thead><tr><th>Tarea</th><th>Cuándo</th><th>Próxima</th><th>Última</th><th></th></tr></thead><tbody id="tasks"></tbody></table>
       <form class="libform" id="taskForm">
-        <input type="text" id="taskName" maxlength="80" placeholder="Nombre de la tarea, p. ej. «Ideas de reels de los viernes»">
-        <textarea id="taskPrompt" rows="3" maxlength="3000" placeholder="Encargo para Atlas, como se lo escribirías en el chat"></textarea>
+        <input type="text" id="taskName" maxlength="80" required aria-label="Nombre de la tarea" placeholder="Nombre de la tarea, p. ej. «Ideas de reels de los viernes»">
+        <textarea id="taskPrompt" rows="3" maxlength="3000" required aria-label="Encargo para Atlas" placeholder="Encargo para Atlas, como se lo escribirías en el chat"></textarea>
         <div class="add">
-          <select id="taskFreq"><option value="semanal">Cada semana</option><option value="mensual">Cada mes</option><option value="diaria">Cada día</option></select>
-          <select id="taskWeekday"><option value="1">lunes</option><option value="2">martes</option><option value="3">miércoles</option><option value="4">jueves</option><option value="5">viernes</option><option value="6">sábado</option><option value="7">domingo</option></select>
+          <select id="taskFreq" aria-label="Frecuencia"><option value="semanal">Cada semana</option><option value="mensual">Cada mes</option><option value="diaria">Cada día</option></select>
+          <select id="taskWeekday" aria-label="Día de la semana"><option value="1">lunes</option><option value="2">martes</option><option value="3">miércoles</option><option value="4">jueves</option><option value="5">viernes</option><option value="6">sábado</option><option value="7">domingo</option></select>
           <label class="sub hidden" id="taskMonthdayLabel" style="display:flex;gap:6px;align-items:center">día <input type="number" id="taskMonthday" min="1" max="28" value="1" style="width:60px"></label>
           <label class="sub" style="display:flex;gap:6px;align-items:center">a las <input type="time" id="taskTime" value="08:00"></label>
-          <select id="taskBrand"></select>
+          <select id="taskBrand" aria-label="Marca"></select>
           <button class="btn" type="submit" id="taskSave">Crear tarea</button>
           <button class="btn light hidden" type="button" id="taskCancel">Cancelar edición</button>
         </div>
@@ -128,8 +128,8 @@
       <h3>Lo que ha aprendido el equipo</h3>
       <p class="note">Con 👍 una respuesta se guarda como ejemplo y el agente la imita en encargos parecidos. Con 👎 y una nota, la nota se convierte en regla que el agente cumple siempre. Lupa revisa cada respuesta de Atlas con las reglas de Atlas, las de Lupa y las de todos.</p>
       <form class="add" id="ruleForm">
-        <select id="ruleAgent"></select>
-        <input type="text" id="ruleText" maxlength="500" placeholder="Nueva regla, p. ej. «En los captions, máximo 2 emojis»">
+        <select id="ruleAgent" aria-label="Agente al que se aplica"></select>
+        <input type="text" id="ruleText" maxlength="500" required aria-label="Nueva regla" placeholder="Nueva regla, p. ej. «En los captions, máximo 2 emojis»">
         <button class="btn" type="submit">Añadir regla</button>
       </form>
       <table><thead><tr><th>Agente</th><th>Regla</th><th></th></tr></thead><tbody id="rules"></tbody></table>
@@ -144,10 +144,11 @@
       <div class="add">
         <button class="btn light" type="button" id="libImport">Reimportar la web</button>
         <span class="sub" id="libStats"></span>
+        <input type="search" id="libSearch" placeholder="Buscar en la biblioteca" aria-label="Buscar en la biblioteca" style="margin-left:auto;max-width:260px">
       </div>
       <form class="libform" id="libForm">
-        <input type="text" id="libDocTitle" maxlength="150" placeholder="Título del documento, p. ej. «Preguntas frecuentes de clientes»">
-        <textarea id="libDocText" rows="6" placeholder="Texto del documento"></textarea>
+        <input type="text" id="libDocTitle" maxlength="150" required aria-label="Título del documento" placeholder="Título del documento, p. ej. «Preguntas frecuentes de clientes»">
+        <textarea id="libDocText" rows="6" required aria-label="Texto del documento" placeholder="Texto del documento"></textarea>
         <div class="add"><button class="btn" type="submit" id="libSave">Guardar documento</button><button class="btn light hidden" type="button" id="libCancel">Cancelar edición</button></div>
       </form>
       <table><thead><tr><th>Documento</th><th class="n">Tamaño</th><th></th></tr></thead><tbody id="library"></tbody></table>

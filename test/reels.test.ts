@@ -56,7 +56,7 @@ describe("reels animados", () => {
   });
 
   it("calcula la duración antes de generar y rechaza más de 60 s", () => {
-    assert.equal(estimateDuration([{ locucion: "x".repeat(600) }, { locucion: "x".repeat(150) }]), 51);
+    assert.equal(estimateDuration([{ locucion: "x".repeat(600) }, { locucion: "x".repeat(150) }]), 53);
     const long = validateReel({ ...spec, escenas: [all[0], all[4], all[2], all[5], all[8], all[11]].map((e) => ({ ...e, locucion: "x".repeat(200) })) as ReelScene[] });
     assert.ok(long.errors.some((e) => /Saldría un reel de unos \d+ s .*recorta unos \d+ caracteres/.test(e)));
   });

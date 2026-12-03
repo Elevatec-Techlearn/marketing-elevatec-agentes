@@ -135,10 +135,10 @@ export function checkScenes(escenas: ReelScene[]): { errors: string[]; warnings:
 
 /** Duración de las transiciones, y cuánto antes de su frase empieza cada escena (s). */
 export const TRANSITION = 0.5;
-const LEAD = 0.3;
-const FIRST = 0.25;
-const END = 2.2;
-const MIN_SCENE = 2.4;
+export const LEAD = 0.3;
+export const FIRST = 0.25;
+export const END = 2.2;
+export const MIN_SCENE = 2.4;
 
 export type Theme = "claro" | "oscuro" | "azul";
 export type Transition = "iris" | "barrido" | "zoom" | "cortina" | "empuje";

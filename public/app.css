@@ -261,6 +261,7 @@ td .x:hover { color: var(--red); background: var(--bad-bg); }
 .strip img { width: 100%; aspect-ratio: 4 / 5; border-radius: 12px; border: 1px solid var(--border); display: block; }
 .strip figcaption { font-size: 12px; display: flex; justify-content: space-between; margin-top: 6px; color: var(--grey); }
 .capbox { white-space: pre-wrap; background: var(--soft); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; font-size: 13px; margin-top: 12px; }
+.tacts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 @media (max-width: 700px) { #tasks .sub, #tasks td:nth-child(3), #tasks td:nth-child(4), #view-team .learn table:first-of-type th:nth-child(3), #view-team .learn table:first-of-type th:nth-child(4) { display: none; } }
 
 /* La oficina: panel tipo sala de control (oscuro también en modo claro, como la pantalla del coche) */
@@ -273,6 +274,7 @@ td .x:hover { color: var(--red); background: var(--bad-bg); }
 .ohead .btn.light { background: rgba(255, 255, 255, 0.06); color: #DCE6F7; border-color: rgba(140, 180, 255, 0.22); }
 .ohead .btn.light:hover { background: rgba(77, 163, 255, 0.16); }
 .ostate { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: #A9BBD9; padding: 5px 12px; border-radius: 999px; border: 1px solid rgba(140, 180, 255, 0.2); background: rgba(255, 255, 255, 0.04); max-width: 46%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ostate > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ostate i { width: 7px; height: 7px; border-radius: 50%; background: #5B6B86; flex: none; }
 .ostate.live { color: #fff; border-color: rgba(77, 163, 255, 0.5); }
 .ostate.live i { background: #2DD4BF; box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.25); animation: blink 1.2s infinite ease-in-out; }
@@ -598,7 +600,8 @@ a:not(.btn):not(.chipbtn):hover { background-size: 100% 1.5px; }
   .menu-btn { display: grid; }
   .topbar { padding: 12px 16px 8px; gap: 10px; }
   .vtitle p { display: none; }
-  nav { order: 3; width: 100%; margin-left: 0; }
+  nav { order: 3; width: 100%; margin-left: 0; -webkit-mask-image: linear-gradient(90deg, #000 82%, transparent); mask-image: linear-gradient(90deg, #000 82%, transparent); scroll-padding-inline: 24px; }
+  nav:has(button:last-child.on) { -webkit-mask-image: none; mask-image: none; }
   .content { padding: 4px 12px 16px; }
   .msgs { padding: 16px 12px; }
   details.handoff { margin-left: 0; }
@@ -717,6 +720,7 @@ dialog[open] { animation: pop 0.28s cubic-bezier(0.3, 1.5, 0.5, 1); }
 .tblock { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 16px 18px; box-shadow: var(--shadow); }
 .tblock h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font: 600 16px/1.2 Fredoka, sans-serif; }
 .tblock h3 .ico { color: var(--bright); font-size: 17px; }
+.tblock h3 .tmore { margin-left: auto; font: 700 12.5px Nunito, sans-serif; color: var(--link); }
 .tblock h3 .count { font: 700 12px Nunito, sans-serif; padding: 2px 9px; border-radius: 999px; background: var(--tint); color: var(--link); }
 .tblock p { margin: 0; }
 .tstats + p { margin-top: 12px; }
@@ -856,6 +860,14 @@ dialog[open] { animation: pop 0.28s cubic-bezier(0.3, 1.5, 0.5, 1); }
   .shead .dacts { width: 100%; }
   .shead .dacts .btn { flex: 1 1 auto; justify-content: center; }
   .content table { display: block; overflow-x: auto; max-width: 100%; }
+  .sugs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+  /* Escribiendo con el teclado del móvil abierto: fuera cabeceras, para ver mensajes y el botón de enviar */
+  .shell:has(#draft:focus) .topbar, .shell:has(#draft:focus) .panel-head, .shell:has(#draft:focus) #view-studio .shead { display: none; }
+  .shell:has(#draft:focus) .content { padding-top: 8px; }
+  form.send { padding: 8px 8px 8px 12px; }
+  form.send textarea { min-height: 38px; }
+  form.send select { max-width: 150px; }
+  .sugs .sug { flex: none; max-width: 80vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .hero .orbspace { height: 130px; }
   .hero p { display: none; }
   .hero h2 { font-size: 22px; margin-bottom: 14px; }

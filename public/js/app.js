@@ -13,6 +13,8 @@ function showView(view, opts = {}) {
   if (state.view === "studio" && view !== "studio" && draftDirty()) toast("El guion tiene cambios sin guardar. Los tendrás al volver a abrirlo, mientras no cierres esta página.");
   state.view = view;
   closeSheet();
+  // En el móvil, la sección activa se ve en la barra aunque esté a la derecha.
+  document.querySelector(`nav button[data-view="${view === "studio" ? "pieces" : view}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
   ChartTip.hide();
   // El Estudio no está en el menú: cuenta como Piezas.
   document.querySelectorAll("nav button").forEach((x) => {
@@ -52,9 +54,11 @@ function newChat() {
   navPush({ view: "chat", nueva: Date.now() });
   freshThread();
 }
+/** Si se ha entrado directamente (un enlace o al recargar), «atrás» lleva a la sección de la que cuelga. */
+const parentView = () => (state.view === "studio" || (state.view === "pieces" && !$("#pieceDetail").classList.contains("hidden")) ? "pieces" : null);
 function updateBack() {
   const b = $("#backBtn");
-  if (b) b.disabled = !(Nav.depth > 0);
+  if (b) b.disabled = !(Nav.depth > 0 || parentView());
 }
 function navPush(entry) {
   if (Nav.restoring) return;
@@ -70,7 +74,11 @@ function navReplace(entry, depth) {
   updateBack();
 }
 function goBack() {
-  if (Nav.depth > 0) history.back();
+  if (Nav.depth > 0) return history.back();
+  if (!parentView()) return;
+  closePiece();
+  showView("pieces", { push: false });
+  navReplace({ view: "pieces" }, 0);
 }
 /** Vuelve a dejar la página como estaba en esa entrada del historial. */
 async function applyNav(st) {
@@ -98,6 +106,10 @@ async function applyNav(st) {
   }
 }
 window.addEventListener("popstate", (e) => {
+  // Una ficha abierta se cierra con «atrás» sin salir de la sección.
+  if (Nav.sheetBack) { Nav.sheetBack = false; return; }
+  const sheet = document.querySelector("dialog.sheet[open]");
+  if (sheet) { Nav.sheetPopped = true; sheet.close(); return; }
   applyNav(e.state).catch((err) => toast(err.message, true));
 });
 document.querySelectorAll("nav button").forEach((b) => {
@@ -105,11 +117,46 @@ document.querySelectorAll("nav button").forEach((b) => {
   b.replaceChildren(icon(v.icon), waveText(v.label));
   b.addEventListener("click", () => showView(b.dataset.view));
 });
-const closeMenu = () => $("#shell").classList.remove("menu");
+/** En pantallas estrechas, el menú cerrado no se puede alcanzar con el teclado ni con un lector de pantalla. */
+const NARROW_MENU = matchMedia("(max-width: 900px)");
+function syncMenu() {
+  const open = $("#shell").classList.contains("menu");
+  $("#menuBtn").setAttribute("aria-expanded", String(open));
+  $("#menuBtn").setAttribute("aria-label", open ? "Cerrar el menú" : "Abrir el menú");
+  $("#sidebar").inert = NARROW_MENU.matches && !open;
+  document.querySelector(".main").inert = NARROW_MENU.matches && open;
+}
+function closeMenu() {
+  if (!$("#shell").classList.contains("menu")) return;
+  $("#shell").classList.remove("menu");
+  syncMenu();
+  if (NARROW_MENU.matches) $("#menuBtn").focus({ preventScroll: true });
+}
+NARROW_MENU.addEventListener("change", syncMenu);
+syncMenu();
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("#shell").classList.contains("menu") && !document.querySelector("dialog[open]")) closeMenu(); });
+/** Mientras se guarda, el botón de enviar no se puede volver a pulsar (evita duplicados). */
+async function busyForm(form, job) {
+  const btn = form.querySelector("[type=submit]");
+  if (btn?.disabled) return;
+  if (btn) btn.disabled = true;
+  try {
+    await job();
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
 $("#menuBtn").append(icon("menu"));
 $("#backBtn").append(icon("back"));
 $("#backBtn").addEventListener("click", goBack);
-$("#menuBtn").addEventListener("click", () => $("#shell").classList.toggle("menu"));
+$("#menuBtn").addEventListener("click", () => {
+  if ($("#shell").classList.contains("menu")) return closeMenu();
+  $("#shell").classList.add("menu");
+  syncMenu();
+  $("#newThread").focus({ preventScroll: true });
+});
 $("#scrim").addEventListener("click", closeMenu);
 $("#newThread").append(icon("plus"), waveText("Nueva conversación"));
 $("#micBtn").append(icon("mic"));
@@ -121,31 +168,28 @@ function autoGrow() {
   t.style.height = Math.min(t.scrollHeight, 220) + "px";
 }
 $("#draft").addEventListener("input", autoGrow);
-$("#ruleForm").addEventListener("submit", async (ev) => {
+$("#ruleForm").addEventListener("submit", (ev) => {
   ev.preventDefault();
   const rule = $("#ruleText").value.trim();
-  if (!rule) return;
-  try {
+  if (!rule) return toast("Escribe la regla antes de añadirla", true);
+  busyForm(ev.currentTarget, async () => {
     await api("/api/rules", { method: "POST", body: JSON.stringify({ agent: $("#ruleAgent").value, rule }) });
     $("#ruleText").value = "";
     toast("Regla guardada");
     loadLearning();
-  } catch (e) {
-    toast(e.message, true);
-  }
+  });
 });
-$("#libForm").addEventListener("submit", async (ev) => {
+$("#libForm").addEventListener("submit", (ev) => {
   ev.preventDefault();
-  try {
+  busyForm(ev.currentTarget, async () => {
     await api(`/api/knowledge/${state.brand}`, { method: "POST", body: JSON.stringify({ title: $("#libDocTitle").value, text: $("#libDocText").value, file: libEditing || undefined }) });
     toast(libEditing ? "Documento actualizado" : "Documento guardado en la biblioteca");
     resetDocForm();
     loadLibrary();
-  } catch (e) {
-    toast(e.message, true);
-  }
+  });
 });
 $("#libCancel").addEventListener("click", resetDocForm);
+$("#libSearch").addEventListener("input", drawLibrary);
 $("#taskFreq").addEventListener("change", syncTaskFreq);
 $("#taskCancel").addEventListener("click", resetTaskForm);
 $("#taskForm").addEventListener("submit", async (ev) => {
@@ -160,14 +204,12 @@ $("#taskForm").addEventListener("submit", async (ev) => {
     monthday: f === "mensual" ? Number($("#taskMonthday").value) : null,
     time: $("#taskTime").value,
   };
-  try {
+  busyForm(ev.currentTarget, async () => {
     await api(taskEditing ? `/api/tareas/${taskEditing}` : "/api/tareas", { method: taskEditing ? "PUT" : "POST", body: JSON.stringify(payload) });
     toast(taskEditing ? "Tarea actualizada" : "Tarea creada");
     resetTaskForm();
     loadTasks();
-  } catch (e) {
-    toast(e.message, true);
-  }
+  });
 });
 $("#libImport").addEventListener("click", async (ev) => {
   const btn = ev.currentTarget;
@@ -271,16 +313,18 @@ $("#micBtn").addEventListener("click", () => {
 });
 $("#draft").addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); return; }
-  // Tab: con la caja vacía pone la primera sugerencia; si ya hay una, pasa a la siguiente.
+  // Tab con la caja vacía pone la primera sugerencia; con texto, Tab sale de la caja como siempre.
+  // Las flechas arriba y abajo pasan de una sugerencia a otra.
   const sugs = state.suggestions || [];
-  if (e.key === "Tab" && !e.shiftKey && sugs.length) {
-    const v = e.target.value.trim();
-    const i = sugs.indexOf(v);
-    if (!v || i >= 0) {
-      e.preventDefault();
-      e.target.value = sugs[(i + 1) % sugs.length];
-      autoGrow();
-    }
+  const v = e.target.value.trim();
+  if (e.key === "Tab" && !e.shiftKey && sugs.length && !v) {
+    e.preventDefault();
+    e.target.value = sugs[0];
+    autoGrow();
+  } else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && sugs.includes(v)) {
+    e.preventDefault();
+    e.target.value = sugs[(sugs.indexOf(v) + (e.key === "ArrowDown" ? 1 : sugs.length - 1)) % sugs.length];
+    autoGrow();
   }
 });
 $("#addProfile").addEventListener("submit", async (e) => {

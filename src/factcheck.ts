@@ -123,7 +123,9 @@ export function checkFacts(texts: TextPiece[], datos: Dato[], evidence: Evidence
   const checked = datos.map((d): CheckedDato => {
     const declared = evidence.find((e) => e.id === d.fuente);
     // Si se ha equivocado de número de fuente pero la cita es real, se usa la buena.
-    const real = declared && quoteFound(d.cita, declared.texto) ? declared : evidence.find((e) => quoteFound(d.cita, e.texto));
+    let real = declared && quoteFound(d.cita, declared.texto) ? declared : evidence.find((e) => quoteFound(d.cita, e.texto));
+    // Una tabla no se puede citar letra por letra: vale si sus cifras y sus palabras están juntas en la fuente.
+    if (!real && declared && nearbyFigures(`${d.dato} ${d.cita}`, declared.texto)) real = declared;
     const base = { ...d, fuente: real?.id ?? d.fuente, titulo: (real ?? declared)?.titulo ?? null, url: (real ?? declared)?.url ?? null };
     if (!real) {
       problemas.push({ tipo: "cita", donde: "Datos", texto: `La cita de «${d.dato}» no aparece tal cual en las fuentes consultadas` });
@@ -135,7 +137,7 @@ export function checkFacts(texts: TextPiece[], datos: Dato[], evidence: Evidence
     }
     const missing = figuresIn(d.dato).filter((n) => !supportNumbers(`${d.cita} ${real.titulo}`).has(n));
     if (missing.length) {
-      problemas.push({ tipo: "cita", donde: "Datos", texto: `La cita de «${d.dato}» no contiene la cifra ${missing.join(", ")}` });
+      problemas.push({ tipo: "cita", donde: "Datos", texto: `La cita de «${d.dato}» no contiene la cifra ${missing.map(esNumber).join(", ")}` });
       return { ...base, estado: "no_respaldado", motivo: `La cita no contiene ${missing.join(", ")}` };
     }
     return { ...base, estado: "sin_revisar", motivo: "" };
@@ -144,11 +146,12 @@ export function checkFacts(texts: TextPiece[], datos: Dato[], evidence: Evidence
   const good = checked.filter((d) => d.estado !== "no_respaldado");
   const supported = supportNumbers(good.map((d) => `${d.cita} ${d.titulo ?? ""} ${evidence.find((e) => e.id === d.fuente)?.tipo === "busqueda" || evidence.find((e) => e.id === d.fuente)?.tipo === "noticia" ? (evidence.find((e) => e.id === d.fuente)?.texto.slice(0, 250) ?? "") : ""}`).join("\n"));
   for (const t of texts) {
+    if (/, fuente$/.test(t.donde)) continue;
     const missing = figuresIn(t.texto).filter((n) => !supported.has(n));
     // Si están en una fuente consultada, se dice en cuál (primero lo que ha escrito la persona): solo falta citarla.
     const where = missing.length ? [...evidence].sort((a, b) => Number(b.tipo === "usuario") - Number(a.tipo === "usuario")).find((e) => e.tipo !== "demo" && missing.every((n) => supportNumbers(e.texto).has(n))) : undefined;
     const hint = where ? (where.tipo === "usuario" ? `. Sale en lo que ha escrito la persona: añade su dato con la fuente ${where.id} y la cita exacta, no lo quites` : `. Puede estar en ${where.id}: compruébalo y cita la frase exacta`) : "";
-    if (missing.length) problemas.push({ tipo: "sin_fuente", donde: t.donde, texto: `${missing.length === 1 ? "La cifra" : "Las cifras"} ${missing.join(", ")} no ${missing.length === 1 ? "tiene" : "tienen"} un dato con fuente: «${short(t.texto)}»${hint}` });
+    if (missing.length) problemas.push({ tipo: "sin_fuente", donde: t.donde, texto: `${missing.length === 1 ? "La cifra" : "Las cifras"} ${missing.map(esNumber).join(", ")} no ${missing.length === 1 ? "tiene" : "tienen"} un dato con fuente: «${short(t.texto)}»${hint}` });
   }
 
   for (const t of texts) {
@@ -162,6 +165,29 @@ export function checkFacts(texts: TextPiece[], datos: Dato[], evidence: Evidence
   return { problemas, datos: checked };
 }
 
+/** «40.2» se enseña como «40,2», como en la pieza. */
+const esNumber = (n: string) => n.replace(".", ",");
+
+/**
+ * Para datos de tablas: cada cifra del dato está en la fuente y, en su misma fila (la línea, o
+ * 150 caracteres a cada lado si la línea es muy larga), están la mayoría de sus palabras.
+ */
+export function nearbyFigures(claim: string, source: string): boolean {
+  const figures = figuresIn(claim);
+  if (!figures.length) return false;
+  const words = [...new Set(flat(claim.replace(/\d[\d.,]*/g, " ")).split(" ").filter((w) => w.length > 3))];
+  return figures.every((n) => {
+    const re = new RegExp(`(?<![\\d.,])${n.replace(".", "[.,]")}(?![\\d])`, "g");
+    for (const m of source.matchAll(re)) {
+      const start = source.lastIndexOf("\n", m.index) + 1;
+      const end = source.indexOf("\n", m.index) < 0 ? source.length : source.indexOf("\n", m.index);
+      const near = flat(end - start > 400 ? source.slice(Math.max(start, m.index - 150), Math.min(end, m.index + 150)) : source.slice(start, end));
+      if (!words.length || words.filter((w) => near.includes(w)).length / words.length >= 0.6) return true;
+    }
+    return false;
+  });
+}
+
 const short = (t: string, n = 110) => (t.length > n ? t.slice(0, n - 1) + "…" : t);
 
 const LUPA_FACTS = `Eres Lupa, la verificadora de datos. Compruebas el guion de una pieza antes de que se diseñe y se publique.
@@ -171,9 +197,16 @@ Recibes los textos de la pieza y sus datos, cada uno con su cita y el contexto d
    - si la pieza generaliza (la fuente habla de unos casos y la pieza dice «siempre» o «todos»), exagera o cambia un plazo, una comparación o la causa;
    - en normas y obligaciones sé especialmente estricta: quién está obligado, a qué y desde qué fecha.
    Veredicto: "respaldado", "no_respaldado" o "no_se_sabe" (el contexto no basta para decidirlo). Si dudas, usa "no_se_sabe"; no completes con lo que tú sepas.
-2. Lee aparte la portada o el gancho (con su subtítulo), la primera frase del caption y el cierre. Mucha gente solo lee eso: cada uno tiene que ser cierto LEÍDO SOLO, sin lo que aclara el resto de la pieza. Las demás slides o escenas se juzgan enteras: su titular se lee junto a sus textos, y no hace falta que cada frase repita una condición que ya está en esa misma slide. Si la fuente limita a quién afecta, a qué contenido o en qué casos (por ejemplo, solo algunos contenidos, solo proveedores o con excepciones) y el titular lo da por general («tienes que…», «tu contenido…», «todos…»), es un fallo aunque otra parte lo matice: di qué límite falta. Una pregunta no afirma nada, y decir de qué trata la pieza («Lo que cambia para…») tampoco: no las señales. Comprueba también que un resumen no se deja una excepción que cambia lo que tendría que hacer quien lo lee. No pidas más detalle si lo que dice ya es cierto.
+2. Lee aparte la portada o el gancho (con su subtítulo), la primera frase del caption y el cierre. Mucha gente solo lee eso: cada uno tiene que ser cierto LEÍDO SOLO, sin lo que aclara el resto de la pieza. Las demás slides o escenas se juzgan enteras: su titular se lee junto a sus textos, y no hace falta que cada frase repita una condición que ya está en esa misma slide. Si la fuente limita a quién afecta, a qué contenido o en qué casos (por ejemplo, solo algunos contenidos, solo proveedores o con excepciones) y el titular lo da por general («tienes que…», «tu contenido…», «todos…»), es un fallo aunque otra parte lo matice: di qué límite falta. Una pregunta no afirma nada, y decir de qué trata la pieza («Lo que cambia para…») tampoco: no las señales. Comprueba también que un resumen no se deja una excepción que cambia lo que tendría que hacer quien lo lee. No pidas más detalle si lo que dice ya es cierto: que falten pasos, opciones, valores intermedios, condiciones del formulario o la dirección exacta de una página no es un fallo.
 3. Busca en los textos otras afirmaciones comprobables que no tengan dato: resultados de clientes, testimonios, comparaciones, fechas, normas, qué hace una empresa concreta, afirmaciones absolutas presentadas como hecho. No señales opiniones, consejos, preguntas, ejemplos claramente hipotéticos, llamadas a la acción ni lo que diga la FICHA DE LA MARCA. No repitas fallos de los datos ni pongas en «otros» nada que esté bien o que solo se pudiera matizar más.
 Contesta SOLO con JSON: {"datos":[{"n":1,"veredicto":"respaldado","motivo":"frase corta"}],"otros":[{"donde":"Slide 2, título","problema":"frase corta"}]}`;
+
+/** Trozo de la fuente alrededor de la primera cifra del dato (para datos que vienen de una tabla). */
+function figureContext(claim: string, source: string, around: number): string {
+  const n = figuresIn(claim)[0];
+  const at = n ? source.search(new RegExp(`(?<![\\d.,])${n.replace(".", "[.,]")}(?![\\d])`)) : -1;
+  return at < 0 ? source.slice(0, around * 2) : source.slice(Math.max(0, at - around), at + around);
+}
 
 export type FactReview = { datos: CheckedDato[]; problemas: Problem[]; lupa: "hecho" | "no_pudo"; usage: DsUsage | null; model: string };
 
@@ -186,15 +219,17 @@ export async function reviewFacts(
   const facts = pending
     .map(({ d, n }) => {
       const e = input.evidence.find((x) => x.id === d.fuente);
-      return `DATO ${n}: ${d.dato}\nCita: «${d.cita}»\n<<<FUENTE ${d.fuente} · ${d.titulo ?? ""} · ${d.url ?? "sin enlace"}\n${e ? quoteContext(d.cita, e.texto, 900) : ""}\nFIN FUENTE>>>`;
+      const context = !e ? "" : quoteFound(d.cita, e.texto) ? quoteContext(d.cita, e.texto, 900) : figureContext(d.dato, e.texto, 900);
+      return `DATO ${n}: ${d.dato}\nCita: «${d.cita}»\n<<<FUENTE ${d.fuente} · ${d.titulo ?? ""} · ${d.url ?? "sin enlace"}\n${context}\nFIN FUENTE>>>`;
     })
     .join("\n\n");
   const rejected = input.datos.filter((d) => d.estado === "no_respaldado").map((d) => `- ${d.dato} (${d.motivo})`);
   const kit = input.brand.kit;
   const sheet = [input.brand.name, input.brand.web, input.brand.instagram && `@${input.brand.instagram}`, kit.playbook].filter(Boolean).join(". ");
   const rules = input.rules.length ? `\n\nREGLAS DEL EQUIPO:\n${input.rules.map((r) => `- ${r.rule}`).join("\n")}` : "";
+  let res: Awaited<ReturnType<ChatFn>> | null = null;
   try {
-    const res = await chat({
+    res = await chat({
       model: input.model,
       messages: [
         { role: "system", content: LUPA_FACTS },
@@ -227,6 +262,7 @@ export async function reviewFacts(
     }
     return { datos, problemas, lupa: "hecho", usage: res.usage, model: res.model };
   } catch {
-    return { datos: input.datos, problemas: [], lupa: "no_pudo", usage: null, model: input.model };
+    // Si la llamada se hizo pero su respuesta no se entiende, se ha pagado igual.
+    return { datos: input.datos, problemas: [], lupa: "no_pudo", usage: res?.usage ?? null, model: res?.model ?? input.model };
   }
 }

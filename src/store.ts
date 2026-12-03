@@ -159,6 +159,8 @@ export interface Store {
   updateRun(id: string, patch: RunPatch): Promise<void>;
   runningRuns(threadId?: string): Promise<Run[]>;
   spend(sinceIso: string): Promise<Spend>;
+  /** Gasto por agente (lo que piensan) y por herramienta (voz, búsquedas, comprobaciones…). */
+  spendBreakdown(sinceIso: string): Promise<{ agentes: { agente: string; coste_usd: number }[]; herramientas: { herramienta: string; usos: number; coste_usd: number }[] }>;
 
   getProfile(username: string): Promise<IgProfile | null>;
   /** Inserta o actualiza el perfil sin tocar el seguimiento ni la fecha de alta. */
@@ -222,6 +224,8 @@ export interface Store {
   recoverDrafts(): Promise<number>;
   /** Todas las versiones de un guion, de la más reciente a la primera. */
   listDraftVersions(id: string): Promise<DraftVersion[]>;
+  /** Las fuentes que tenía un guion en una versión (null si es anterior a guardarlas). */
+  draftVersionEvidence(id: string, version: number): Promise<Evidence[] | null>;
   listPieceMeta(brand: string): Promise<PieceMeta[]>;
   setPieceMeta(brand: string, m: PieceMeta): Promise<void>;
   /** Suma un coste posterior al encargo (montar una pieza, comprobarla otra vez) y lo apunta en su seguimiento. */
@@ -294,7 +298,7 @@ CREATE INDEX IF NOT EXISTS piece_drafts_brand_idx ON piece_drafts(brand, status)
 CREATE TABLE IF NOT EXISTS piece_draft_versions (
   draft_id TEXT NOT NULL REFERENCES piece_drafts(id) ON DELETE CASCADE, version INTEGER NOT NULL,
   title TEXT NOT NULL, spec TEXT NOT NULL, datos TEXT NOT NULL, review TEXT,
-  updated_by TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (draft_id, version)
+  updated_by TEXT NOT NULL, created_at TEXT NOT NULL, evidence TEXT, PRIMARY KEY (draft_id, version)
 );
 CREATE TABLE IF NOT EXISTS piece_meta (
   brand TEXT NOT NULL, piece_id TEXT NOT NULL, status TEXT NOT NULL,
@@ -365,6 +369,7 @@ export class SqliteStore implements Store {
     this.db.exec(SCHEMA);
     // Columnas añadidas después de crear la tabla.
     if (!this.all("PRAGMA table_info(piece_drafts)").some((c) => c.name === "origin")) this.db.exec("ALTER TABLE piece_drafts ADD COLUMN origin TEXT");
+    if (!this.all("PRAGMA table_info(piece_draft_versions)").some((c) => c.name === "evidence")) this.db.exec("ALTER TABLE piece_draft_versions ADD COLUMN evidence TEXT");
   }
 
   private all(sql: string, ...params: Value[]): Row[] {
@@ -450,6 +455,15 @@ export class SqliteStore implements Store {
     return { runs: Number(r.runs), cost_usd: Number(r.cost_usd), input_tokens: Number(r.input_tokens), output_tokens: Number(r.output_tokens) };
   }
 
+  async spendBreakdown(sinceIso: string) {
+    const rows = (sql: string) => this.all(sql, sinceIso);
+    return {
+      agentes: rows(`SELECT e.agent agente, COALESCE(SUM(e.cost_usd),0) coste_usd FROM agent_run_events e JOIN agent_runs r ON r.id = e.run_id WHERE r.created_at >= ? AND e.kind IN ('modelo','revision') GROUP BY e.agent ORDER BY coste_usd DESC`)
+        .map((r) => ({ agente: String(r.agente), coste_usd: Number(r.coste_usd) })),
+      herramientas: rows(`SELECT e.name herramienta, COUNT(*) usos, COALESCE(SUM(e.cost_usd),0) coste_usd FROM agent_run_events e JOIN agent_runs r ON r.id = e.run_id WHERE r.created_at >= ? AND e.kind = 'herramienta' AND e.cost_usd > 0 GROUP BY e.name ORDER BY coste_usd DESC`)
+        .map((r) => ({ herramienta: String(r.herramienta), usos: Number(r.usos), coste_usd: Number(r.coste_usd) })),
+    };
+  }
   async getProfile(username: string) {
     const r = this.get("SELECT * FROM ig_profiles WHERE username = ?", username);
     return r ? toProfile(r) : null;
@@ -711,9 +725,9 @@ export class SqliteStore implements Store {
   /** Guarda en el historial la versión actual del guion (con su última comprobación). */
   private keepVersion(id: string) {
     this.run(
-      `INSERT INTO piece_draft_versions (draft_id, version, title, spec, datos, review, updated_by, created_at)
-       SELECT id, version, title, spec, datos, review, updated_by, updated_at FROM piece_drafts WHERE id = ?
-       ON CONFLICT (draft_id, version) DO UPDATE SET review = excluded.review`,
+      `INSERT INTO piece_draft_versions (draft_id, version, title, spec, datos, review, updated_by, created_at, evidence)
+       SELECT id, version, title, spec, datos, review, updated_by, updated_at, evidence FROM piece_drafts WHERE id = ?
+       ON CONFLICT (draft_id, version) DO UPDATE SET review = excluded.review, evidence = COALESCE(piece_draft_versions.evidence, excluded.evidence)`,
       id,
     );
   }
@@ -747,6 +761,10 @@ export class SqliteStore implements Store {
     return this.all("SELECT version, title, spec, datos, review, updated_by, created_at FROM piece_draft_versions WHERE draft_id = ? ORDER BY version DESC", id).map(
       (r) => ({ ...(r as unknown as DraftVersion), spec: json(r.spec, {}) as PieceSpec, datos: json(r.datos, []) as Dato[], review: json(r.review, null) as DraftReview | null }),
     );
+  }
+  async draftVersionEvidence(id: string, version: number) {
+    const r = this.get("SELECT evidence FROM piece_draft_versions WHERE draft_id = ? AND version = ?", id, version);
+    return r?.evidence ? (json(r.evidence, []) as Evidence[]) : null;
   }
   async listPieceMeta(brand: string) {
     return this.all("SELECT piece_id, status, published_on, link FROM piece_meta WHERE brand = ?", brand) as unknown as PieceMeta[];

@@ -133,6 +133,8 @@ function cleanFields(raw: Obj, fields: Field[]): Obj {
     else if (f.tipo === "textos") out[f.campo] = Array.isArray(v) ? v.map((x) => toText(isObj(x) ? x.titulo : x)).filter(Boolean) : toText(v) ? [toText(v)] : [];
     else if (f.tipo === "numero") out[f.campo] = typeof v === "string" ? (/^-?\d+([.,]\d+)?$/.test(v.trim()) ? Number(v.trim().replace(",", ".")) : v) : v;
     else if (f.tipo === "si_no") out[f.campo] = v === "true" ? true : v === "false" ? false : v;
+    // La plantilla ya pone «Fuente:» delante.
+    else if (f.campo === "fuente" && toText(v)) out[f.campo] = toText(v).replace(/^fuentes?\s*:\s*/i, "");
     else if (toText(v)) out[f.campo] = toText(v);
   }
   return out;
@@ -166,7 +168,7 @@ export function cleanSpec(kind: DraftKind, raw: Obj): PieceSpec {
   const parts = unwrap(raw[key]);
   const all = FIELDS[kind] as Record<string, Field[]>;
   return {
-    titulo: toText(raw.titulo).slice(0, 160),
+    titulo: toText(raw.titulo).replace(/\s*\((?:reel|carrusel)?[\s,]*(?:de\s*)?\d+(?:\s*[-–]\s*\d+)?\s*(?:s|seg|segundos|slides|escenas|diapositivas)\)\s*$/i, "").slice(0, 160),
     caption: toText(raw.caption).slice(0, 2200),
     [key]: (Array.isArray(parts) ? parts : []).map((p) => {
       const s = isObj(p) ? p : {};
@@ -335,6 +337,7 @@ export async function buildDraft(store: Store, d: Draft, brand: Brand, builders:
     await store.setDraft(d.id, { status: "montado", piece_id: pieceId, error: null });
   } catch (e) {
     error = e instanceof Error ? e.message : String(e);
+    cost = Number((e as { cost?: unknown })?.cost) || 0;
     await store.setDraft(d.id, { status: "error", error });
   }
   if (d.run_id) await store.addRunCost(d.run_id, cost, { agent: "musa", name: "montar_pieza", detail: error ? `${d.title} → ${error}` : d.title, ok: !error, ms: Date.now() - t0 });

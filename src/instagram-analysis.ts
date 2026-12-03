@@ -44,12 +44,17 @@ export type ProfileStats = {
 };
 
 /** "@Foo.Bar", "instagram.com/foo.bar/?hl=es" → "foo.bar". Devuelve null si no es un usuario válido. */
+/** Rutas de Instagram que no son cuentas: publicaciones, reels, historias… */
+const NOT_ACCOUNTS = new Set(["p", "reel", "reels", "tv", "stories", "explore", "accounts", "direct", "about", "legal", "developer"]);
+
 export function normalizeUsername(raw: string): string | null {
   let s = raw.trim().toLowerCase();
   const fromUrl = s.match(/instagram\.com\/([^/?#\s]+)/);
   if (fromUrl) s = fromUrl[1];
   s = s.replace(/^@/, "").replace(/\/+$/, "");
-  return /^[a-z0-9._]{1,30}$/.test(s) ? s : null;
+  if (fromUrl && NOT_ACCOUNTS.has(s)) return null;
+  // Instagram no admite nombres que empiecen o acaben en punto ni con dos puntos seguidos.
+  return /^[a-z0-9._]{1,30}$/.test(s) && !/^\.|\.$|\.\./.test(s) ? s : null;
 }
 
 /** "#IAGenerativa" → "iagenerativa". Solo letras, números y _ (sin espacios); si no, null. */

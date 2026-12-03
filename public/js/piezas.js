@@ -1,5 +1,7 @@
 // ── Piezas ──
 const pieceUrl = (p, file) => `/piezas/${p.marca}/${p.id}/${file}`;
+/** Imagen pequeña para las listas (la grande solo al abrir la pieza). */
+const thumbUrl = (p, file) => (/\.png$/.test(file) ? `/piezas/${p.marca}/${p.id}/mini/${file}` : pieceUrl(p, file));
 const mmss = (secs) => `${Math.floor(secs / 60)}:${String(Math.round(secs % 60)).padStart(2, "0")}`;
 const brandHandle = () => {
   const b = (state.estado?.marcas || []).find((x) => x.slug === state.brand);
@@ -35,9 +37,10 @@ state.pieceOrder = saved("piezasOrden", ["asc", "desc"], "desc");
 state.pieceSearch = "";
 async function loadPieces() {
   const brand = state.brand;
-  const [list] = await Promise.all([api(`/api/piezas/${brand}`), loadDrafts()]);
+  const [list, discarded] = await Promise.all([api(`/api/piezas/${brand}`), api(`/api/borradores/${brand}?estado=descartado`), loadDrafts()]);
   if (brand !== state.brand) return;
   state.pieces = list;
+  state.discarded = discarded;
   renderPieces();
 }
 const TZM = "Europe/Madrid";
@@ -55,7 +58,7 @@ const PTABS = [["guion", "Por aprobar", "spark"], ["lista", "Listas", "image"], 
 const PEMPTY = {
   lista: ["No hay piezas listas", "Aquí aparecen las piezas ya montadas que todavía no has publicado."],
   publicada: ["Todavía no hay piezas publicadas", "Cuando publiques una, ábrela y pulsa «Ya la he publicado». Así sabrás qué ha salido y cuándo."],
-  archivada: ["El archivo está vacío", "Guarda aquí las pruebas y las versiones antiguas. No se borra nada y puedes recuperarlas cuando quieras."],
+  archivada: ["El archivo está vacío", "Aquí van las piezas archivadas y los guiones descartados. No se borra nada y puedes recuperarlos cuando quieras."],
 };
 /** Cambia el estado de varias piezas y vuelve a cargar la lista. */
 async function setPieceState(list, body, message) {
@@ -72,7 +75,8 @@ function renderPieces() {
   const root = $("#pieces");
   if (!root.firstChild) root.append(pieceBar(), h("div", { id: "pieceList" }));
   const list = state.pieces || [];
-  const count = (k) => (k === "guion" ? (state.drafts || []).length : list.filter((p) => p.estado === k).length);
+  // Se cuentan como en la lista: una por grupo de versiones (y en el Archivo, también los guiones descartados).
+  const count = (k) => (k === "guion" ? (state.drafts || []).length : new Set(list.filter((p) => p.estado === k).map((p) => p.grupo)).size + (k === "archivada" ? (state.discarded || []).length : 0));
   root.querySelectorAll(".seg [data-tab]").forEach((b) => {
     const on = b.dataset.tab === state.pieceTab;
     b.classList.toggle("on", on);
@@ -124,24 +128,31 @@ function drawPieceList() {
     if (days.at(-1)?.key !== k) days.push({ key: k, items: [] });
     days.at(-1).items.push(g);
   }
-  box.replaceChildren(items.length
-    ? h("div", { class: "pdays" }, ...days.map((d) =>
+  const discarded = tab === "archivada" ? (state.discarded || []).filter(match) : [];
+  const drafts = discarded.length
+    ? h("section", { class: "pday" },
+        h("h3", { class: "pday-head" }, icon("spark"), "Guiones descartados", h("span", { class: "count" }, String(discarded.length))),
+        h("p", { class: "sub" }, "Ábrelos para leerlos o pulsa «Recuperar el guion»: volverán a Por aprobar."),
+        h("div", { class: "dgrid" }, ...discarded.map(draftCard)))
+    : null;
+  box.replaceChildren(items.length || drafts
+    ? h("div", { class: "pdays" }, drafts, ...days.map((d) =>
         h("section", { class: "pday" },
           h("h3", { class: "pday-head" }, icon("calendar"), dayLabel(d.key), h("span", { class: "count" }, d.items.length === 1 ? "1 pieza" : `${d.items.length} piezas`)),
           h("div", { class: "pgrid" }, ...d.items.map(pieceCard)))))
-    : inTab.length ? none("No hay resultados", "Prueba con otras palabras o quita los filtros.") : none(...PEMPTY[tab]));
+    : inTab.length || (tab === "archivada" && (state.discarded || []).length) ? none("No hay resultados", "Prueba con otras palabras o quita los filtros.") : none(...PEMPTY[tab]));
 }
 function pieceCard([p, ...older]) {
   const reel = p.tipo === "reel";
   const media = h("button", { type: "button", class: "post-media" + (reel ? "" : " stack"), "aria-label": `Abrir «${p.titulo}»`, onclick: (ev) => showPiece(p, { from: ev.currentTarget.querySelector("img") }) },
-    h("img", { src: pieceUrl(p, p.imagenes[0]), alt: "", loading: "lazy" }),
+    h("img", { src: thumbUrl(p, p.imagenes[0]), alt: "", loading: "lazy" }),
     ...(reel
       ? [h("span", { class: "play" }, "▶"), h("span", { class: "chip-reel" }, "Reel"), p.duracion ? h("span", { class: "dur" }, mmss(p.duracion)) : null, h("span", { class: "reel-title" }, p.titulo)]
       : [h("span", { class: "count" }, icon("layers"), `1/${p.slides}`)]));
   const versions = older.length
     ? h("details", { class: "pversions" },
         h("summary", {}, icon("layers"), older.length === 1 ? "1 versión anterior" : `${older.length} versiones anteriores`),
-        ...older.map((o) => h("button", { type: "button", class: "trow", onclick: (ev) => showPiece(o, { from: ev.currentTarget.querySelector("img") }) }, h("img", { src: pieceUrl(o, o.imagenes[0]), alt: "", loading: "lazy" }), h("span", {}, h("b", {}, o.titulo), h("small", {}, fullWhen(o.creada))))),
+        ...older.map((o) => h("button", { type: "button", class: "trow", onclick: (ev) => showPiece(o, { from: ev.currentTarget.querySelector("img") }) }, h("img", { src: thumbUrl(o, o.imagenes[0]), alt: "", loading: "lazy" }), h("span", {}, h("b", {}, o.titulo), h("small", {}, fullWhen(o.creada))))),
         p.estado === "lista" ? h("button", { type: "button", class: "chipbtn", onclick: async () => {
           if (await ask({ title: older.length === 1 ? "¿Archivar la versión anterior?" : `¿Archivar las ${older.length} versiones anteriores?`, text: "Pasarán al Archivo. No se borra nada y puedes recuperarlas cuando quieras.", ok: "Archivar" })) setPieceState(older, { estado: "archivada" }, older.length === 1 ? "Versión archivada" : "Versiones archivadas");
         } }, icon("archive"), older.length === 1 ? "Archivarla" : "Archivarlas") : null)
@@ -163,9 +174,9 @@ function pieceActions(p) {
     if (fresh && history.state?.piece?.id === p.id) showPiece(fresh, { replace: true, depth: Nav.depth });
   };
   const publish = async () => {
-    const date = h("input", { type: "date", "aria-label": "Fecha de publicación" });
+    const date = h("input", { type: "date", "aria-label": "Fecha de publicación", max: dayKey(new Date().toISOString()) });
     date.value = p.publicada || dayKey(new Date().toISOString());
-    const link = h("input", { type: "url", placeholder: "https://www.instagram.com/p/…", "aria-label": "Enlace de la publicación" });
+    const link = h("input", { type: "url", pattern: "https://.+", title: "Tiene que empezar por https://", placeholder: "https://www.instagram.com/p/…", "aria-label": "Enlace de la publicación" });
     link.value = p.enlace || "";
     if (!(await ask({ title: p.estado === "publicada" ? "Datos de la publicación" : "¿Ya la has publicado?", text: "Esto solo lo apunta aquí: no publica nada en tus redes.", body: [h("label", { class: "dfield" }, "Fecha", date), h("label", { class: "dfield" }, "Enlace (opcional)", link)], ok: "Guardar" }))) return;
     after({ estado: "publicada", fecha: date.value || null, enlace: link.value.trim() || null }, "Apuntada como publicada");
@@ -201,7 +212,7 @@ function showPiece(p, opts = {}) {
     if (history.state?.piece && Nav.depth > 0) history.back();
     else { box.classList.add("hidden"); navReplace({ view: "pieces" }); }
   };
-  box.onkeydown = null;
+  box.onkeydown = (e) => { if (e.key === "Escape" && !e.defaultPrevented) leave(); };
   const close = h("button", { class: "btn light", type: "button", onclick: leave }, "Cerrar");
   const back = h("button", { class: "backbtn", type: "button", title: "Volver a la lista", "aria-label": "Volver a la lista", onclick: leave }, icon("back"));
   const side = h("aside", { class: "pd-side" },
@@ -217,7 +228,7 @@ function showPiece(p, opts = {}) {
   if (reel) {
     media = h("div", { class: "pd-media" },
       h("video", { src: pieceUrl(p, p.video), poster: pieceUrl(p, p.imagenes[0]), controls: true, playsinline: true, preload: "metadata", class: "pd-video" }),
-      h("div", { class: "scenes" }, ...p.imagenes.map((img, i) => h("img", { src: pieceUrl(p, img), alt: `Escena ${i + 1}`, title: `Escena ${i + 1}` }))),
+      h("div", { class: "scenes" }, ...p.imagenes.map((img, i) => h("img", { src: thumbUrl(p, img), alt: `Escena ${i + 1}`, title: `Escena ${i + 1}` }))),
     );
     side.prepend(h("a", { class: "btn", href: pieceUrl(p, p.video), download: `${p.id}.mp4` }, icon("send"), "Descargar el vídeo"));
   } else {
@@ -245,7 +256,7 @@ function showPiece(p, opts = {}) {
       h("div", { class: "viewer-foot" }, dots, dl),
     );
     go(0);
-    box.onkeydown = (e) => { if (e.key === "ArrowLeft") go(i - 1); if (e.key === "ArrowRight") go(i + 1); };
+    box.onkeydown = (e) => { if (e.key === "ArrowLeft") go(i - 1); if (e.key === "ArrowRight") go(i + 1); if (e.key === "Escape") leave(); };
   }
   box.replaceChildren(
     h("div", { class: "head" }, back, h("b", {}, p.titulo), h("span", { style: "flex:1" }), close),
@@ -281,7 +292,7 @@ async function routeFromHash(depth) {
   }
   const chatM = hash.match(/^#chat\/([\w-]+)$/);
   const viewM = hash.match(/^#(\w+)$/);
-  const view = chatM ? "chat" : viewM && VIEWS[viewM[1]] && !VIEWS[viewM[1]].hidden ? viewM[1] : "hoy";
+  const view = chatM ? "chat" : viewM && Object.hasOwn(VIEWS, viewM[1]) && !VIEWS[viewM[1]].hidden ? viewM[1] : "hoy";
   Nav.restoring = true;
   try {
     showView(view);

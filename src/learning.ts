@@ -73,18 +73,18 @@ export type Review = {
 
 const REPORTS_CHARS = 24_000;
 
-function lupaPrompt(brand: Brand, rules: Rule[], today: string): string {
+function lupaPrompt(brand: Brand, rules: Rule[], today: string, brandFacts = ""): string {
   const kit = brand.kit;
   const brandRules = [kit.tone && `Tono: ${kit.tone}`, kit.style_notes && `Estilo: ${kit.style_notes}`, kit.audience_language && `Idioma del público: ${kit.audience_language}`]
     .filter(Boolean)
     .join("\n");
   // Lo que es cierto de la marca: usarlo en la respuesta no es inventar.
-  const facts = [brand.web && `Web: ${brand.web}`, brand.instagram && `Instagram: @${brand.instagram}`, kit.handles && `Cuentas: ${kit.handles}`, kit.playbook]
+  const facts = [brandFacts, brand.web && `Web: ${brand.web}`, brand.instagram && `Instagram: @${brand.instagram}`, kit.handles && `Cuentas: ${kit.handles}`, kit.playbook]
     .filter(Boolean)
     .join("\n");
   return `Eres Lupa, el control de calidad del equipo de marketing. Hoy es ${today}. Revisas la respuesta que Atlas va a entregar a la persona del equipo de ${brand.name}.
 Comprueba solo esto:
-1. Datos inventados: cada cifra, cuenta (@), enlace, fecha o noticia de la respuesta tiene que estar en los informes de los agentes, en la petición, en la ficha de la marca o en los fragmentos de la biblioteca. Los informes de los agentes SON la fuente: salen de herramientas reales (auditorías de páginas, Instagram, noticias, búsquedas). Un dato que está en un informe no es inventado aunque no esté en la biblioteca ni en la ficha, y no puedes rechazar un informe porque no puedas verificarlo tú; la lista de HERRAMIENTAS USADAS dice qué se consultó de verdad. Si Atlas no pidió informes, no puede dar otros datos concretos como si fueran reales.
+1. Datos inventados: cada cifra, cuenta (@), enlace, fecha o noticia de la respuesta tiene que estar en los informes de los agentes, en la petición, en la ficha de la marca o en los fragmentos de la biblioteca. Los informes de los agentes SON la fuente: salen de herramientas reales (auditorías de páginas, Instagram, noticias, búsquedas). Un dato que está en un informe no es inventado aunque no esté en la biblioteca ni en la ficha, y no puedes rechazar un informe porque no puedas verificarlo tú; la lista de HERRAMIENTAS USADAS dice qué se consultó de verdad. Si Atlas no pidió informes, no puede dar otros datos concretos como si fueran reales. Lo que da la persona en su PETICIÓN (un precio, un descuento, una fecha, unas plazas) es un dato suyo: usarlo no es inventar. Lo que está en la FICHA DE LA MARCA tampoco.
 2. Que responde a lo que se pidió y está completa (no se corta a media frase ni deja apartados prometidos sin hacer).
 3. Que respeta las reglas de la marca y las del equipo de abajo.
 4. Que no dice haber publicado, enviado o gastado nada: los agentes no pueden hacerlo.
@@ -104,6 +104,8 @@ export async function reviewReply(
     today: string;
     rules: Rule[];
     request: string;
+    /** Lo que es cierto de la marca y saben todos los agentes (servicios, fundador…). */
+    brandFacts?: string;
     reports: string[];
     reply: string;
     truncated: boolean;
@@ -130,11 +132,12 @@ export async function reviewReply(
     .join("\n")
     .slice(0, 12_000);
   const content = `PETICIÓN:\n${input.request.slice(0, 4000)}\n\nINFORMES DE LOS AGENTES:\n${reports || "(ninguno: Atlas respondió sin pedir informes)"}\n\n${library ? `FRAGMENTOS DE LA BIBLIOTECA DE LA MARCA QUE CONSULTARON (datos ciertos, cuentan como fuente):\n${library}\n\n` : ""}${input.consulted?.length ? `HERRAMIENTAS USADAS Y FUENTES CONSULTADAS DE VERDAD EN ESTE ENCARGO:\n${input.consulted.map((c) => `- ${c}`).join("\n").slice(0, 4000)}\n\n` : ""}RESPUESTA DE ATLAS:\n${input.reply}`;
+  let res: Awaited<ReturnType<ChatFn>> | null = null;
   try {
-    const res = await chat({
+    res = await chat({
       model: input.model,
       messages: [
-        { role: "system", content: lupaPrompt(input.brand, input.rules, input.today) },
+        { role: "system", content: lupaPrompt(input.brand, input.rules, input.today, input.brandFacts) },
         { role: "user", content },
       ],
       // Con 700 la respuesta se cortaba cuando había varios fallos y la revisión se perdía.
@@ -152,8 +155,9 @@ export async function reviewReply(
     return {
       approved: !input.truncated,
       problems: input.truncated ? ["La respuesta se cortó por longitud: hazla más corta y termina todas las frases."] : [],
-      usage: zero,
-      model: input.model,
+      // Si la llamada se hizo pero su respuesta no se entiende, se ha pagado igual.
+      usage: res?.usage ?? zero,
+      model: res?.model ?? input.model,
       skipped: true,
     };
   }
