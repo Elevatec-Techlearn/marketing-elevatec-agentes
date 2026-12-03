@@ -83,7 +83,7 @@ Meta recomienda renovarlo igualmente cada 60 días.
 npm start
 ```
 
-Abre http://localhost:4321. La web solo es accesible desde este PC. Detrás del chat hay un sistema solar en 3D dibujado en tiempo real: Atlas es el sol y los agentes, con sus caras, son los planetas que orbitan por delante y por detrás, con estelas, cinturón de asteroides, viento solar que recorre el panel y estrellas; se ve a pleno en la bienvenida y muy tenue durante una conversación. Al pasar el ratón por un planeta, el tiempo se ralentiza, el planeta crece y se ilumina su órbita; al hacer clic estalla en partículas y deja escrito el encargo para ese agente. Las sugerencias de la bienvenida llevan cada una su agente. En la oficina, al pasar el ratón por un muñeco crece, saluda y enseña su ficha (qué hace, qué está haciendo y su actividad de 30 días); al hacer clic lleva al chat con su encargo empezado. La tipografía es Fredoka (títulos y botones) y Nunito (texto), con detalles animados: los títulos caen letra a letra, las pestañas hacen una ola al pasar el ratón, las tarjetas se inclinan con un reflejo de luz y, en el lateral, cada conversación y cada muñeco del equipo enseñan un bocadillo de cómic al pasar por encima. La flecha junto al título (y el «atrás» del navegador) vuelve a la vista, conversación o pieza anterior; cada una tiene su dirección (`#chat/<id>`, `#pieces`, `#pieza/<marca>/<id>`…), así que también se pueden guardar o abrir directamente. Tiene cinco pestañas: el chat con Atlas, los perfiles de Instagram analizados, el equipo (con lo aprendido y la biblioteca), las piezas creadas y el seguimiento de encargos.
+Abre http://localhost:4321. La web solo es accesible desde este PC (para el móvil, mira «Probarla en el móvil»). Detrás del chat hay un sistema solar en 3D dibujado en tiempo real: Atlas es el sol y los agentes, con sus caras, son los planetas que orbitan por delante y por detrás, con estelas, cinturón de asteroides, viento solar que recorre el panel y estrellas; se ve a pleno en la bienvenida y muy tenue durante una conversación. Al pasar el ratón por un planeta, el tiempo se ralentiza, el planeta crece y se ilumina su órbita; al hacer clic estalla en partículas y deja escrito el encargo para ese agente. Las sugerencias de la bienvenida llevan cada una su agente. En la oficina, al pasar el ratón por un muñeco crece, saluda y enseña su ficha (qué hace, qué está haciendo y su actividad de 30 días); al hacer clic lleva al chat con su encargo empezado. La tipografía es Fredoka (títulos y botones) y Nunito (texto), con detalles animados: los títulos caen letra a letra, las pestañas hacen una ola al pasar el ratón, las tarjetas se inclinan con un reflejo de luz y, en el lateral, cada conversación y cada muñeco del equipo enseñan un bocadillo de cómic al pasar por encima. La flecha junto al título (y el «atrás» del navegador) vuelve a la vista, conversación o pieza anterior; cada una tiene su dirección (`#chat/<id>`, `#pieces`, `#pieza/<marca>/<id>`…), así que también se pueden guardar o abrir directamente. Tiene cinco pestañas: el chat con Atlas, los perfiles de Instagram analizados, el equipo (con lo aprendido y la biblioteca), las piezas creadas y el seguimiento de encargos.
 
 Para hacer un encargo desde la terminal:
 
@@ -92,6 +92,21 @@ npm run cli -- --informes "Novedades de IA de esta semana y 3 ideas de reels"
 ```
 
 Las conversaciones y los datos de Instagram se guardan en `datos/agentes.db`, que no se sube a git. Los perfiles marcados como "Seguir cada semana" se actualizan solos mientras la web está abierta, cuando sus datos tienen más de 7 días.
+
+### Probarla en el móvil (misma red)
+
+Para abrirla en el móvil o en otro aparato de la misma wifi (o de Tailscale), arranca el servidor con un código de acceso de al menos 6 caracteres:
+
+```powershell
+$env:AGENTES_CODIGO = "TU-CODIGO"; npm start
+```
+
+- Al arrancar, el servidor dice sus direcciones (por ejemplo `http://192.168.1.40:4321`). Ábrela en el móvil y escribe el código: se recuerda 12 horas.
+- Desde fuera del PC no se ve nada sin el código, ni la página ni la API. Tras 8 intentos fallidos, ese aparato espera 10 minutos.
+- Desde el propio PC no se pide el código.
+- Es http sin cifrar: úsalo solo en redes de confianza, no en una wifi pública.
+- No pongas el código en ningún archivo del proyecto. Sin `AGENTES_CODIGO`, el servidor solo responde dentro de este PC, como siempre. El arranque automático no lo usa.
+- Si no carga, mira que Windows deje pasar a Node en esa red (Cortafuegos de Windows) y que el router no aísle los aparatos entre sí, como pasa en algunas redes de invitados.
 
 ### Arranque automático con Windows
 

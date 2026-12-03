@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { pipeline } from "node:stream";
-import { blockedRequest } from "./guard.ts";
+import { ACCESS_PAGE, accessToken, Attempts, blockedRequest, hasAccess, isLoopback, localHosts, networkAddresses } from "./guard.ts";
 import { join } from "node:path";
 import { AGENT_ROSTER, RULE_TARGETS } from "./agents.ts";
 import { loadBrands, ROOT, type Brand } from "./config.ts";
@@ -32,6 +32,15 @@ import { SqliteStore, type PieceMeta } from "./store.ts";
 
 loadUserEnv();
 const PORT = Number(process.env.PORT) || 4321;
+/**
+ * Modo red local (para probar en el móvil): con AGENTES_CODIGO, el servidor también atiende a las
+ * otras direcciones de este PC (wifi, Tailscale…), y desde fuera del PC hay que escribir ese código.
+ * Sin la variable, solo responde dentro del propio PC, como siempre.
+ */
+const ACCESS_CODE = (process.env.AGENTES_CODIGO ?? "").trim();
+if (ACCESS_CODE && ACCESS_CODE.length < 6) throw new Error("AGENTES_CODIGO tiene que tener al menos 6 caracteres");
+const HOSTS = ACCESS_CODE ? new Set([...localHosts(PORT), ...networkAddresses().map((a) => `${a}:${PORT}`)]) : localHosts(PORT);
+const attempts = new Attempts();
 const store = new SqliteStore(join(ROOT, "datos", "agentes.db"));
 const active = new Map<string, Promise<unknown>>();
 
@@ -272,8 +281,26 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   const path = url.pathname;
   const method = req.method ?? "GET";
   let m: RegExpMatchArray | null;
-  const blocked = blockedRequest({ host: req.headers.host, origin: req.headers.origin, method, contentType: req.headers["content-type"], hasBody: Number(req.headers["content-length"] ?? 0) > 0 || !!req.headers["transfer-encoding"] }, PORT);
+  const blocked = blockedRequest({ host: req.headers.host, origin: req.headers.origin, method, contentType: req.headers["content-type"], hasBody: Number(req.headers["content-length"] ?? 0) > 0 || !!req.headers["transfer-encoding"] }, PORT, HOSTS);
   if (blocked) return send(res, 403, { error: blocked });
+  // Desde otro aparato de la red, primero el código de acceso.
+  const remote = req.socket.remoteAddress ?? "";
+  if (ACCESS_CODE && !isLoopback(remote) && !hasAccess(req.headers.cookie, ACCESS_CODE)) {
+    if (method === "POST" && path === "/acceso") {
+      if (attempts.locked(remote)) return send(res, 429, { error: "Demasiados intentos. Espera 10 minutos." });
+      const given = String((await body(req)).codigo ?? "").trim().toUpperCase();
+      if (given !== ACCESS_CODE.toUpperCase()) {
+        attempts.fail(remote);
+        return send(res, 401, { error: "Código incorrecto" });
+      }
+      attempts.ok(remote);
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Set-Cookie": `acceso=${accessToken(ACCESS_CODE)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200` });
+      return void res.end('{"ok":true}');
+    }
+    if (path.startsWith("/api/") || method !== "GET") return send(res, 401, { error: "Falta el código de acceso" });
+    res.writeHead(401, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+    return void res.end(ACCESS_PAGE);
+  }
 
   if (method === "GET" && (path === "/" || path === "/index.html")) {
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
@@ -605,8 +632,9 @@ const server = createServer((req, res) => {
   });
 });
 
-server.listen(PORT, "127.0.0.1", async () => {
+server.listen(PORT, ACCESS_CODE ? "0.0.0.0" : "127.0.0.1", async () => {
   console.log(`Agentes de Elevatec en http://localhost:${PORT}`);
+  if (ACCESS_CODE) console.log(`Modo red local, con código de acceso: ${networkAddresses().map((a) => `http://${a}:${PORT}`).join(" · ")}`);
   if (!process.env.DEEPSEEK_API_KEY) console.log("Aviso: falta DEEPSEEK_API_KEY; los agentes no podrán responder.");
   if (isDemoMode())
     console.log("Instagram en modo demo (cuentas de ejemplo) hasta que guardes META_IG_ACCESS_TOKEN y META_IG_USER_ID.");

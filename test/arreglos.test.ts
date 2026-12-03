@@ -173,3 +173,26 @@ describe("guardar guiones en un encargo", () => {
     assert.match(String(messages.at(-1)?.content), /en la auditoría/);
   });
 });
+
+describe("modo red local para el móvil", () => {
+  it("con código, solo entra quien lo sabe, y pocos intentos", async () => {
+    const { Attempts, accessToken, blockedRequest, hasAccess, isLoopback } = await import("../src/guard.ts");
+    const hosts = new Set(["localhost:4321", "127.0.0.1:4321", "192.168.1.40:4321"]);
+    assert.equal(blockedRequest({ host: "192.168.1.40:4321", method: "GET", hasBody: false }, 4321, hosts), null);
+    assert.equal(blockedRequest({ host: "192.168.1.40:4321", origin: "http://192.168.1.40:4321", method: "POST", contentType: "application/json", hasBody: true }, 4321, hosts), null);
+    assert.ok(blockedRequest({ host: "192.168.1.40:4321", origin: "http://localhost:4321", method: "POST", contentType: "application/json", hasBody: true }, 4321, hosts), "el origen es la dirección por la que se entra");
+    assert.ok(blockedRequest({ host: "evil.example:4321", method: "GET", hasBody: false }, 4321, hosts));
+    const code = "K7P2Q9";
+    assert.ok(hasAccess(`tema=x; acceso=${accessToken(code)}`, code));
+    for (const c of [undefined, "", `acceso=${accessToken("OTRO12")}`, `acceso=${accessToken(code)}x`, "acceso=K7P2Q9"]) assert.equal(hasAccess(c, code), false, String(c));
+    assert.equal(hasAccess(`acceso=${accessToken(code)}`, ""), false, "sin código no hay acceso");
+    assert.ok(isLoopback("127.0.0.1") && isLoopback("::1") && isLoopback("::ffff:127.0.0.1"));
+    assert.equal(isLoopback("192.168.1.50"), false);
+    const a = new Attempts(3, 1000);
+    for (let i = 0; i < 3; i++) a.fail("m", 0);
+    assert.ok(a.locked("m", 10));
+    assert.equal(a.locked("m", 2000), false, "se desbloquea solo");
+    a.ok("m");
+    assert.equal(a.locked("m", 10), false);
+  });
+});
